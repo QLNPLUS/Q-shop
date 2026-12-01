@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.8 - 2026-12-01
+
+### Fixed
+
+- Restored `Shop#displayNameOrId()` for addon compatibility. Addons such as QShop Requester no longer fail with `NoSuchMethodError`; the method returns plain display text and never exposes internal `lang:` keys.
+
 ## 1.8.7 - 2026-11-28
 
 ### Added
