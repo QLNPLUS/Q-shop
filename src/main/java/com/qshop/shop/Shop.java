@@ -76,4 +76,18 @@ public class Shop {
                 ? QLang.PREFIX + "qshop.shop." + id
                 : displayName;
     }
+
+    /**
+     * 兼容旧版 API：返回可直接显示的纯文本，不会泄漏 {@code lang:} 键。
+     * 内部界面请用 {@link #displayNameOrKey()}，以便客户端按自己的语言解析。
+     *
+     * @deprecated 为保持与 qshop-requester 等附属模组的二进制兼容而保留。
+     */
+    @Deprecated
+    public String displayNameOrId() {
+        if (displayName == null || displayName.isEmpty()) {
+            return id;
+        }
+        return QLang.text(displayName, "qshop.shop." + id, id);
+    }
 }
