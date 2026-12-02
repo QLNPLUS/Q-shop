@@ -490,8 +490,7 @@ public class ShopEditDialog extends QShopScreen {
         if (data.currencies.isEmpty()) {
             return entry.currencyId;
         }
-        var c = data.currencies.get(currencyIdx);
-        return QLang.text(c.displayName, CurrencyRegistry.defaultName(c.id), c.id);
+        return data.currencies.get(currencyIdx).displayNameText();
     }
 
     /** 货币按钮文字(截断,避免盖住"货币"标签) */

@@ -205,7 +205,7 @@ public final class QShopCommands {
         ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.balance_self"), false);
         for (Currency c : CurrencyRegistry.all()) {
             Component line = Component.literal(" - ")
-                    .append(QLang.name(c.displayName, CurrencyRegistry.defaultName(c.id), c.id))
+                    .append(c.displayNameComponent())
                     .append(": " + CurrencyRegistry.format(wallet.getBalance(c.id)))
                     .withStyle(style -> style.withColor(c.color));
             ctx.getSource().sendSuccess(() -> line, false);
@@ -260,7 +260,7 @@ public final class QShopCommands {
         for (Currency c : CurrencyRegistry.all()) {
             final Currency cc = c;
             ctx.getSource().sendSuccess(() -> Component.literal(" - " + cc.id + " = ")
-                    .append(QLang.name(cc.displayName, CurrencyRegistry.defaultName(cc.id), cc.id))
+                    .append(cc.displayNameComponent())
                     .withStyle(style -> style.withColor(cc.color)), false);
         }
         return 1;
