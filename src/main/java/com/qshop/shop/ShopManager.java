@@ -633,8 +633,8 @@ public final class ShopManager {
         return """
                 {
                   "currencies": [
-                    { "id": "coins", "name": "lang:qshop.currency.coins", "color": "#FFD700" },
-                    { "id": "points", "name": "lang:qshop.currency.points", "color": "#55FFFF" }
+                    { "id": "coins", "name": "金币", "lang": "qshop.currency.coins", "color": "#FFD700" },
+                    { "id": "points", "name": "点数", "lang": "qshop.currency.points", "color": "#55FFFF" }
                   ]
                 }
                 """;

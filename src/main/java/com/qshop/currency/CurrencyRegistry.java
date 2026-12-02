@@ -47,9 +47,20 @@ public final class CurrencyRegistry {
                     if (id.isEmpty()) {
                         continue;
                     }
-                    String name = migrateLegacyName(id, o.has("name") ? o.get("name").getAsString() : "");
+                    String rawName = o.has("name") ? o.get("name").getAsString() : "";
+                    String nameKey = o.has("lang") ? QLang.keyOf(o.get("lang").getAsString().trim()) : "";
+                    if (QLang.isKey(rawName)) {
+                        if (nameKey.isEmpty()) {
+                            nameKey = QLang.keyOf(rawName);
+                        }
+                        rawName = fallbackNameForKey(nameKey, id);
+                    }
+                    if (nameKey.isEmpty() && isLegacyDefaultName(id, rawName)) {
+                        nameKey = defaultKey(id);
+                    }
+                    String name = rawName == null || rawName.isBlank() ? id : rawName.trim();
                     String color = o.has("color") ? o.get("color").getAsString() : "#FFFFFF";
-                    CURRENCIES.put(id, new Currency(id, name, Currency.parseColor(color)));
+                    CURRENCIES.put(id, new Currency(id, name, nameKey, Currency.parseColor(color)));
                 }
             }
             LOGGER.info("QShop: 已加载 {} 种货币", CURRENCIES.size());
@@ -57,28 +68,40 @@ public final class CurrencyRegistry {
             LOGGER.error("QShop: 货币配置加载失败", e);
         }
         if (CURRENCIES.isEmpty()) {
-            CURRENCIES.put("coins", new Currency("coins", defaultName("coins"), 0xFFD700));
+            CURRENCIES.put("coins", new Currency("coins", "金币", defaultKey("coins"), 0xFFD700));
         }
     }
 
-    /** 旧版默认中文名迁移到语言键：中文客户端仍显示原中文，其他语言按各自翻译显示。 */
-    private static String migrateLegacyName(String id, String name) {
-        if (name == null || name.isBlank()) {
-            return name;
+    /** 旧版默认中文名：补上语言键，但保留纯文本名给附属模组读取。 */
+    private static boolean isLegacyDefaultName(String id, String name) {
+        if (name == null) {
+            return false;
         }
         String trimmed = name.trim();
-        if ("coins".equals(id) && "金币".equals(trimmed)) {
-            return QLang.PREFIX + "qshop.currency.coins";
-        }
-        if ("points".equals(id) && "点数".equals(trimmed)) {
-            return QLang.PREFIX + "qshop.currency.points";
-        }
-        return name;
+        return ("coins".equals(id) && "金币".equals(trimmed))
+                || ("points".equals(id) && "点数".equals(trimmed));
     }
 
-    /** 空名/缺省名的默认语言键 */
+    /** name 本身写成 lang: 键时的纯文本兜底名。 */
+    private static String fallbackNameForKey(String key, String id) {
+        if ("qshop.currency.coins".equals(key)) {
+            return "金币";
+        }
+        if ("qshop.currency.points".equals(key)) {
+            return "点数";
+        }
+        return id;
+    }
+
+    /** 默认语言键（不含 lang: 前缀） */
+    public static String defaultKey(String id) {
+        return "qshop.currency." + id;
+    }
+
+    /** @deprecated 使用 {@link #defaultKey(String)}；保留仅为兼容旧调用。 */
+    @Deprecated
     public static String defaultName(String id) {
-        return QLang.PREFIX + "qshop.currency." + id;
+        return QLang.PREFIX + defaultKey(id);
     }
 
     /** Creates the default file without replacing an existing configuration. */
@@ -121,7 +144,13 @@ public final class CurrencyRegistry {
         if (parsed < 0 || parsed > 0xFFFFFF) {
             return false;
         }
-        CURRENCIES.put(id, new Currency(id, name == null || name.isBlank() ? id : name, parsed));
+        String display = name == null || name.isBlank() ? id : name.trim();
+        String nameKey = null;
+        if (QLang.isKey(display)) {
+            nameKey = QLang.keyOf(display);
+            display = fallbackNameForKey(nameKey, id);
+        }
+        CURRENCIES.put(id, new Currency(id, display, nameKey, parsed));
         if (FILE != null) {
             save(FILE);
         }
@@ -135,7 +164,8 @@ public final class CurrencyRegistry {
             JsonObject root = new JsonObject();
             JsonArray arr = new JsonArray();
             for (Currency c : CURRENCIES.values()) {
-                arr.add(currencyJson(c.id, c.displayName, "#" + Integer.toHexString(c.color).toUpperCase()));
+                arr.add(currencyJson(c.id, c.displayName, c.nameKey,
+                        "#" + Integer.toHexString(c.color).toUpperCase()));
             }
             root.add("currencies", arr);
             Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -151,7 +181,7 @@ public final class CurrencyRegistry {
         if (c == null) {
             return id == null ? "" : id;
         }
-        return QLang.text(c.displayName, defaultName(c.id), c.id);
+        return c.displayNameText();
     }
 
     /** 显示名组件：交给客户端按各自语言解析（用于聊天/指令反馈） */
@@ -160,7 +190,7 @@ public final class CurrencyRegistry {
         if (c == null) {
             return Component.literal(id == null ? "" : id);
         }
-        return QLang.name(c.displayName, defaultName(c.id), c.id);
+        return c.displayNameComponent();
     }
 
     /** 数字展示:整数不带小数点;超出 double 精确整数范围(约 9.2e18)时避免 (long) 强转饱和 */
@@ -175,17 +205,20 @@ public final class CurrencyRegistry {
     private static String defaultJson() {
         JsonObject root = new JsonObject();
         JsonArray arr = new JsonArray();
-        arr.add(currencyJson("coins", defaultName("coins"), "#FFD700"));
-        arr.add(currencyJson("points", defaultName("points"), "#55FFFF"));
+        arr.add(currencyJson("coins", "金币", defaultKey("coins"), "#FFD700"));
+        arr.add(currencyJson("points", "点数", defaultKey("points"), "#55FFFF"));
         root.add("currencies", arr);
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
         return gson.toJson(root);
     }
 
-    private static JsonObject currencyJson(String id, String name, String color) {
+    private static JsonObject currencyJson(String id, String name, String lang, String color) {
         JsonObject o = new JsonObject();
         o.addProperty("id", id);
         o.addProperty("name", name);
+        if (lang != null && !lang.isBlank()) {
+            o.addProperty("lang", lang);
+        }
         o.addProperty("color", color);
         return o;
     }

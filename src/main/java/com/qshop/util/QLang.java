@@ -48,6 +48,14 @@ public final class QLang {
         return Component.translatableWithFallback(key, fallback);
     }
 
+    /** 直接用语言键取当前语言文本，缺失时返回 fallback */
+    public static String textByKey(String key, String fallback) {
+        if (key == null || key.isEmpty()) {
+            return fallback == null ? "" : fallback;
+        }
+        return Language.getInstance().getOrDefault(key, fallback == null ? key : fallback);
+    }
+
     /**
      * 显示名 → 当前语言的纯文本（用于拼接消息、FTB 任务进度等）。
      * 参数含义同 {@link #name(String, String, String)}。
