@@ -797,7 +797,7 @@ public class ShopScreen extends QShopScreen {
         Currency cur = displayCurrency();
         if (cur != null) {
             double v = data.balances.getOrDefault(cur.id, 0D);
-            String curName = QLang.text(cur.displayName, CurrencyRegistry.defaultName(cur.id), cur.id);
+            String curName = cur.displayNameText();
             String full = curName + " " + CurrencyRegistry.format(v);
             Component clipped = QText.clip(curName + " " + compactPrice(v), this.font,
                     (int) ((TAB_BAR_W - 4) / 0.6f));
@@ -2344,7 +2344,7 @@ public class ShopScreen extends QShopScreen {
     private String currencyName(String id) {
         for (Currency c : data.currencies) {
             if (c.id.equals(id)) {
-                return QLang.text(c.displayName, CurrencyRegistry.defaultName(c.id), c.id);
+                return c.displayNameText();
             }
         }
         return id;

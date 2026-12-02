@@ -88,6 +88,7 @@ public class OpenShopPacket implements CustomPacketPayload {
         for (Currency c : p.currencies) {
             buf.writeUtf(c.id);
             buf.writeUtf(c.displayName);
+            buf.writeUtf(c.nameKey == null ? "" : c.nameKey);
             buf.writeInt(c.color);
         }
         buf.writeBoolean(p.editing);
@@ -114,7 +115,7 @@ public class OpenShopPacket implements CustomPacketPayload {
         }
         int k = buf.readInt();
         for (int i = 0; i < k; i++) {
-            p.currencies.add(new Currency(buf.readUtf(), buf.readUtf(), buf.readInt()));
+            p.currencies.add(new Currency(buf.readUtf(), buf.readUtf(), buf.readUtf(), buf.readInt()));
         }
         p.editing = buf.readBoolean();
         p.dataVersion = buf.readInt();
