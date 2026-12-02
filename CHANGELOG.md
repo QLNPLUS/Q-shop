@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.9 - 2026-12-02
+
+### Fixed
+
+- Currency display names are plain text again for addon compatibility. QShop SellBox and other addons that read `Currency.displayName` directly no longer show raw `lang:` keys; language keys are stored separately and still follow the client language inside QShop.
+
 ## 1.8.8 - 2026-12-01
 
 ### Fixed
