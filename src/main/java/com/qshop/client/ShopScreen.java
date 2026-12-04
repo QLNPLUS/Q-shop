@@ -1,7 +1,7 @@
 package com.qshop.client;
 
 import com.qshop.currency.Currency;
-import com.qshop.currency.CurrencyRegistry;
+import com.qshop.currency.CurrencyDisplays;
 import com.qshop.config.QShopCommonConfig;
 import com.qshop.net.AddTabPacket;
 import com.qshop.net.ClientShopEntry;
@@ -25,6 +25,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
@@ -104,6 +105,13 @@ public class ShopScreen extends QShopScreen {
     private int rows = 3;
     private int cellW = 38;
     private int cellH = 48;
+    /**
+     * 格子价格的默认绘制缩放。
+     * <p>插件可以通过 {@code CurrencyPriceDisplay#compactScale} 单独指定某个货币的缩放：
+     * 面额文本（{@code 18 银 60 铜}）比原来的 {@code 2.2K 铜} 宽，需要更小的倍数才放得下两档。
+     * 没有插件指定时用这个默认值，画面与引入钩子之前一致。</p>
+     */
+    private static final float DEFAULT_PRICE_SCALE = 0.6f;
     private int stepX = 38;
     private int stepY = 49;
     private int visible = 18;
@@ -798,9 +806,12 @@ public class ShopScreen extends QShopScreen {
         if (cur != null) {
             double v = data.balances.getOrDefault(cur.id, 0D);
             String curName = cur.displayNameText();
-            String full = curName + " " + CurrencyRegistry.format(v);
-            Component clipped = QText.clip(curName + " " + compactPrice(v), this.font,
-                    (int) ((TAB_BAR_W - 4) / 0.6f));
+            int balanceWidth = (int) ((TAB_BAR_W - 4) / 0.6f);
+            // 悬停给完整面额，格子给紧凑面额；没有钩子时退回"货币名 数字"
+            Component full = CurrencyDisplays.format(cur.id, v, false, 0, curName);
+            Component clipped = QText.clip(
+                    CurrencyDisplays.format(cur.id, v, true, balanceWidth - 2, curName),
+                    this.font, balanceWidth);
             float bw = this.font.width(clipped) * 0.6f;
             float bx = x + (TAB_BAR_W - bw) / 2f;
             float by = y + GUI_H - 10;
@@ -814,7 +825,7 @@ public class ShopScreen extends QShopScreen {
             if (menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0
                     && mouseX >= bx - 2 && mouseX <= bx + bw + 2
                     && mouseY >= balanceHitTop && mouseY <= balanceHitBottom) {
-                renderQShopTooltip(g, List.of(QText.parse(full)));
+                renderQShopTooltip(g, List.of(full));
             }
         }
     }
@@ -1178,12 +1189,19 @@ public class ShopScreen extends QShopScreen {
                 g.pose().popMatrix();
             }
         } else {
-            Component text = QText.clip(cellText(e, currencyName(e.currencyId)), this.font, cellW - 2);
-            int textW = (int) (this.font.width(text) * 0.6f);
+            // 钩子可以按货币指定缩放；没有钩子时沿用历史行为：0.6 倍 + 按 cellW-2 裁剪，
+            // 所以没装插件的商店和以前一模一样。
+            float hookScale = CurrencyDisplays.compactScale(e.currencyId);
+            float priceScale = hookScale > 0f ? hookScale : DEFAULT_PRICE_SCALE;
+            // 裁剪/预算按"未缩放字体宽度"算：指定了缩放才反算，否则保持原裁剪上限。
+            int priceWidth = hookScale > 0f ? (int) ((cellW - 2) / priceScale) : cellW - 2;
+            Component text = QText.clip(cellText(e, currencyName(e.currencyId), priceWidth - 2),
+                    this.font, priceWidth);
+            int textW = (int) (this.font.width(text) * priceScale);
             int textX = barX + (barW - textW) / 2;
             g.pose().pushMatrix();
             g.pose().translate(textX, drawY);
-            g.pose().scale(0.6f, 0.6f);
+            g.pose().scale(priceScale, priceScale);
             g.text(this.font, text, 0, 0, 0xFFFFFFFF);
             g.pose().popMatrix();
         }
@@ -2047,20 +2065,21 @@ public class ShopScreen extends QShopScreen {
 
         // 价格行(以物换物不显示价格,也不显示"免费")
         if (e.type != ShopEntryType.BARTER) {
-            StringBuilder priceText = new StringBuilder();
+            MutableComponent priceText = Component.empty();
             if (e.type == ShopEntryType.COMMAND && !e.item.isEmpty()) {
-                priceText.append(e.item.getCount()).append("× ").append(e.item.getHoverName().getString());
+                priceText.append(Component.literal(e.item.getCount() + "× " + e.item.getHoverName().getString()));
             }
             if (e.price > 0) {
-                if (priceText.length() > 0) {
-                    priceText.append(" + ");
+                if (!priceText.getString().isEmpty()) {
+                    priceText.append(Component.literal(" + "));
                 }
-                // 显示完整价格(不缩写 K/M/B)
-                priceText.append(CurrencyRegistry.format(e.price)).append(" ").append(currencyName(e.currencyId));
+                // 完整价格;有面额的货币由显示钩子展开成带颜色的面额文本(如 2 金币 2 银币)
+                priceText.append(CurrencyDisplays.format(e.currencyId, e.price, false, 0,
+                        currencyName(e.currencyId)));
             }
-            String priceLine = priceText.length() == 0
-                    ? Component.translatable("qshop.gui.free").getString() : priceText.toString();
-            drawCenteredClipped(g, QText.parse(priceLine), cx, py + 25, TRADE_W - 12, 0xFFFFFFFF);
+            Component priceLine = priceText.getString().isEmpty()
+                    ? Component.translatable("qshop.gui.free") : priceText;
+            drawCenteredClipped(g, priceLine, cx, py + 25, TRADE_W - 12, 0xFFFFFFFF);
         } else {
             // 以物换物:显示需要的物品(数量× 玩家付出物)
             ItemStack gs = !e.give.isEmpty() ? e.give.get(0) : ItemStack.EMPTY;
@@ -2116,7 +2135,8 @@ public class ShopScreen extends QShopScreen {
             drawCenteredClipped(g, t, cx, py + 93, TRADE_W - 12, 0xFFFFFFFF);
         } else {
             drawCenteredClipped(g, Component.translatable("qshop.gui.total_price",
-                            CurrencyRegistry.format(e.price * units), currencyName(e.currencyId)),
+                            CurrencyDisplays.format(e.currencyId, e.price * units, false, 0,
+                                    currencyName(e.currencyId))),
                     cx, py + 93, TRADE_W - 12, 0xFFFFFFFF);
         }
     }
@@ -2242,13 +2262,15 @@ public class ShopScreen extends QShopScreen {
                                     .withStyle(s -> s.withColor(0x55FF55))));
                 } else {
                     lines.add(Component.translatable("qshop.gui.buy_price").append(": ")
-                            .append(Component.literal(CurrencyRegistry.format(e.price) + " " + currencyName(e.currencyId))
-                                    .withStyle(s -> s.withColor(0x55FF55))));
+                            .append(CurrencyDisplays.format(e.currencyId, e.price, false, 0,
+                                    currencyName(e.currencyId)))
+                            .withStyle(s -> s.withColor(0x55FF55)));
                 }
             }
             case SELL -> lines.add(Component.translatable("qshop.gui.sell_price").append(": ")
-                    .append(Component.literal(CurrencyRegistry.format(e.price) + " " + currencyName(e.currencyId))
-                            .withStyle(s -> s.withColor(0x55FF55))));
+                    .append(CurrencyDisplays.format(e.currencyId, e.price, false, 0,
+                            currencyName(e.currencyId)))
+                    .withStyle(s -> s.withColor(0x55FF55)));
             case BARTER -> {
                 StringBuilder sb = new StringBuilder();
                 for (ItemStack s : e.give) {
@@ -2313,20 +2335,21 @@ public class ShopScreen extends QShopScreen {
     /** 悬停价格条:出售/购买/指令显示完整价格(非 K/M 缩写);交换与"物品+指令"显示"需要: 数量×物品名" */
     private void renderPriceTooltip(GuiGraphicsExtractor g, int index, int mouseX, int mouseY) {
         ClientShopEntry e = data.entries.get(index);
-        String text;
+        Component text;
         String need = Component.translatable("qshop.gui.need").getString() + ": ";
         if (e.type == ShopEntryType.BARTER) {
             ItemStack gs = !e.give.isEmpty() ? e.give.get(0) : ItemStack.EMPTY;
-            text = need + (gs.isEmpty() ? "?" : gs.getCount() + "× " + gs.getHoverName().getString());
+            text = Component.literal(need + (gs.isEmpty() ? "?" : gs.getCount() + "× " + gs.getHoverName().getString()));
         } else if (e.type == ShopEntryType.COMMAND && !e.item.isEmpty()) {
-            text = need + e.item.getCount() + "× " + e.item.getHoverName().getString();
+            text = Component.literal(need + e.item.getCount() + "× " + e.item.getHoverName().getString());
         } else {
             String label = e.type == ShopEntryType.SELL
                     ? Component.translatable("qshop.gui.sell_price").getString()
                     : Component.translatable("qshop.gui.buy_price").getString();
-            text = label + ": " + CurrencyRegistry.format(e.price) + " " + currencyName(e.currencyId);
+            text = Component.literal(label + ": ").append(
+                    CurrencyDisplays.format(e.currencyId, e.price, false, 0, currencyName(e.currencyId)));
         }
-        renderQShopTooltip(g, List.of(QText.parse(text)));
+        renderQShopTooltip(g, List.of(text));
     }
 
     private Currency displayCurrency() {
@@ -2368,28 +2391,9 @@ public class ShopScreen extends QShopScreen {
         return e.item;
     }
 
-    /** 格子上的价格文字:出售/购买/指令(货币)显示价格+货币(过高价格用 K/M/B 缩写);
-     *  交换与"物品+指令"由 drawCell 走图标分支,不走这里 */
-    private static String cellText(ClientShopEntry e, String currencyName) {
-        return compactPrice(e.price) + " " + currencyName;
-    }
-
-    /** 大数缩写:>=1K 用 K,>=1M 用 M,>=1B 用 B(保留 1 位小数) */
-    private static String compactPrice(double v) {
-        if (v >= 1_000_000_000) {
-            return one(v / 1_000_000_000) + "B";
-        }
-        if (v >= 1_000_000) {
-            return one(v / 1_000_000) + "M";
-        }
-        if (v >= 1_000) {
-            return one(v / 1_000) + "K";
-        }
-        return CurrencyRegistry.format(v);
-    }
-
-    private static String one(double v) {
-        String s = String.format(java.util.Locale.ROOT, "%.1f", v);
-        return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
+    /** 格子上的价格文字(出售/购买/指令);有面额的货币由显示钩子给出紧凑面额文本,
+     *  没有钩子时仍是"数字+货币名"并用 K/M/B 缩写;交换与"物品+指令"由 drawCell 走图标分支,不走这里 */
+    private static Component cellText(ClientShopEntry e, String currencyName, int budgetPx) {
+        return CurrencyDisplays.format(e.currencyId, e.price, true, budgetPx, currencyName);
     }
 }

@@ -202,6 +202,25 @@ public final class CurrencyRegistry {
         return String.valueOf(v);
     }
 
+    /** 大数缩写:>=1K 用 K,>=1M 用 M,>=1B 用 B(保留 1 位小数;未达 1K 用完整数字) */
+    public static String compact(double v) {
+        if (v >= 1_000_000_000) {
+            return one(v / 1_000_000_000) + "B";
+        }
+        if (v >= 1_000_000) {
+            return one(v / 1_000_000) + "M";
+        }
+        if (v >= 1_000) {
+            return one(v / 1_000) + "K";
+        }
+        return format(v);
+    }
+
+    private static String one(double v) {
+        String s = String.format(java.util.Locale.ROOT, "%.1f", v);
+        return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
+    }
+
     private static String defaultJson() {
         JsonObject root = new JsonObject();
         JsonArray arr = new JsonArray();

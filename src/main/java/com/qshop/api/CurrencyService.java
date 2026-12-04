@@ -37,7 +37,8 @@ import java.util.UUID;
  */
 public final class CurrencyService {
 
-    public static final String API_VERSION = "1.1.0";
+    /** Price display hooks arrived in 1.2.0; older addons may use this to gate themselves. */
+    public static final String API_VERSION = "1.2.0";
     public static final CurrencyService INSTANCE = new CurrencyService();
     private static final String FORGE_CAPS_KEY = "ForgeCaps";
     private static final String WALLET_CAPABILITY_KEY = "qshop:wallet";
