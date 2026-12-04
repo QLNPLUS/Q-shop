@@ -1,5 +1,6 @@
 package com.qshop.api;
 
+import com.qshop.currency.CurrencyDisplays;
 import com.qshop.shop.ShopEntryType;
 import com.qshop.trade.TradeService;
 import net.minecraft.core.BlockPos;
@@ -24,6 +25,18 @@ public final class QShopAddonApi {
 
     public static CurrencyService currency() {
         return CurrencyService.INSTANCE;
+    }
+
+    /**
+     * Registers an optional price display hook, so a currency with denominations can be drawn
+     * as denomination text instead of one flat smallest-unit number.
+     *
+     * <p>Client-side only and purely cosmetic: amounts, balances and trade validation keep
+     * using the smallest unit. Returning {@code null} from the hook leaves QShop's own
+     * formatting in place, so other currencies and addons without a hook are unaffected.</p>
+     */
+    public static void registerPriceDisplay(CurrencyPriceDisplay display) {
+        CurrencyDisplays.register(display);
     }
 
     /** Executes a SELL entry against an addon-provided Forge item handler. */
