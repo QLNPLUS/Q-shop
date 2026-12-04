@@ -360,6 +360,25 @@ TradeResult result = QShopAddonApi.sell(
 
 Java 附属可以监听 Forge `com.qshop.api.CurrencyChangedEvent`。事件提供 `getPlayerUuid()`、在线玩家的 `getPlayer()`、货币、变化前后余额、差值、来源 `ResourceLocation` 和可选的来源方块坐标。离线变更时 `getPlayer()` 为 `null`，但 `getPlayerUuid()` 仍可用；离线变更不会发送客户端同步包，也不会触发需要 `ServerPlayer` 的 KubeJS 玩家事件。
 
+### 货币价格显示钩子（1.9.0 / API 1.2.0）
+
+有面额的货币（例如 100 铜 = 1 银、100 银 = 1 金）不必再显示成一个扁平的最小单位数字。附属注册一个 `com.qshop.api.CurrencyPriceDisplay`，商店格子、价格浮窗、买卖提示、交易面板价格行和购买合计会一起用它：
+
+```java
+QShopAddonApi.registerPriceDisplay((currencyId, amount, compact, budgetPx) ->
+        currencyId.equals("coins")
+                // 已含单位，QShop 不再追加；返回 Component 才能带任意 RGB 颜色
+                ? Component.literal(compact ? "2 金 2 银" : "2 金币 2 银币")
+                : null);   // null = 用 QShop 默认格式
+```
+
+- `compact = true` 是商店格子（宽 38px，默认按 0.6 倍绘制），`budgetPx` 是它能用的像素宽度（未缩放字体宽度），请把文本控制在这个预算内；`compact = false` 是浮窗与交易面板，返回完整文本（`budgetPx` 为 0，忽略）。
+- 返回 **`Component`** 而不是 `String`：面额各自有颜色（例如金/银/铜），而 `String` 只能表达 16 个旧版 `§` 颜色，配不上一套任意 RGB 的配色。
+- 格子默认按 0.6 倍绘制。面额文本比「数字 + 货币名」宽，需要更小倍数才能多显示一档时，在实现类里覆写 `compactScale(currencyId)`（返回 `0` 表示沿用默认）。这个倍数只影响你声明的那几种货币，QShop 自己的货币仍是 0.6，所以没装插件时画面与以前完全一致。注意要写在具名类或匿名类里——lambda 无法覆写 `default` 方法。
+- 返回值已经含单位名，QShop 不会再拼接货币名；返回 `null` 表示这条交给下一个钩子，最后落到 QShop 默认的「数字 + 货币名」。
+- 钩子按注册顺序尝试，第一个返回非 `null` 的胜出；没有钩子处理时行为与旧版完全一致。
+- **只影响绘制**：金额、余额、限购与交易校验仍以最小单位计算，所以钩子无法四舍五入价格，也无法改变一次交易的结果。
+
 ### 历史 JSON API（1.0.4 不可用）
 
 下面的 JSON CRUD 示例仅保留用于迁移旧脚本，不能在 1.0.4 中直接调用。新脚本请使用上面的 Builder API和中文/英文 Wiki。
