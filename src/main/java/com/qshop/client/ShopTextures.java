@@ -83,6 +83,16 @@ public final class ShopTextures {
     private static final ResourceLocation TAB_BTN_UNMET = rl("tab_btn_unmet");
     private static final ResourceLocation MENU_PANEL = rl("menu_panel");
     private static final ResourceLocation TRADE_PANEL = rl("trade_panel");
+    private static final ResourceLocation TRADE_PANEL_COMPLEX = rl("trade_panel_complex");
+    private static final ResourceLocation DIVIDER = rl("divider");
+    private static final ResourceLocation EDIT_TAB = rl("edit_tab");
+    private static final ResourceLocation EDIT_TAB_HOVER = rl("edit_tab_hover");
+    private static final ResourceLocation EDIT_TAB_SEL = rl("edit_tab_sel");
+    private static final ResourceLocation CURRENCY_EXCHANGE = rl("currency_exchange");
+    private static final ResourceLocation TREND_UP_GOOD = rl("trend_up_good");
+    private static final ResourceLocation TREND_UP_BAD = rl("trend_up_bad");
+    private static final ResourceLocation TREND_DOWN_GOOD = rl("trend_down_good");
+    private static final ResourceLocation TREND_DOWN_BAD = rl("trend_down_bad");
     private static final ResourceLocation SCROLL_TRACK = rl("scroll_track");
     private static final ResourceLocation SCROLL_KNOB = rl("scroll_knob");
 
@@ -141,8 +151,13 @@ public final class ShopTextures {
 
     /** 子商店按钮;未满足条件时使用独立暗色材质。 */
     public static void tabButton(GuiGraphics g, int x, int y, boolean selected, boolean hover, boolean unmet) {
+        tabButton(g, x, y, 40, selected, hover, unmet);
+    }
+
+    /** 子商店按钮(自定义宽度,例如出现滚动条时略微收缩避免遮挡)。 */
+    public static void tabButton(GuiGraphics g, int x, int y, int width, boolean selected, boolean hover, boolean unmet) {
         ResourceLocation tex = unmet ? TAB_BTN_UNMET : (selected ? TAB_BTN_SEL : (hover ? TAB_BTN_HOVER : TAB_BTN));
-        blit9(g, tex, x, y, 40, 24, 40, 24, TAB_BTN_BORDER);
+        blit9(g, tex, x, y, width, 24, 40, 24, TAB_BTN_BORDER);
     }
 
     /** 子商店按钮命中检测 */
@@ -160,6 +175,40 @@ public final class ShopTextures {
     /** 交易窗面板(150x128 九宫格,border 6) */
     public static void tradePanel(GuiGraphics g, int x, int y, int w, int h) {
         blit9(g, TRADE_PANEL, x, y, w, h, 150, 128, 6);
+    }
+
+    /** 组合交易悬浮窗面板(200x174 独立 1:1 材质,避免棋盘格拉伸;材质包可单独替换 trade_panel_complex.png) */
+    public static void tradePanelComplex(GuiGraphics g, int x, int y) {
+        g.blit(TRADE_PANEL_COMPLEX, x, y, 0, 0, 200, 174, 200, 174);
+    }
+
+    /** 水平分隔线(32x2,左右 1px 保护边拉伸;材质包可替换 divider.png) */
+    public static void divider(GuiGraphics g, int x, int y, int w) {
+        if (w <= 2) {
+            return;
+        }
+        g.blit(DIVIDER, x, y, 0, 0, 1, 2, 32, 2);
+        g.blit(DIVIDER, x + 1, y, w - 2, 2, 1, 0, 30, 2, 32, 2);
+        g.blit(DIVIDER, x + w - 1, y, 31, 0, 1, 2, 32, 2);
+    }
+
+    /** 交易条目设置页顶部标签按钮(56x14 九宫格;材质包可替换 edit_tab*.png) */
+    public static void editTab(GuiGraphics g, int x, int y, int w, int h, boolean selected, boolean hover) {
+        ResourceLocation tex = selected ? EDIT_TAB_SEL : (hover ? EDIT_TAB_HOVER : EDIT_TAB);
+        blit9(g, tex, x, y, w, h, 56, 14, 3);
+    }
+
+    /** 单格纯货币兑换图标(16x16;材质包可替换 currency_exchange.png) */
+    public static void currencyExchangeIcon(GuiGraphics g, int x, int y) {
+        g.blit(CURRENCY_EXCHANGE, x, y, 0, 0, 16, 16, 16, 16);
+    }
+
+    /** 动态价格涨跌趋势图标(7x7;材质包可分别替换 trend_up/down_good/bad.png) */
+    public static void trendIcon(GuiGraphics g, int x, int y, boolean up, boolean favorable) {
+        ResourceLocation tex = up
+                ? (favorable ? TREND_UP_GOOD : TREND_UP_BAD)
+                : (favorable ? TREND_DOWN_GOOD : TREND_DOWN_BAD);
+        g.blit(tex, x, y, 0, 0, 7, 7, 7, 7);
     }
 
     // ---------------- tab 列表渐变遮罩 / 滚动条 ----------------

@@ -36,8 +36,8 @@ import java.util.UUID;
  */
 public final class CurrencyService {
 
-    /** Price display hooks arrived in 1.2.0; older addons may use this to gate themselves. */
-    public static final String API_VERSION = "1.2.0";
+    /** 1.3.0 adds CurrencyMath, currency symbols/decimals, multi-item/currency trades, and dynamic pricing. */
+    public static final String API_VERSION = "1.3.0";
     public static final CurrencyService INSTANCE = new CurrencyService();
     private static final String FORGE_CAPS_KEY = "ForgeCaps";
     private static final String WALLET_CAPABILITY_KEY = "qshop:wallet";
@@ -113,6 +113,72 @@ public final class CurrencyService {
                 return false;
             }
             offline.wallet().clearLimitCount(key);
+            return saveOffline(offline);
+        }
+    }
+
+    /** Reads a per-player dynamic pricing volume counter for an online or offline UUID. */
+    public long getDynamicVolume(MinecraftServer server, UUID playerUuid, String key, String period) {
+        validateServerAndUuid(server, playerUuid);
+        if (key == null || key.isBlank() || period == null || period.isBlank()) {
+            return 0L;
+        }
+        ServerPlayer online = server.getPlayerList().getPlayer(playerUuid);
+        if (online != null) {
+            IWallet wallet = WalletCapability.get(online);
+            return wallet == null ? 0L : wallet.getDynamicVolume(key, period);
+        }
+        synchronized (OFFLINE_WALLET_LOCK) {
+            OfflineWallet offline = loadOffline(server, playerUuid);
+            return offline == null ? 0L : offline.wallet().getDynamicVolume(key, period);
+        }
+    }
+
+    /** Adds to a per-player dynamic pricing volume counter for an online or offline UUID. */
+    public void addDynamicVolume(MinecraftServer server, UUID playerUuid, String key, long amount, String period) {
+        validateServerAndUuid(server, playerUuid);
+        if (amount <= 0L || key == null || key.isBlank() || period == null || period.isBlank()) {
+            return;
+        }
+        ServerPlayer online = server.getPlayerList().getPlayer(playerUuid);
+        if (online != null) {
+            IWallet wallet = WalletCapability.get(online);
+            if (wallet != null) {
+                wallet.addDynamicVolume(key, amount, period);
+            }
+            return;
+        }
+        synchronized (OFFLINE_WALLET_LOCK) {
+            OfflineWallet offline = loadOffline(server, playerUuid);
+            if (offline == null) {
+                return;
+            }
+            offline.wallet().addDynamicVolume(key, amount, period);
+            saveOffline(offline);
+        }
+    }
+
+    /** Clears every period of one player's dynamic pricing volume counter. */
+    public boolean clearDynamicVolume(MinecraftServer server, UUID playerUuid, String key) {
+        validateServerAndUuid(server, playerUuid);
+        if (key == null || key.isBlank()) {
+            return false;
+        }
+        ServerPlayer online = server.getPlayerList().getPlayer(playerUuid);
+        if (online != null) {
+            IWallet wallet = WalletCapability.get(online);
+            if (wallet == null) {
+                return false;
+            }
+            wallet.clearDynamicVolume(key);
+            return true;
+        }
+        synchronized (OFFLINE_WALLET_LOCK) {
+            OfflineWallet offline = loadOffline(server, playerUuid);
+            if (offline == null) {
+                return false;
+            }
+            offline.wallet().clearDynamicVolume(key);
             return saveOffline(offline);
         }
     }

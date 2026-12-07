@@ -1,6 +1,9 @@
 package com.qshop.wallet;
 
+import com.qshop.api.CurrencyMath;
+import com.qshop.currency.CurrencyRegistry;
 import com.qshop.data.PurchaseCounts;
+import com.qshop.data.VolumeCounts;
 import net.minecraft.nbt.CompoundTag;
 
 import java.util.LinkedHashMap;
@@ -13,6 +16,7 @@ public class WalletImpl implements IWallet {
 
     private final Map<String, Double> currencies = new LinkedHashMap<>();
     private final PurchaseCounts limits = new PurchaseCounts();
+    private final VolumeCounts dynamicVolumes = new VolumeCounts();
 
     @Override
     public double getBalance(String currencyId) {
@@ -21,33 +25,35 @@ public class WalletImpl implements IWallet {
 
     @Override
     public void setBalance(String currencyId, double amount) {
-        if (amount <= 0) {
+        double normalized = CurrencyMath.round(amount, CurrencyRegistry.decimalsOf(currencyId));
+        if (normalized <= CurrencyMath.EPSILON) {
             currencies.remove(currencyId);
         } else {
-            currencies.put(currencyId, amount);
+            currencies.put(currencyId, normalized);
         }
     }
 
     @Override
     public double add(String currencyId, double amount) {
-        double next = getBalance(currencyId) + amount;
+        double next = CurrencyMath.add(getBalance(currencyId), amount, CurrencyRegistry.decimalsOf(currencyId));
         setBalance(currencyId, next);
-        return next;
+        return getBalance(currencyId);
     }
 
     @Override
     public boolean take(String currencyId, double amount) {
         double balance = getBalance(currencyId);
-        if (balance + 1e-9 < amount) {
+        if (!CurrencyMath.hasAtLeast(balance, amount)) {
             return false;
         }
-        setBalance(currencyId, balance - amount);
+        double next = CurrencyMath.subtract(balance, amount, CurrencyRegistry.decimalsOf(currencyId));
+        setBalance(currencyId, next);
         return true;
     }
 
     @Override
     public boolean has(String currencyId, double amount) {
-        return getBalance(currencyId) + 1e-9 >= amount;
+        return CurrencyMath.hasAtLeast(getBalance(currencyId), amount);
     }
 
     @Override
@@ -71,11 +77,32 @@ public class WalletImpl implements IWallet {
     }
 
     @Override
+    public long getDynamicVolume(String key, String period) {
+        return dynamicVolumes.getVolume(key, period);
+    }
+
+    @Override
+    public void addDynamicVolume(String key, long amount, String period) {
+        dynamicVolumes.addVolume(key, amount, period);
+    }
+
+    @Override
+    public void clearDynamicVolume(String key) {
+        dynamicVolumes.remove(key);
+    }
+
+    @Override
+    public void clearDynamicVolumesWithPrefix(String prefix) {
+        dynamicVolumes.removePrefix(prefix);
+    }
+
+    @Override
     public void copyFrom(IWallet other) {
         currencies.clear();
         currencies.putAll(other.snapshot());
         if (other instanceof WalletImpl w) {
             limits.deserialize(w.limits.serialize());
+            dynamicVolumes.deserialize(w.dynamicVolumes.serialize());
         }
     }
 
@@ -87,6 +114,7 @@ public class WalletImpl implements IWallet {
         }
         tag.put("currencies", cur);
         tag.put("limits", limits.serialize());
+        tag.put("dynamic_volumes", dynamicVolumes.serialize());
         return tag;
     }
 
@@ -100,6 +128,9 @@ public class WalletImpl implements IWallet {
         }
         if (tag.contains("limits")) {
             limits.deserialize(tag.getCompound("limits"));
+        }
+        if (tag.contains("dynamic_volumes")) {
+            dynamicVolumes.deserialize(tag.getCompound("dynamic_volumes"));
         }
     }
 }

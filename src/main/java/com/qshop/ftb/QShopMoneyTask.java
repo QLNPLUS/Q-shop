@@ -59,12 +59,12 @@ public class QShopMoneyTask extends Task implements ISingleLongValueTask {
 
     @Override
     public String formatMaxProgress() {
-        return QShopFtb.formatCompact(value) + " " + currencyDisplay();
+        return CurrencyRegistry.formatWithUnit(QShopFtb.resolveCurrency(currency), value, true);
     }
 
     @Override
     public String formatProgress(TeamData teamData, long progress) {
-        return QShopFtb.formatCompact(progress) + " " + currencyDisplay();
+        return CurrencyRegistry.formatWithUnit(QShopFtb.resolveCurrency(currency), progress, true);
     }
 
     @Override
@@ -126,7 +126,7 @@ public class QShopMoneyTask extends Task implements ISingleLongValueTask {
 
     @Override
     public Component getAltTitle() {
-        return Component.literal(QShopFtb.formatCompact(value) + " " + currencyDisplay());
+        return Component.literal(CurrencyRegistry.formatWithUnit(QShopFtb.resolveCurrency(currency), value, true));
     }
 
     @Override

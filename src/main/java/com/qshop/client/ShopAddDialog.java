@@ -1,5 +1,6 @@
 package com.qshop.client;
 
+import com.qshop.api.CurrencyMath;
 import com.qshop.currency.CurrencyRegistry;
 import com.qshop.net.AddEntryPacket;
 import com.qshop.net.OpenShopPacket;
@@ -237,11 +238,12 @@ public class ShopAddDialog extends QShopScreen {
 
         // 价格/货币
         if (showPrice()) {
+            int decimals = selectedCurrencyDecimals();
             addRenderableWidget(stateBox(tx(ShopLayoutDebug.TradeWidget.PRICE_ROW, left + CONTROL_X), rowPrice,
-                    58, 9, "\\d{0,9}", priceStr, s -> priceStr = s));
+                    58, 14, CurrencyMath.priceInputRegex(decimals), priceStr, s -> priceStr = s));
             addRenderableWidget(new QButton(tx(ShopLayoutDebug.TradeWidget.PRICE_ROW, left + SECOND_CONTROL_X), rowPrice, 54, 14, currencyButtonText(), b -> {
                 currencyIdx = (currencyIdx + 1) % Math.max(1, data.currencies.size());
-                b.setMessage(currencyButtonText());
+                rebuild();
             }));
         }
 
@@ -287,6 +289,13 @@ public class ShopAddDialog extends QShopScreen {
         return box;
     }
 
+    private int selectedCurrencyDecimals() {
+        if (data.currencies.isEmpty() || currencyIdx < 0 || currencyIdx >= data.currencies.size()) {
+            return CurrencyMath.DEFAULT_DECIMALS;
+        }
+        return data.currencies.get(currencyIdx).decimals;
+    }
+
     private String currencyName() {
         if (data.currencies.isEmpty()) {
             return data.shopCurrency;
@@ -311,7 +320,7 @@ public class ShopAddDialog extends QShopScreen {
         ShopEntryType type = derivedType();
         double price = 1;
         try {
-            price = Math.max(0, Double.parseDouble(priceStr.trim()));
+            price = CurrencyMath.round(Math.max(0, Double.parseDouble(priceStr.trim())), selectedCurrencyDecimals());
         } catch (Exception ignored) {
         }
         String currency = data.currencies.isEmpty() ? data.shopCurrency : data.currencies.get(currencyIdx).id;

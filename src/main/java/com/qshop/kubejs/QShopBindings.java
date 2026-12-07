@@ -5,7 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.qshop.QShopMod;
+import com.qshop.api.CurrencyMath;
 import com.qshop.api.CurrencyService;
+import com.qshop.currency.Currency;
 import com.qshop.currency.CurrencyRegistry;
 import com.qshop.data.QShopSavedData;
 import com.qshop.shop.Shop;
@@ -14,6 +16,7 @@ import com.qshop.shop.ShopEntryType;
 import com.qshop.shop.ShopJson;
 import com.qshop.shop.ShopManager;
 import com.qshop.shop.ShopTab;
+import com.qshop.trade.DynamicPricingService;
 import com.qshop.wallet.IWallet;
 import com.qshop.wallet.WalletCapability;
 import net.minecraft.server.MinecraftServer;
@@ -208,9 +211,51 @@ final class QShopBindings {
         return CurrencyRegistry.all().stream().map(c -> c.id).toList();
     }
 
+    /** 读取指定货币对象(包含 symbol / symbolPosition / symbolSpace / decimals / displayName 等字段) */
+    public Currency getCurrency(String id) {
+        return CurrencyRegistry.get(id);
+    }
+
     /** 创建货币类型(写入 currencies.json);重复 id 或非法颜色返回 false */
     public boolean createCurrency(String id, String name, String color) {
         return CurrencyRegistry.create(id, name, color);
+    }
+
+    /** 创建货币类型(带缩写符号) */
+    public boolean createCurrency(String id, String name, String color, String symbol) {
+        boolean ok = CurrencyRegistry.create(id, name, color, symbol,
+                Currency.SymbolPosition.SUFFIX, false, CurrencyMath.DEFAULT_DECIMALS);
+        if (ok) {
+            ShopManager.broadcastAllShops();
+        }
+        return ok;
+    }
+
+    /** 创建货币类型(全参数:符号、位置、空格、小数位) */
+    public boolean createCurrency(String id, String name, String color, String symbol,
+                                  String position, boolean space, int decimals) {
+        boolean ok = CurrencyRegistry.create(id, name, color, symbol,
+                Currency.SymbolPosition.fromName(position), space, decimals);
+        if (ok) {
+            ShopManager.broadcastAllShops();
+        }
+        return ok;
+    }
+
+    public boolean setCurrencySymbol(String id, String symbol, String position, boolean space) {
+        boolean ok = CurrencyRegistry.updateSymbol(id, symbol, Currency.SymbolPosition.fromName(position), space);
+        if (ok) {
+            ShopManager.broadcastAllShops();
+        }
+        return ok;
+    }
+
+    public boolean setCurrencyDecimals(String id, int decimals) {
+        boolean ok = CurrencyRegistry.updateDecimals(id, decimals);
+        if (ok) {
+            ShopManager.broadcastAllShops();
+        }
+        return ok;
     }
 
     // ---------------- 商店/交易项目 增删改 ----------------
@@ -320,7 +365,7 @@ final class QShopBindings {
      * Rhino 只有在参数类型显式为 JsonObject 时才会自动转换 JS 对象,
      * 因此 Object 形参需要在这里手动经 JsonIO.of 转换。
      */
-    private static JsonObject asJsonObject(Object o) {
+    static JsonObject asJsonObject(Object o) {
         if (o instanceof JsonObject jo) {
             return jo;
         }
@@ -584,8 +629,7 @@ final class QShopBindings {
         shop.ensureTabs();
         try {
             ShopEntry e = ShopJson.entryFromJson(entryJson);
-            boolean empty = e.item.isEmpty() && e.give.isEmpty() && e.receive.isEmpty();
-            if (e.type != ShopEntryType.COMMAND && empty) {
+            if (e.type != ShopEntryType.COMMAND && e.isEmptyTrade()) {
                 return false;
             }
             ShopTab target = resolveTab(shop, tabRef);
@@ -639,8 +683,7 @@ final class QShopBindings {
         }
         try {
             ShopEntry e = ShopJson.entryFromJson(entryJson);
-            boolean empty = e.item.isEmpty() && e.give.isEmpty() && e.receive.isEmpty();
-            if (e.type != ShopEntryType.COMMAND && empty) {
+            if (e.type != ShopEntryType.COMMAND && e.isEmptyTrade()) {
                 return false;
             }
             list.set(index, e);
@@ -777,8 +820,7 @@ final class QShopBindings {
         }
         try {
             ShopEntry e = ShopJson.entryFromJson(entryJson);
-            boolean empty = e.item.isEmpty() && e.give.isEmpty() && e.receive.isEmpty();
-            if (e.type != ShopEntryType.COMMAND && empty) {
+            if (e.type != ShopEntryType.COMMAND && e.isEmptyTrade()) {
                 return false;
             }
             e.uuid = target.uuid; // 保留原 uuid,避免引用失效
@@ -1077,17 +1119,17 @@ final class QShopBindings {
             return null;
         }
         try {
-            ShopEntry e = ShopJson.entryFromJson(o); // 完整 18 字段解析(未知物品抛异常)
-            boolean empty = e.item.isEmpty() && e.give.isEmpty() && e.receive.isEmpty();
-            if (e.type != ShopEntryType.COMMAND && empty) {
+            ShopEntry e = ShopJson.entryFromJson(o); // 完整字段解析(未知物品抛异常)
+            if (e.type != ShopEntryType.COMMAND && e.isEmptyTrade()) {
                 QShopMod.LOGGER.warn("QShop: refreshTab 跳过空条目 {}", o);
                 return null;
             }
-            // 池默认值:仅当条目 JSON 未显式指定时应用
-            if (!o.has("type") && defaultType != null && !defaultType.isEmpty()) {
+            // 池默认值:仅当条目 JSON 未显式指定 type 且非 pay/reward 通用双边写法时应用
+            if (!o.has("type") && !o.has("pay") && !o.has("reward")
+                    && defaultType != null && !defaultType.isEmpty()) {
                 e.type = "SELL".equalsIgnoreCase(defaultType) ? ShopEntryType.SELL : ShopEntryType.BUY;
             }
-            if (e.currencyId == null || e.currencyId.isEmpty()) {
+            if (!e.hasStructuredSides() && (e.currencyId == null || e.currencyId.isEmpty())) {
                 e.currencyId = defaultCurrency == null ? "" : defaultCurrency;
             }
             // 刷新语义:每次生成全新 uuid,限购计数从零开始
@@ -1097,6 +1139,129 @@ final class QShopBindings {
             QShopMod.LOGGER.warn("QShop: refreshTab 跳过无效条目: {}", ex.getMessage());
             return null;
         }
+    }
+
+    private static int resolveEntryIndex(ShopTab tab, Object entryRef) {
+        if (tab == null || entryRef == null) {
+            return -1;
+        }
+        if (entryRef instanceof Number n) {
+            int idx = n.intValue();
+            return idx >= 0 && idx < tab.entries.size() ? idx : -1;
+        }
+        if (entryRef instanceof String uuid) {
+            for (int i = 0; i < tab.entries.size(); i++) {
+                if (uuid.equals(tab.entries.get(i).uuid)) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+
+    /** 查询指定条目的当前动态价格累计交易量(GLOBAL 模式可传 null player) */
+    public long getDynamicVolume(String shopRef, Object tabRef, Object entryRef, Player player) {
+        var server = ServerLifecycleHooks.getCurrentServer();
+        Shop shop = ShopManager.get(shopRef);
+        if (server == null || shop == null) {
+            return 0L;
+        }
+        shop.ensureTabs();
+        ShopTab tab = resolveTab(shop, tabRef);
+        if (tab == null) {
+            return 0L;
+        }
+        int ti = shop.tabs.indexOf(tab);
+        int ei = resolveEntryIndex(tab, entryRef);
+        if (ei < 0 || ei >= tab.entries.size()) {
+            return 0L;
+        }
+        return DynamicPricingService.getVolume(server, player == null ? null : player.getUUID(),
+                shop, ti, ei, tab.entries.get(ei));
+    }
+
+    /** 重置单条交易条目的动态价格累计交易量 */
+    public boolean clearDynamicVolume(String shopRef, Object tabRef, Object entryRef) {
+        var server = ServerLifecycleHooks.getCurrentServer();
+        Shop shop = ShopManager.get(shopRef);
+        if (server == null || shop == null) {
+            return false;
+        }
+        shop.ensureTabs();
+        ShopTab tab = resolveTab(shop, tabRef);
+        if (tab == null) {
+            return false;
+        }
+        int ti = shop.tabs.indexOf(tab);
+        int ei = resolveEntryIndex(tab, entryRef);
+        return DynamicPricingService.resetEntry(server, shop, ti, ei);
+    }
+
+    /** 重置整个子商店内全部条目的动态价格累计交易量 */
+    public boolean clearTabDynamicVolumes(String shopRef, Object tabRef) {
+        var server = ServerLifecycleHooks.getCurrentServer();
+        Shop shop = ShopManager.get(shopRef);
+        if (server == null || shop == null) {
+            return false;
+        }
+        shop.ensureTabs();
+        ShopTab tab = resolveTab(shop, tabRef);
+        if (tab == null) {
+            return false;
+        }
+        int ti = shop.tabs.indexOf(tab);
+        return DynamicPricingService.resetTab(server, shop, ti);
+    }
+
+    /** 重置整个商店的动态价格累计交易量 */
+    public boolean clearShopDynamicVolumes(String shopRef) {
+        var server = ServerLifecycleHooks.getCurrentServer();
+        Shop shop = ShopManager.get(shopRef);
+        if (server == null || shop == null) {
+            return false;
+        }
+        DynamicPricingService.resetShop(server, shop);
+        return true;
+    }
+
+    /** 查询指定条目主货币当前的动态瞬时单价 */
+    public double getEffectivePrice(String shopRef, Object tabRef, Object entryRef, Player player) {
+        return getEffectivePrice(shopRef, tabRef, entryRef, null, player);
+    }
+
+    /** 查询指定条目某货币当前的动态瞬时单价(currencyId 为空时查询主货币) */
+    public double getEffectivePrice(String shopRef, Object tabRef, Object entryRef,
+                                    String currencyId, Player player) {
+        var server = ServerLifecycleHooks.getCurrentServer();
+        Shop shop = ShopManager.get(shopRef);
+        if (server == null || shop == null) {
+            return 0D;
+        }
+        shop.ensureTabs();
+        ShopTab tab = resolveTab(shop, tabRef);
+        if (tab == null) {
+            return 0D;
+        }
+        int ti = shop.tabs.indexOf(tab);
+        int ei = resolveEntryIndex(tab, entryRef);
+        if (ei < 0 || ei >= tab.entries.size()) {
+            return 0D;
+        }
+        ShopEntry e = tab.entries.get(ei);
+        boolean filter = currencyId != null && !currencyId.isBlank();
+        for (var ca : e.effectivePayCurrencies()) {
+            if (!filter || currencyId.equals(ca.currencyId())) {
+                return DynamicPricingService.currentUnitPrice(server, player == null ? null : player.getUUID(),
+                        shop, ti, ei, e, ca.currencyId(), ca.amount(), true);
+            }
+        }
+        for (var ca : e.effectiveRewardCurrencies()) {
+            if (!filter || currencyId.equals(ca.currencyId())) {
+                return DynamicPricingService.currentUnitPrice(server, player == null ? null : player.getUUID(),
+                        shop, ti, ei, e, ca.currencyId(), ca.amount(), false);
+            }
+        }
+        return 0D;
     }
 
     /** 从配置文件重新加载所有商店 */

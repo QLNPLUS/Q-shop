@@ -36,6 +36,13 @@ public class QShopKubeJSPlugin extends KubeJSPlugin {
                     tradedUnits, totalItems, partial);
             AFTER_TRADE.post(event);
         };
+        QShopTradeEvents.afterDetailed = (player, shop, tabIndex, entryIndex, entry,
+                                          tradedUnits, totalItems, partial,
+                                          actualPrimaryTotal, paidCurrencies, rewardCurrencies) -> {
+            AfterTradeEvent event = new AfterTradeEvent(player, shop, tabIndex, entryIndex, entry,
+                    tradedUnits, totalItems, partial, actualPrimaryTotal, paidCurrencies, rewardCurrencies);
+            AFTER_TRADE.post(event);
+        };
         QShopCurrencyEvents.hook = (player, currency, oldValue, newValue, source, sourcePos) ->
                 CURRENCY_CHANGED.post(new CurrencyChangedEvent(
                         player, currency, oldValue, newValue, source, sourcePos));

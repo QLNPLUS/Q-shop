@@ -147,7 +147,13 @@ public final class ShopJson {
         if (e.displayItem != null && !e.displayItem.isEmpty()) {
             o.addProperty("displayItem", stackToBase64(e.displayItem));
         }
-        if (e.type == ShopEntryType.BARTER) {
+        if (e.layoutMode != null && e.layoutMode != EntryLayoutMode.AUTO) {
+            o.addProperty("layout", e.layoutMode.name());
+        }
+        if (e.usesStructuredJson()) {
+            o.add("pay", sideToJson(e.effectivePayItems(), e.effectivePayCurrencies()));
+            o.add("reward", sideToJson(e.effectiveRewardItems(), e.effectiveRewardCurrencies()));
+        } else if (e.type == ShopEntryType.BARTER) {
             JsonArray give = new JsonArray();
             for (ItemStack s : e.give) {
                 give.add(new com.google.gson.JsonPrimitive(stackToBase64(s)));
@@ -158,11 +164,13 @@ public final class ShopJson {
                 receive.add(new com.google.gson.JsonPrimitive(stackToBase64(s)));
             }
             o.add("receive", receive);
+            o.addProperty("currency", e.currencyId == null ? "" : e.currencyId);
+            o.addProperty("price", e.price);
         } else {
             o.addProperty("item", stackToBase64(e.item));
+            o.addProperty("currency", e.currencyId == null ? "" : e.currencyId);
+            o.addProperty("price", e.price);
         }
-        o.addProperty("currency", e.currencyId == null ? "" : e.currencyId);
-        o.addProperty("price", e.price);
         if (e.globalLimit > 0) {
             o.addProperty("globalLimit", e.globalLimit);
         }
@@ -171,6 +179,21 @@ public final class ShopJson {
         }
         if (e.reset != LimitReset.NEVER) {
             o.addProperty("limitReset", e.reset.name());
+        }
+        if (e.dynamicPricing != null && e.dynamicPricing.enabled) {
+            e.dynamicPricing.sanitize();
+            JsonObject dp = new JsonObject();
+            dp.addProperty("enabled", true);
+            dp.addProperty("mode", e.dynamicPricing.mode.name());
+            dp.addProperty("scope", e.dynamicPricing.scope.name());
+            dp.addProperty("direction", e.dynamicPricing.direction.name());
+            dp.addProperty("countBy", e.dynamicPricing.countBy.name());
+            dp.addProperty("stepVolume", e.dynamicPricing.stepVolume);
+            dp.addProperty("stepPercent", e.dynamicPricing.stepPercent);
+            dp.addProperty("minMultiplier", e.dynamicPricing.minMultiplier);
+            dp.addProperty("maxMultiplier", e.dynamicPricing.maxMultiplier);
+            dp.addProperty("reset", e.dynamicPricing.reset.name());
+            o.add("dynamicPricing", dp);
         }
         if (!e.commands.isEmpty()) {
             JsonArray cmds = new JsonArray();
@@ -230,42 +253,79 @@ public final class ShopJson {
                 e.displayItem = ItemStack.EMPTY;
             }
         }
-        if (e.type == ShopEntryType.BARTER) {
-            if (o.has("give")) {
-                for (JsonElement el : o.getAsJsonArray("give")) {
-                    ItemStack s = parseItem(el);
-                    if (!s.isEmpty()) {
-                        e.give.add(s);
-                    }
-                }
-            }
-            if (o.has("receive")) {
-                for (JsonElement el : o.getAsJsonArray("receive")) {
-                    ItemStack s = parseItem(el);
-                    if (!s.isEmpty()) {
-                        e.receive.add(s);
-                    }
-                }
-            }
-        } else {
-            e.item = parseItem(o.get("item"));
+        if (o.has("layout") && o.get("layout").isJsonPrimitive()) {
+            e.layoutMode = EntryLayoutMode.fromName(o.get("layout").getAsString());
         }
-        e.currencyId = o.has("currency") ? o.get("currency").getAsString() : "";
-        e.price = o.has("price") ? Math.max(0, o.get("price").getAsDouble()) : 0;
+        if (o.has("commands")) {
+            parseCommands(o.getAsJsonArray("commands"), e.commands);
+        }
+        if (o.has("pay") || o.has("reward")) {
+            java.util.List<ItemStack> payItems = new java.util.ArrayList<>();
+            java.util.List<CurrencyAmount> payCurrencies = new java.util.ArrayList<>();
+            java.util.List<ItemStack> rewardItems = new java.util.ArrayList<>();
+            java.util.List<CurrencyAmount> rewardCurrencies = new java.util.ArrayList<>();
+            if (o.has("pay") && o.get("pay").isJsonObject()) {
+                parseSide(o.getAsJsonObject("pay"), payItems, payCurrencies, null);
+            }
+            if (o.has("reward") && o.get("reward").isJsonObject()) {
+                parseSide(o.getAsJsonObject("reward"), rewardItems, rewardCurrencies, e.commands);
+            }
+            e.applyStructured(payItems, payCurrencies, rewardItems, rewardCurrencies, false);
+        } else {
+            if (e.type == ShopEntryType.BARTER) {
+                if (o.has("give")) {
+                    for (JsonElement el : o.getAsJsonArray("give")) {
+                        ItemStack s = parseItem(el);
+                        if (!s.isEmpty()) {
+                            e.give.add(s);
+                        }
+                    }
+                }
+                if (o.has("receive")) {
+                    for (JsonElement el : o.getAsJsonArray("receive")) {
+                        ItemStack s = parseItem(el);
+                        if (!s.isEmpty()) {
+                            e.receive.add(s);
+                        }
+                    }
+                }
+            } else {
+                e.item = parseItem(o.get("item"));
+            }
+            e.currencyId = o.has("currency") ? o.get("currency").getAsString() : "";
+            e.price = o.has("price") ? Math.max(0, o.get("price").getAsDouble()) : 0;
+            // 支持简写 prices 数组（向后兼容扩展）
+            if (o.has("prices") && o.get("prices").isJsonArray()) {
+                java.util.List<CurrencyAmount> multi = parseCurrencies(o.getAsJsonArray("prices"));
+                if (!multi.isEmpty()) {
+                    java.util.List<ItemStack> pi = e.effectivePayItems();
+                    java.util.List<ItemStack> ri = e.effectiveRewardItems();
+                    if (e.type == ShopEntryType.SELL) {
+                        e.applyStructured(pi, java.util.List.of(), ri, multi, true);
+                    } else {
+                        e.applyStructured(pi, multi, ri, java.util.List.of(), true);
+                    }
+                }
+            }
+        }
         e.globalLimit = o.has("globalLimit") ? o.get("globalLimit").getAsInt() : -1;
         e.playerLimit = o.has("playerLimit") ? o.get("playerLimit").getAsInt() : -1;
         e.reset = o.has("limitReset") ? LimitReset.fromName(o.get("limitReset").getAsString()) : LimitReset.NEVER;
-        if (o.has("commands")) {
-            for (JsonElement el : o.getAsJsonArray("commands")) {
-                JsonObject co = el.getAsJsonObject();
-                ShopCommand c = new ShopCommand();
-                c.command = co.has("command") ? co.get("command").getAsString() : "";
-                c.op = co.has("op") && co.get("op").getAsBoolean();
-                c.silent = !co.has("silent") || co.get("silent").getAsBoolean();
-                if (!c.command.isEmpty()) {
-                    e.commands.add(c);
-                }
-            }
+        if (o.has("dynamicPricing") && o.get("dynamicPricing").isJsonObject()) {
+            JsonObject dp = o.getAsJsonObject("dynamicPricing");
+            DynamicPricing cfg = new DynamicPricing();
+            cfg.enabled = !dp.has("enabled") || dp.get("enabled").getAsBoolean();
+            if (dp.has("mode")) cfg.mode = DynamicPricing.CurveMode.fromName(dp.get("mode").getAsString());
+            if (dp.has("scope")) cfg.scope = DynamicPricing.Scope.fromName(dp.get("scope").getAsString());
+            if (dp.has("direction")) cfg.direction = DynamicPricing.Direction.fromName(dp.get("direction").getAsString());
+            if (dp.has("countBy")) cfg.countBy = DynamicPricing.CountBy.fromName(dp.get("countBy").getAsString());
+            if (dp.has("stepVolume")) cfg.stepVolume = dp.get("stepVolume").getAsLong();
+            if (dp.has("stepPercent")) cfg.stepPercent = dp.get("stepPercent").getAsDouble();
+            if (dp.has("minMultiplier")) cfg.minMultiplier = dp.get("minMultiplier").getAsDouble();
+            if (dp.has("maxMultiplier")) cfg.maxMultiplier = dp.get("maxMultiplier").getAsDouble();
+            if (dp.has("reset")) cfg.reset = DynamicPricing.ResetMode.fromName(dp.get("reset").getAsString());
+            cfg.sanitize();
+            e.dynamicPricing = cfg;
         }
         if (o.has("requiredQuests")) {
             for (JsonElement el : o.getAsJsonArray("requiredQuests")) {
@@ -291,6 +351,77 @@ public final class ShopJson {
         e.showWhenRequirementsNotMet = o.has("showWhenRequirementsNotMet")
                 && o.get("showWhenRequirementsNotMet").getAsBoolean();
         return e;
+    }
+
+    private static JsonObject sideToJson(List<ItemStack> items, List<CurrencyAmount> currencies) {
+        JsonObject side = new JsonObject();
+        if (!items.isEmpty()) {
+            JsonArray arr = new JsonArray();
+            for (ItemStack s : items) {
+                arr.add(new com.google.gson.JsonPrimitive(stackToBase64(s)));
+            }
+            side.add("items", arr);
+        }
+        if (!currencies.isEmpty()) {
+            JsonArray arr = new JsonArray();
+            for (CurrencyAmount ca : currencies) {
+                JsonObject co = new JsonObject();
+                co.addProperty("currency", ca.currencyId());
+                co.addProperty("amount", ca.amount());
+                arr.add(co);
+            }
+            side.add("currencies", arr);
+        }
+        return side;
+    }
+
+    private static void parseSide(JsonObject side, List<ItemStack> itemsOut,
+                                  List<CurrencyAmount> currenciesOut, List<ShopCommand> cmdsOut) {
+        if (side.has("items") && side.get("items").isJsonArray()) {
+            for (JsonElement el : side.getAsJsonArray("items")) {
+                ItemStack s = parseItem(el);
+                if (!s.isEmpty()) {
+                    itemsOut.add(s);
+                }
+            }
+        }
+        if (side.has("currencies") && side.get("currencies").isJsonArray()) {
+            currenciesOut.addAll(parseCurrencies(side.getAsJsonArray("currencies")));
+        }
+        if (cmdsOut != null && side.has("commands") && side.get("commands").isJsonArray()) {
+            parseCommands(side.getAsJsonArray("commands"), cmdsOut);
+        }
+    }
+
+    private static List<CurrencyAmount> parseCurrencies(JsonArray arr) {
+        List<CurrencyAmount> out = new java.util.ArrayList<>();
+        for (JsonElement el : arr) {
+            if (!el.isJsonObject()) continue;
+            JsonObject co = el.getAsJsonObject();
+            String cid = co.has("currency") ? co.get("currency").getAsString()
+                    : (co.has("id") ? co.get("id").getAsString() : "");
+            double amt = co.has("amount") ? co.get("amount").getAsDouble()
+                    : (co.has("price") ? co.get("price").getAsDouble() : 0D);
+            CurrencyAmount ca = new CurrencyAmount(cid, amt);
+            if (ca.isValid()) {
+                out.add(ca);
+            }
+        }
+        return out;
+    }
+
+    private static void parseCommands(JsonArray arr, List<ShopCommand> target) {
+        for (JsonElement el : arr) {
+            if (!el.isJsonObject()) continue;
+            JsonObject co = el.getAsJsonObject();
+            ShopCommand c = new ShopCommand();
+            c.command = co.has("command") ? co.get("command").getAsString() : "";
+            c.op = co.has("op") && co.get("op").getAsBoolean();
+            c.silent = !co.has("silent") || co.get("silent").getAsBoolean();
+            if (!c.command.isEmpty()) {
+                target.add(c);
+            }
+        }
     }
 
     // ---------------- 商店 ----------------
@@ -368,12 +499,11 @@ public final class ShopJson {
         return o;
     }
 
-    /** 解析一个交易条目 JSON,跳过无效条目(COMMAND 允许无物品) */
+    /** 解析一个交易条目 JSON,跳过完全空条目(COMMAND 与纯货币兑换允许无物品) */
     private static void parseEntryInto(Shop shop, JsonElement el, List<ShopEntry> target) {
         try {
             ShopEntry entry = entryFromJson(el.getAsJsonObject());
-            boolean empty = entry.item.isEmpty() && entry.give.isEmpty() && entry.receive.isEmpty();
-            if (entry.type != ShopEntryType.COMMAND && empty) {
+            if (entry.type != ShopEntryType.COMMAND && entry.isEmptyTrade()) {
                 LOGGER.warn("QShop: 商店 {} 跳过空交易条目", shop.id);
                 return;
             }

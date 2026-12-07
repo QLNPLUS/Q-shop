@@ -24,6 +24,8 @@ public final class QShopCommonConfig {
     public static final ForgeConfigSpec.ConfigValue<String> LAST_LAYOUT;
     /** Whether the local client should reopen the shop search box after restart. */
     public static final ForgeConfigSpec.BooleanValue SEARCH_ACTIVE;
+    /** Last item picker mode selected by the local client (all or inventory). */
+    public static final ForgeConfigSpec.ConfigValue<String> ITEM_PICKER_MODE;
     /** Local QShop component scale preference, bounded for the current Minecraft GUI scale and window. */
     public static final ForgeConfigSpec.ConfigValue<Double> GUI_SCALE;
     /** Whether a death applies currency retention rules. */
@@ -145,6 +147,11 @@ public final class QShopCommonConfig {
                         "Whether the shop search box is active. The state is restored after restarting the game.",
                         "默认 false / Default: false")
                 .define("searchActive", false);
+        ITEM_PICKER_MODE = b.comment(
+                        "物品浏览器上次选择的模式。可选 all(全部物品) 或 inventory(背包物品)。",
+                        "Last mode selected in the item picker. Use all or inventory.",
+                        "默认 all / Default: all")
+                .define("itemPickerMode", "all", QShopCommonConfig::validItemPickerMode);
         GUI_SCALE = b.comment(
                 "QShop 界面使用自身缩放值，并随 Minecraft GUI Scale 根据当前窗口动态调整可用范围。",
                 "QShop uses its own local scale value and dynamically adjusts its usable range for the current window and Minecraft GUI Scale.",
@@ -229,6 +236,26 @@ public final class QShopCommonConfig {
         }
     }
 
+    public static boolean itemPickerAllMode() {
+        try {
+            return !"inventory".equalsIgnoreCase(ITEM_PICKER_MODE.get());
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
+
+    /** Persists the item picker mode choice immediately in qshop-common.toml. */
+    public static void setItemPickerAllMode(boolean allMode) {
+        String value = allMode ? "all" : "inventory";
+        try {
+            if (!value.equalsIgnoreCase(ITEM_PICKER_MODE.get())) {
+                ITEM_PICKER_MODE.set(value);
+                SPEC.save();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     public static double guiScale() {
         double value = GUI_SCALE.get();
         if (!Double.isFinite(value) || value <= 0.0D) {
@@ -254,6 +281,11 @@ public final class QShopCommonConfig {
     private static boolean validLayout(Object value) {
         return value instanceof String
                 && ("standard".equalsIgnoreCase((String) value) || "wide".equalsIgnoreCase((String) value));
+    }
+
+    private static boolean validItemPickerMode(Object value) {
+        return value instanceof String
+                && ("all".equalsIgnoreCase((String) value) || "inventory".equalsIgnoreCase((String) value));
     }
 
     private static boolean validGuiScale(Object value) {

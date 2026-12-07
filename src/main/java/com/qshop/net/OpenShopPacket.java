@@ -81,6 +81,10 @@ public class OpenShopPacket {
             buf.writeUtf(c.displayName);
             buf.writeUtf(c.nameKey == null ? "" : c.nameKey);
             buf.writeInt(c.color);
+            buf.writeUtf(c.symbol == null ? "" : c.symbol);
+            buf.writeByte(c.symbolPosition == Currency.SymbolPosition.PREFIX ? 1 : 0);
+            buf.writeBoolean(c.symbolSpace);
+            buf.writeByte(c.decimals);
         }
         buf.writeBoolean(p.editing);
         buf.writeInt(p.dataVersion);
@@ -106,7 +110,16 @@ public class OpenShopPacket {
         }
         int k = buf.readInt();
         for (int i = 0; i < k; i++) {
-            p.currencies.add(new Currency(buf.readUtf(), buf.readUtf(), buf.readUtf(), buf.readInt()));
+            String cid = buf.readUtf();
+            String cname = buf.readUtf();
+            String ckey = buf.readUtf();
+            int ccolor = buf.readInt();
+            String csymbol = buf.readUtf();
+            Currency.SymbolPosition cpos = buf.readByte() == 1
+                    ? Currency.SymbolPosition.PREFIX : Currency.SymbolPosition.SUFFIX;
+            boolean cspace = buf.readBoolean();
+            int cdec = buf.readByte();
+            p.currencies.add(new Currency(cid, cname, ckey, ccolor, csymbol, cpos, cspace, cdec));
         }
         p.editing = buf.readBoolean();
         p.dataVersion = buf.readInt();

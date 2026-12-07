@@ -55,8 +55,8 @@ The global binding is intentionally small and Builder-first:
 | --- | --- |
 | Open/query | `open`, `openByUuid`, `exists`, `getShopIds`, `getShopUuid`, `getShop`, `getTab`, `getEntry`, `getTabCount`, `getEntryCount` |
 | Shop/tab/entry writes | `createShop`, `removeShop`, `tab`, `removeTab`, `entry`, `removeEntry` |
-| Currency | `getCurrencies`, `createCurrency`, `getBalance`, `giveCurrency`, `takeCurrency`, `setCurrency` |
-| Limits/refresh | `clearEntryLimits`, `clearTabLimits`, `clearShopLimits`, `refreshTab`, `reload` |
+| Currency | `getCurrencies`, `getCurrency`, `createCurrency`, `setCurrencySymbol`, `setCurrencyDecimals`, `getBalance`, `giveCurrency`, `takeCurrency`, `setCurrency` |
+| Limits, dynamic pricing & refresh | `clearEntryLimits`, `clearTabLimits`, `clearShopLimits`, `getDynamicVolume`, `getEffectivePrice`, `clearDynamicVolume`, `clearTabDynamicVolumes`, `clearShopDynamicVolumes`, `refreshTab`, `reload` |
 
 The old JSON CRUD methods (`addEntry`, `updateEntry`, `addTab`, `updateTab`) and direct `JsonIO` usage are not part of the public global API.
 
@@ -109,7 +109,7 @@ Useful read-only fields are:
 | --- | --- |
 | `Shop` | `id`, `uuid`, `displayName`, `currency`, `icon`, `tabs` |
 | `ShopTab` | `uuid`, `name`, `icon`, `description`, `entries`, `requiredQuests`, `requiredStages`, `requiredStageDescriptions`, `hideWhenEmpty` |
-| `ShopEntry` | `uuid`, `type`, `displayName`, `description`, `item`, `displayItem`, `give`, `receive`, `currencyId`, `price`, `globalLimit`, `playerLimit`, `reset`, `commands`, `requiredQuests`, `requiredStages`, `requiredStageDescriptions`, `count` |
+| `ShopEntry` | `uuid`, `type`, `displayName`, `description`, `item`, `displayItem`, `give`, `receive`, `payItems`, `payCurrencies`, `rewardItems`, `rewardCurrencies`, `layoutMode`, `currencyId`, `price`, `globalLimit`, `playerLimit`, `reset`, `dynamicPricing`, `commands`, `requiredQuests`, `requiredStages`, `requiredStageDescriptions`, `count` |
 
 For example:
 
@@ -178,13 +178,24 @@ Currencies are stored in the world serverconfig under `qshop/currencies.json`.
 
 ```js
 QShop.getCurrencies()
+QShop.getCurrency('coins')
+
+// Create currencies (optional symbol, position, space, decimals 0..4; default decimals = 2)
 QShop.createCurrency('coins', 'Coins', '#FFD700')
+QShop.createCurrency('usd', 'Dollar', '#55FF55', '$')
+QShop.createCurrency('usd', 'Dollar', '#55FF55', '$', 'PREFIX', false, 2)
+
+// Update currency symbol/shorthand and decimal precision at runtime (saves & syncs online players)
+QShop.setCurrencySymbol('usd', '$', 'PREFIX', false) // renders as $1.5
+QShop.setCurrencyDecimals('coins', 2)                // enables fractional prices like 0.1 or 1.5
 
 QShop.getBalance(player, 'coins')
-QShop.giveCurrency(player, 'coins', 100)
-QShop.takeCurrency(player, 'coins', 25)
+QShop.giveCurrency(player, 'coins', 100.5)
+QShop.takeCurrency(player, 'coins', 25.25)
 QShop.setCurrency(player, 'coins', 500)
 ```
+
+`getCurrency(id)` returns the `Currency` object (`id`, `displayName`, `symbol`, `symbolPosition`, `symbolSpace`, `decimals`). `position` accepts `'PREFIX'` (`$1`) or `'SUFFIX'` (`1$`).
 
 These three KubeJS mutation methods update the wallet, sync the client, and fire the currency-change event when the effective balance changes. The event also includes `getDelta()`, `getSource()`, and `getSourcePos()`.
 
@@ -390,21 +401,91 @@ QShop.tab('vip')
 Available methods:
 
 ```text
-buy(item)                  sell(item)
-command()                  barter(give, receive)
-item(item)                 give(item)
-receive(item)              price(number)
-price(number, currency)    currency(id)
-globalLimit(number)        playerLimit(number)
-playerLimit(number, reset) limitReset(reset)
-displayName(text)          description(text)
-displayItem(item)          uuid(id)
-quest(id)                  stage(id)
-cmd(command)               cmd(command, op)
-cmd(command, op, silent)   add()
+buy(item)                         sell(item)
+command()                         barter(give, receive)
+item(item)                        give(item)
+receive(item)                     price(number)
+price(number, currency)           currency(id)
+payItem(item)                     payCurrency(amount, currencyId)
+rewardItem(item)                  rewardCurrency(amount, currencyId)
+layout(mode)                      // AUTO | SINGLE | DOUBLE
+globalLimit(number)               playerLimit(number)
+playerLimit(number, reset)        limitReset(reset)
+dynamicPricing(optionsObj)
+dynamicPricing(stepVol, stepPct, minMult, maxMult)
+dynamicPricing(mode, scope, direction, countBy, stepVol, stepPct, minMult, maxMult, resetMode)
+displayName(text)                 description(text)
+displayItem(item)                 uuid(id)
+quest(id)                         stage(id)
+stageDescription(text)            showWhenRequirementsNotMet(bool)
+cmd(command)                      cmd(command, op)
+cmd(command, op, silent)          add()
 ```
 
-Calling `cmd(...)` changes a BUY or SELL builder to `COMMAND`. `give(...)` and `receive(...)` append additional barter items.
+Calling `cmd(...)` on a legacy `buy()`/`sell()` builder switches it to `COMMAND`. Use `payItem`/`payCurrency`/`rewardItem`/`rewardCurrency` for multi-item, multi-currency, mixed, currency-exchange, or item+command trades:
+
+```js
+// Multi-item + multi-currency trade (automatically uses 2x1 wide cell)
+QShop.entry('vip')
+  .payCurrency(2, 'coins')
+  .payCurrency(1.5, 'points')
+  .rewardItem({ item: 'minecraft:bone', count: 3 })
+  .rewardItem({ item: 'minecraft:dirt', count: 4 })
+  .layout('AUTO')
+  .uuid('combo-bundle')
+  .add()
+
+// Pure currency exchange (10 coins -> 1 point)
+QShop.entry('vip')
+  .payCurrency(10, 'coins')
+  .rewardCurrency(1, 'points')
+  .uuid('coin-to-point')
+  .add()
+
+// Reward item + command execution
+QShop.entry('vip')
+  .payCurrency(50, 'coins')
+  .rewardItem('minecraft:diamond')
+  .cmd('say %player% bought the bundle', true, true)
+  .uuid('diamond-with-cmd')
+  .add()
+```
+
+### Dynamic pricing
+
+Any trade involving currency supports volume-based dynamic pricing:
+
+```js
+QShop.entry('vip')
+  .sell({ item: 'minecraft:coal', count: 64 })
+  .price(10, 'coins')
+  .playerLimit(-1, 'DAILY')
+  .dynamicPricing({
+    mode: 'STEP',          // STEP | EXPONENTIAL
+    scope: 'GLOBAL',       // GLOBAL | PLAYER
+    direction: 'AUTO',     // AUTO (buy rises, sell drops) | DECREASE | INCREASE
+    countBy: 'ITEMS',      // ITEMS | UNITS
+    stepVolume: 1000,
+    stepPercent: 5,
+    minMultiplier: 0.1,
+    maxMultiplier: 5.0,
+    reset: 'FOLLOW_LIMIT'  // FOLLOW_LIMIT | NEVER | DAILY | WEEKLY | MONTHLY
+  })
+  .uuid('dynamic-coal')
+  .add()
+
+// Query live volume & unit price (player may be null for GLOBAL scope)
+const vol = QShop.getDynamicVolume('vip', 0, 'dynamic-coal', null)
+const price = QShop.getEffectivePrice('vip', 0, 'dynamic-coal', null)
+const coinPrice = QShop.getEffectivePrice('vip', 0, 'combo-bundle', 'coins', player)
+
+// Reset tracked dynamic pricing volume (broadcasts refresh immediately)
+QShop.clearDynamicVolume('vip', 0, 'dynamic-coal')
+QShop.clearTabDynamicVolumes('vip', 0)
+QShop.clearShopDynamicVolumes('vip')
+```
+
+`refreshTab` pool JSON entries also support `pay`, `reward`, `prices`, `layout`, and `dynamicPricing`.
 
 ### TabBuilder
 
@@ -604,15 +685,17 @@ QShopEvents.afterTrade(event => {
 })
 ```
 
-Event-level properties:
+Event-level properties & methods:
 
 ```text
 player, playerName
 tabIndex, entryIndex
 tradedUnits, totalItems, paidPrice, partial (or `isPartial()`)
+getPaidCurrencies(), getRewardCurrencies()
+getPaidAmount(currencyId), getRewardAmount(currencyId)
 ```
 
-`paidPrice` is `price * tradedUnits`. `partial` is `true` when fewer units completed than requested.
+`paidPrice` returns the actual primary currency total settled for the trade (reflecting dynamic pricing when enabled, otherwise `price * tradedUnits`). For multi-currency or mixed trades, use `event.getPaidCurrencies()`, `event.getRewardCurrencies()`, `event.getPaidAmount(currencyId)`, and `event.getRewardAmount(currencyId)`. `partial` is `true` when fewer units completed than requested.
 
 `afterTrade` also provides `event.getShop()`, `event.getTab()`, and `event.getEntry()`. Use `event.getEntry().type`, `event.getEntry().count`, `event.getEntry().price`, and `event.getEntry().currencyId` instead of flattened event properties. For example:
 

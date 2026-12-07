@@ -10,6 +10,8 @@ import net.minecraft.world.level.saveddata.SavedData;
 public class QShopSavedData extends SavedData {
 
     public final PurchaseCounts globalCounts = new PurchaseCounts();
+    /** 全服动态价格累计交易量(long) */
+    public final VolumeCounts dynamicVolumes = new VolumeCounts();
 
     public static QShopSavedData get(MinecraftServer server) {
         return server.overworld().getDataStorage()
@@ -21,12 +23,16 @@ public class QShopSavedData extends SavedData {
         if (tag.contains("global")) {
             data.globalCounts.deserialize(tag.getCompound("global"));
         }
+        if (tag.contains("dynamic_volumes")) {
+            data.dynamicVolumes.deserialize(tag.getCompound("dynamic_volumes"));
+        }
         return data;
     }
 
     @Override
     public CompoundTag save(CompoundTag tag) {
         tag.put("global", globalCounts.serialize());
+        tag.put("dynamic_volumes", dynamicVolumes.serialize());
         return tag;
     }
 }

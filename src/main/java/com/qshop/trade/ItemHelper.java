@@ -90,33 +90,34 @@ public final class ItemHelper {
         return true;
     }
 
-    /** 背包是否能容纳该物品(整组) */
+    /** 背包主物品栏(36格)是否能容纳该物品(整组) */
     public static boolean canFit(Player player, ItemStack stack) {
         if (stack.isEmpty()) {
             return true;
         }
-        int needed = stack.getCount();
-        int max = stack.getMaxStackSize();
-        Inventory inv = player.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            ItemStack s = inv.getItem(i);
-            if (s.isEmpty()) {
-                needed -= max;
-            } else if (sameItem(s, stack)) {
-                needed -= max - s.getCount();
-            }
-            if (needed <= 0) {
-                return true;
-            }
-        }
-        return false;
+        return canFitAll(player, List.of(stack));
     }
 
-    /** 背包是否能同时容纳多组物品(先合并同类再逐一检查) */
+    /**
+     * 背包主物品栏(36格)是否能同时容纳多组物品：
+     * 完整模拟已有半满堆叠与空槽位的消耗，避免多种不同物品竞争同一个空槽而误判。
+     */
     public static boolean canFitAll(Player player, List<ItemStack> stacks) {
+        if (stacks == null || stacks.isEmpty()) {
+            return true;
+        }
+        Inventory inv = player.getInventory();
+        int mainSlots = inv.items.size();
+        ItemStack[] simStacks = new ItemStack[mainSlots];
+        int[] simCounts = new int[mainSlots];
+        for (int i = 0; i < mainSlots; i++) {
+            ItemStack s = inv.items.get(i);
+            simStacks[i] = s.isEmpty() ? ItemStack.EMPTY : s;
+            simCounts[i] = s.isEmpty() ? 0 : s.getCount();
+        }
         Map<String, ItemStack> merged = new LinkedHashMap<>();
         for (ItemStack s : stacks) {
-            if (s.isEmpty()) {
+            if (s == null || s.isEmpty()) {
                 continue;
             }
             String key = stackKey(s);
@@ -127,8 +128,27 @@ public final class ItemHelper {
                 m.grow(s.getCount());
             }
         }
-        for (ItemStack s : merged.values()) {
-            if (!canFit(player, s)) {
+        for (ItemStack target : merged.values()) {
+            int remaining = target.getCount();
+            int max = Math.max(1, Math.min(target.getMaxStackSize(), inv.getMaxStackSize()));
+            // 先补满已有同类堆叠
+            for (int i = 0; i < mainSlots && remaining > 0; i++) {
+                if (!simStacks[i].isEmpty() && sameItem(simStacks[i], target) && simCounts[i] < max) {
+                    int add = Math.min(remaining, max - simCounts[i]);
+                    simCounts[i] += add;
+                    remaining -= add;
+                }
+            }
+            // 再占用空槽位
+            for (int i = 0; i < mainSlots && remaining > 0; i++) {
+                if (simStacks[i].isEmpty()) {
+                    int add = Math.min(remaining, max);
+                    simStacks[i] = target;
+                    simCounts[i] = add;
+                    remaining -= add;
+                }
+            }
+            if (remaining > 0) {
                 return false;
             }
         }

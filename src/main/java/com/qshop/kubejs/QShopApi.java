@@ -1,5 +1,6 @@
 package com.qshop.kubejs;
 
+import com.qshop.currency.Currency;
 import com.qshop.shop.Shop;
 import com.qshop.shop.ShopEntry;
 import com.qshop.shop.ShopManager;
@@ -75,8 +76,29 @@ public final class QShopApi {
         return QShopBindings.INSTANCE.getCurrencies();
     }
 
+    public Currency getCurrency(String id) {
+        return QShopBindings.INSTANCE.getCurrency(id);
+    }
+
     public boolean createCurrency(String id, String name, String color) {
         return QShopBindings.INSTANCE.createCurrency(id, name, color);
+    }
+
+    public boolean createCurrency(String id, String name, String color, String symbol) {
+        return QShopBindings.INSTANCE.createCurrency(id, name, color, symbol);
+    }
+
+    public boolean createCurrency(String id, String name, String color, String symbol,
+                                  String position, boolean space, int decimals) {
+        return QShopBindings.INSTANCE.createCurrency(id, name, color, symbol, position, space, decimals);
+    }
+
+    public boolean setCurrencySymbol(String id, String symbol, String position, boolean space) {
+        return QShopBindings.INSTANCE.setCurrencySymbol(id, symbol, position, space);
+    }
+
+    public boolean setCurrencyDecimals(String id, int decimals) {
+        return QShopBindings.INSTANCE.setCurrencyDecimals(id, decimals);
     }
 
     public double getBalance(Player player, String currencyId) {
@@ -159,6 +181,31 @@ public final class QShopApi {
 
     public boolean clearShopLimits(String shopRef) {
         return QShopBindings.INSTANCE.clearShopLimits(shopRef);
+    }
+
+    public long getDynamicVolume(String shopRef, Object tabRef, Object entryRef, Player player) {
+        return QShopBindings.INSTANCE.getDynamicVolume(shopRef, tabRef, entryRef, player);
+    }
+
+    public boolean clearDynamicVolume(String shopRef, Object tabRef, Object entryRef) {
+        return QShopBindings.INSTANCE.clearDynamicVolume(shopRef, tabRef, entryRef);
+    }
+
+    public boolean clearTabDynamicVolumes(String shopRef, Object tabRef) {
+        return QShopBindings.INSTANCE.clearTabDynamicVolumes(shopRef, tabRef);
+    }
+
+    public boolean clearShopDynamicVolumes(String shopRef) {
+        return QShopBindings.INSTANCE.clearShopDynamicVolumes(shopRef);
+    }
+
+    public double getEffectivePrice(String shopRef, Object tabRef, Object entryRef, Player player) {
+        return QShopBindings.INSTANCE.getEffectivePrice(shopRef, tabRef, entryRef, player);
+    }
+
+    public double getEffectivePrice(String shopRef, Object tabRef, Object entryRef,
+                                    String currencyId, Player player) {
+        return QShopBindings.INSTANCE.getEffectivePrice(shopRef, tabRef, entryRef, currencyId, player);
     }
 
     public boolean refreshTab(String shopRef, Object tabRef, int count, Object pool) {

@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.qshop.api.CurrencyMath;
 import com.qshop.util.QLang;
 import net.minecraft.network.chat.Component;
 import org.apache.logging.log4j.LogManager;
@@ -60,7 +61,18 @@ public final class CurrencyRegistry {
                     }
                     String name = rawName == null || rawName.isBlank() ? id : rawName.trim();
                     String color = o.has("color") ? o.get("color").getAsString() : "#FFFFFF";
-                    CURRENCIES.put(id, new Currency(id, name, nameKey, Currency.parseColor(color)));
+                    String symbol = o.has("symbol") && o.get("symbol").isJsonPrimitive()
+                            ? o.get("symbol").getAsString() : "";
+                    Currency.SymbolPosition position = o.has("symbolPosition") && o.get("symbolPosition").isJsonPrimitive()
+                            ? Currency.SymbolPosition.fromName(o.get("symbolPosition").getAsString())
+                            : Currency.SymbolPosition.SUFFIX;
+                    boolean symbolSpace = o.has("symbolSpace") && o.get("symbolSpace").isJsonPrimitive()
+                            && o.get("symbolSpace").getAsBoolean();
+                    int decimals = o.has("decimals") && o.get("decimals").isJsonPrimitive()
+                            ? CurrencyMath.clampDecimals(o.get("decimals").getAsInt())
+                            : CurrencyMath.DEFAULT_DECIMALS;
+                    CURRENCIES.put(id, new Currency(id, name, nameKey, Currency.parseColor(color),
+                            symbol, position, symbolSpace, decimals));
                 }
             }
             LOGGER.info("QShop: 已加载 {} 种货币", CURRENCIES.size());
@@ -131,6 +143,12 @@ public final class CurrencyRegistry {
 
     /** 创建货币类型(重复 id 或非法颜色返回 false);成功后写回配置文件 */
     public static boolean create(String id, String name, String colorHex) {
+        return create(id, name, colorHex, "", Currency.SymbolPosition.SUFFIX, false, CurrencyMath.DEFAULT_DECIMALS);
+    }
+
+    /** 创建货币类型(含可选符号与小数位);成功后写回配置文件 */
+    public static boolean create(String id, String name, String colorHex, String symbol,
+                                 Currency.SymbolPosition position, boolean symbolSpace, int decimals) {
         if (id == null || id.isEmpty() || CURRENCIES.containsKey(id)) {
             return false;
         }
@@ -150,11 +168,50 @@ public final class CurrencyRegistry {
             nameKey = QLang.keyOf(display);
             display = fallbackNameForKey(nameKey, id);
         }
-        CURRENCIES.put(id, new Currency(id, display, nameKey, parsed));
+        CURRENCIES.put(id, new Currency(id, display, nameKey, parsed, symbol, position, symbolSpace, decimals));
         if (FILE != null) {
             save(FILE);
         }
         return true;
+    }
+
+    /** 更新已有货币的缩写/符号设置并写回配置文件 */
+    public static boolean updateSymbol(String id, String symbol, Currency.SymbolPosition position, boolean symbolSpace) {
+        Currency old = get(id);
+        if (old == null) {
+            return false;
+        }
+        CURRENCIES.put(id, new Currency(old.id, old.displayName, old.nameKey, old.color,
+                symbol == null ? "" : symbol.trim(), position, symbolSpace, old.decimals));
+        if (FILE != null) {
+            save(FILE);
+        }
+        return true;
+    }
+
+    /** 更新已有货币允许的小数位数(0..4)并写回配置文件 */
+    public static boolean updateDecimals(String id, int decimals) {
+        Currency old = get(id);
+        if (old == null) {
+            return false;
+        }
+        CURRENCIES.put(id, new Currency(old.id, old.displayName, old.nameKey, old.color,
+                old.symbol, old.symbolPosition, old.symbolSpace, CurrencyMath.clampDecimals(decimals)));
+        if (FILE != null) {
+            save(FILE);
+        }
+        return true;
+    }
+
+    /** 查询指定货币允许的小数位数(未注册货币回退到 MAX_DECIMALS 以免截断精度) */
+    public static int decimalsOf(String id) {
+        Currency c = get(id);
+        return c == null ? CurrencyMath.MAX_DECIMALS : c.decimals;
+    }
+
+    /** 按指定货币精度规范化金额 */
+    public static double normalize(String id, double amount) {
+        return CurrencyMath.round(amount, decimalsOf(id));
     }
 
     /** 把当前货币列表写回配置文件 */
@@ -164,8 +221,7 @@ public final class CurrencyRegistry {
             JsonObject root = new JsonObject();
             JsonArray arr = new JsonArray();
             for (Currency c : CURRENCIES.values()) {
-                arr.add(currencyJson(c.id, c.displayName, c.nameKey,
-                        "#" + Integer.toHexString(c.color).toUpperCase()));
+                arr.add(currencyJson(c));
             }
             root.add("currencies", arr);
             Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -193,32 +249,44 @@ public final class CurrencyRegistry {
         return c.displayNameComponent();
     }
 
-    /** 数字展示:整数不带小数点;超出 double 精确整数范围(约 9.2e18)时避免 (long) 强转饱和 */
+    /** 数字展示:自动消除浮点误差与无意义尾零,整数不带小数点 */
     public static String format(double v) {
-        if (v == Math.floor(v) && !Double.isInfinite(v) && !Double.isNaN(v)
-                && Math.abs(v) < 9.223372036854776E18) {
-            return String.valueOf((long) v);
-        }
-        return String.valueOf(v);
+        return CurrencyMath.formatNumber(v, CurrencyMath.MAX_DECIMALS);
     }
 
-    /** 大数缩写:>=1K 用 K,>=1M 用 M,>=1B 用 B(保留 1 位小数;未达 1K 用完整数字) */
+    /** 按指定货币的小数位配置格式化数字 */
+    public static String format(String currencyId, double v) {
+        return CurrencyMath.formatNumber(v, decimalsOf(currencyId));
+    }
+
+    /** 格式化"金额 + 单位"(紧凑模式优先使用货币符号) */
+    public static String formatWithUnit(String currencyId, double v, boolean compact) {
+        Currency c = get(currencyId);
+        if (c != null) {
+            return c.formatAmountText(v, compact);
+        }
+        String num = compact ? compact(v) : format(v);
+        return currencyId == null || currencyId.isEmpty() ? num : num + " " + currencyId;
+    }
+
+    /** 格式化"金额 + 单位"组件(供聊天/行动栏提示使用,支持客户端语言键与符号) */
+    public static Component formatWithUnitComponent(String currencyId, double v, boolean compact) {
+        Currency c = get(currencyId);
+        if (c != null) {
+            return c.formatAmountComponent(v, compact);
+        }
+        String num = compact ? compact(v) : format(v);
+        return Component.literal(currencyId == null || currencyId.isEmpty() ? num : num + " " + currencyId);
+    }
+
+    /** 大数缩写:>=1K 用 K,>=1M 用 M,>=1B 用 B(保留 1 位小数;未达 1K 用洁净小数格式) */
     public static String compact(double v) {
-        if (v >= 1_000_000_000) {
-            return one(v / 1_000_000_000) + "B";
-        }
-        if (v >= 1_000_000) {
-            return one(v / 1_000_000) + "M";
-        }
-        if (v >= 1_000) {
-            return one(v / 1_000) + "K";
-        }
-        return format(v);
+        return CurrencyMath.compactNumber(v, CurrencyMath.MAX_DECIMALS);
     }
 
-    private static String one(double v) {
-        String s = String.format(java.util.Locale.ROOT, "%.1f", v);
-        return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
+    /** 按指定货币的小数位配置进行紧凑缩写 */
+    public static String compact(String currencyId, double v) {
+        return CurrencyMath.compactNumber(v, decimalsOf(currencyId));
     }
 
     private static String defaultJson() {
@@ -229,6 +297,24 @@ public final class CurrencyRegistry {
         root.add("currencies", arr);
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
         return gson.toJson(root);
+    }
+
+    private static JsonObject currencyJson(Currency c) {
+        JsonObject o = currencyJson(c.id, c.displayName, c.nameKey,
+                String.format(java.util.Locale.ROOT, "#%06X", c.color & 0xFFFFFF));
+        if (c.hasSymbol()) {
+            o.addProperty("symbol", c.symbol);
+            if (c.symbolPosition != Currency.SymbolPosition.SUFFIX) {
+                o.addProperty("symbolPosition", c.symbolPosition.name());
+            }
+            if (c.symbolSpace) {
+                o.addProperty("symbolSpace", true);
+            }
+        }
+        if (c.decimals != CurrencyMath.DEFAULT_DECIMALS) {
+            o.addProperty("decimals", c.decimals);
+        }
+        return o;
     }
 
     private static JsonObject currencyJson(String id, String name, String lang, String color) {

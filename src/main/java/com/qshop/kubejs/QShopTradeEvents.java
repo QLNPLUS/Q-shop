@@ -4,6 +4,8 @@ import com.qshop.shop.Shop;
 import com.qshop.shop.ShopEntry;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Map;
+
 /**
  * 交易事件桥:TradeService 通过这里触发购买前/后事件。
  * <p>本类不引用任何 KubeJS 类型,避免未装 KubeJS 时类加载失败;
@@ -17,14 +19,24 @@ public final class QShopTradeEvents {
                      ShopEntry entry, int requestedUnits);
     }
 
-    /** 购买后钩子 */
+    /** 购买后钩子(旧签名,向后兼容) */
     public interface AfterHook {
         void call(ServerPlayer player, Shop shop, int tabIndex, int entryIndex,
                   ShopEntry entry, int tradedUnits, int totalItems, boolean partial);
     }
 
+    /** 购买后钩子(含动态价格/多货币实际结算明细) */
+    public interface DetailedAfterHook {
+        void call(ServerPlayer player, Shop shop, int tabIndex, int entryIndex,
+                  ShopEntry entry, int tradedUnits, int totalItems, boolean partial,
+                  double actualPrimaryTotal,
+                  Map<String, Double> paidCurrencies,
+                  Map<String, Double> rewardCurrencies);
+    }
+
     public static BeforeHook before = null;
     public static AfterHook after = null;
+    public static DetailedAfterHook afterDetailed = null;
 
     /** 购买前事件:返回 true 表示允许交易,false 表示被脚本取消 */
     public static boolean postBefore(ServerPlayer player, Shop shop, int tabIndex, int entryIndex,
@@ -38,6 +50,21 @@ public final class QShopTradeEvents {
 
     public static void postAfter(ServerPlayer player, Shop shop, int tabIndex, int entryIndex,
                                  ShopEntry entry, int tradedUnits, int totalItems, boolean partial) {
+        postAfter(player, shop, tabIndex, entryIndex, entry, tradedUnits, totalItems, partial,
+                Double.NaN, null, null);
+    }
+
+    public static void postAfter(ServerPlayer player, Shop shop, int tabIndex, int entryIndex,
+                                 ShopEntry entry, int tradedUnits, int totalItems, boolean partial,
+                                 double actualPrimaryTotal,
+                                 Map<String, Double> paidCurrencies,
+                                 Map<String, Double> rewardCurrencies) {
+        DetailedAfterHook detailed = afterDetailed;
+        if (detailed != null) {
+            detailed.call(player, shop, tabIndex, entryIndex, entry, tradedUnits, totalItems, partial,
+                    actualPrimaryTotal, paidCurrencies, rewardCurrencies);
+            return;
+        }
         AfterHook hook = after;
         if (hook != null) {
             hook.call(player, shop, tabIndex, entryIndex, entry, tradedUnits, totalItems, partial);

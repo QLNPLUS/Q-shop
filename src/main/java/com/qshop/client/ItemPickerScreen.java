@@ -1,5 +1,6 @@
 package com.qshop.client;
 
+import com.qshop.config.QShopCommonConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -53,6 +54,7 @@ public class ItemPickerScreen extends QShopScreen {
     private String search = "";
     private int scroll = 0;
     private float rowAnim = 0;
+    private boolean draggingScrollbar = false;
     private int left;
     private int top;
     private EditBox searchBox;
@@ -61,6 +63,7 @@ public class ItemPickerScreen extends QShopScreen {
         super(Component.translatable("qshop.gui.pick_item"));
         this.previous = previous;
         this.picker = picker;
+        this.allMode = QShopCommonConfig.itemPickerAllMode();
     }
 
     @Override
@@ -339,6 +342,7 @@ public class ItemPickerScreen extends QShopScreen {
                 py(ShopLayoutDebug.PickerWidget.MODE_BUTTON, top + 6), 88, 14,
                 Component.translatable(allMode ? "qshop.gui.all_items" : "qshop.gui.inventory_items"), b -> {
                     allMode = !allMode;
+                    QShopCommonConfig.setItemPickerAllMode(allMode);
                     // 切换后同步按钮文字:显示背包物品时按钮显示"背包物品"
                     b.setMessage(Component.translatable(allMode ? "qshop.gui.all_items" : "qshop.gui.inventory_items"));
                     scroll = 0;
@@ -451,6 +455,11 @@ public class ItemPickerScreen extends QShopScreen {
                 return true;
             }
         }
+        if (button == 0 && maxScroll() > 0 && isOverScrollbar(mouseX, mouseY)) {
+            draggingScrollbar = true;
+            updateScrollFromMouse(mouseY);
+            return true;
+        }
         int index = indexAt(mouseX, mouseY);
         if (index >= 0) {
             if (picker != null) {
@@ -460,6 +469,57 @@ public class ItemPickerScreen extends QShopScreen {
             return true;
         }
         return super.mouseClickedContent(mouseX, mouseY, button);
+    }
+
+    @Override
+    protected boolean mouseDraggedContent(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (draggingScrollbar && maxScroll() > 0) {
+            updateScrollFromMouse(mouseY);
+            return true;
+        }
+        return super.mouseDraggedContent(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    protected boolean mouseReleasedContent(double mouseX, double mouseY, int button) {
+        if (draggingScrollbar) {
+            draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleasedContent(mouseX, mouseY, button);
+    }
+
+    private int scrollbarX() {
+        return px(ShopLayoutDebug.PickerWidget.GRID, left + 13) + COLS * CELL + 2;
+    }
+
+    private int scrollbarY() {
+        return py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
+    }
+
+    private int scrollbarHeight() {
+        return ROWS * CELL;
+    }
+
+    private boolean isOverScrollbar(double mouseX, double mouseY) {
+        int sbX = scrollbarX();
+        int sbY = scrollbarY();
+        return mouseX >= sbX - 2 && mouseX <= sbX + 5 && mouseY >= sbY && mouseY <= sbY + scrollbarHeight();
+    }
+
+    private void updateScrollFromMouse(double mouseY) {
+        int maxRows = maxScroll() / COLS;
+        if (maxRows <= 0) {
+            scroll = 0;
+            return;
+        }
+        int contentRows = Math.max(ROWS, (int) Math.ceil(visible.size() / (float) COLS));
+        int zoneY = scrollbarY();
+        int zoneH = scrollbarHeight();
+        int knobH = Math.max(8, zoneH * ROWS / contentRows);
+        int travel = Math.max(1, zoneH - knobH);
+        double ratio = Mth.clamp((mouseY - zoneY - knobH / 2.0D) / travel, 0.0D, 1.0D);
+        scroll = (int) Math.round(ratio * maxRows) * COLS;
     }
 
     @Override
@@ -553,6 +613,19 @@ public class ItemPickerScreen extends QShopScreen {
             }
         }
         ShopTextures.disableScissor(g);
+
+        // 物品网格滚动条(可滚动时才显示,滑块随平滑滚动同步移动)
+        if (maxScroll() > 0) {
+            int contentRows = Math.max(ROWS, (int) Math.ceil(visible.size() / (float) COLS));
+            int zoneY = scrollbarY();
+            int zoneH = scrollbarHeight();
+            int knobH = Math.max(8, zoneH * ROWS / contentRows);
+            int maxRows = Math.max(1, contentRows - ROWS);
+            int knobY = zoneY + Math.round((zoneH - knobH) * Mth.clamp(rowAnim / maxRows, 0f, 1f));
+            int sbX = scrollbarX();
+            ShopTextures.scrollTrack(g, sbX, zoneY, zoneH);
+            ShopTextures.scrollKnob(g, sbX - 1, knobY, knobH);
+        }
 
         super.renderContent(g, mouseX, mouseY, partialTick);
 

@@ -1,6 +1,6 @@
 # QShop KubeJS 中文 Wiki
 
-本文档对应 QShop `1.8.4`。QShop 是 Forge 1.20.1 的服务端商店模组，KubeJS 集成只在安装 KubeJS 时启用。
+本文档对应 QShop `1.9.0`。QShop 是 Forge 1.20.1 的服务端商店模组，KubeJS 集成只在安装 KubeJS 时启用。
 
 ## 环境要求
 
@@ -34,8 +34,8 @@ QShop
 | --- | --- |
 | 打开和查询 | `open`、`openByUuid`、`exists`、`getShopIds`、`getShopUuid`、`getShop`、`getTab`、`getEntry`、`getTabCount`、`getEntryCount` |
 | 商店写入 | `createShop`、`removeShop`、`tab`、`removeTab`、`entry`、`removeEntry` |
-| 货币 | `getCurrencies`、`createCurrency`、`getBalance`、`giveCurrency`、`takeCurrency`、`setCurrency` |
-| 限购和刷新 | `clearEntryLimits`、`clearTabLimits`、`clearShopLimits`、`refreshTab`、`reload` |
+| 货币 | `getCurrencies`、`getCurrency`、`createCurrency`、`setCurrencySymbol`、`setCurrencyDecimals`、`getBalance`、`giveCurrency`、`takeCurrency`、`setCurrency` |
+| 限购、动态价和刷新 | `clearEntryLimits`、`clearTabLimits`、`clearShopLimits`、`getDynamicVolume`、`getEffectivePrice`、`clearDynamicVolume`、`clearTabDynamicVolumes`、`clearShopDynamicVolumes`、`refreshTab`、`reload` |
 
 失败的写入方法返回 `false`，成功返回 `true`。查询不到对象时返回 `null`，数量查询返回 `0`。
 
@@ -96,7 +96,8 @@ console.log(entry.uuid)
 ```text
 uuid, type, displayName, description
 item, displayItem, give, receive
-currencyId, price, globalLimit, playerLimit, reset
+payItems, payCurrencies, rewardItems, rewardCurrencies, layoutMode
+currencyId, price, globalLimit, playerLimit, reset, dynamicPricing
 commands, requiredQuests, requiredStages, requiredStageDescriptions, count
 ```
 
@@ -152,13 +153,24 @@ QShop.removeShop('vip')
 
 ```js
 QShop.getCurrencies()
+QShop.getCurrency('coins')
+
+// 创建货币（可选符号/位置/空格/小数位数；decimals 范围 0..4，默认 2）
 QShop.createCurrency('coins', '金币', '#FFD700')
+QShop.createCurrency('usd', 'Dollar', '#55FF55', '$')
+QShop.createCurrency('usd', 'Dollar', '#55FF55', '$', 'PREFIX', false, 2)
+
+// 运行时更新货币缩写符号与小数精度（自动保存并推送在线玩家）
+QShop.setCurrencySymbol('usd', '$', 'PREFIX', false) // 显示为 $1.5
+QShop.setCurrencyDecimals('coins', 2)                // 支持 0.1 / 1.5 等小数价格
 
 QShop.getBalance(player, 'coins')
-QShop.giveCurrency(player, 'coins', 100)
-QShop.takeCurrency(player, 'coins', 25)
+QShop.giveCurrency(player, 'coins', 100.5)
+QShop.takeCurrency(player, 'coins', 25.25)
 QShop.setCurrency(player, 'coins', 500)
 ```
+
+`getCurrency(id)` 返回 `Currency` 对象，可读取 `id`、`displayName`、`symbol`、`symbolPosition`、`symbolSpace`、`decimals` 等字段。`position` 支持 `PREFIX`（前缀，如 `$1`）或 `SUFFIX`（后缀，如 `1$`）。
 
 这三个 KubeJS 修改方法会修改余额、同步客户端，并在余额实际变化时触发货币变动事件。
 货币变动事件还会由交易、FTB 货币奖励/任务扣款、配置的死亡货币保留、Java 附属 API
@@ -243,21 +255,93 @@ QShop.entry('vip', 'daily-offers')
 Builder 方法：
 
 ```text
-buy(item)                  sell(item)
-command()                  barter(give, receive)
-item(item)                 give(item)
-receive(item)              price(number)
-price(number, currency)    currency(id)
-globalLimit(number)        playerLimit(number)
-playerLimit(number, reset) limitReset(reset)
-displayName(text)          description(text)
-displayItem(item)          uuid(id)
-quest(id)                  stage(id)
-cmd(command)               cmd(command, op)
-cmd(command, op, silent)   add()
+buy(item)                         sell(item)
+command()                         barter(give, receive)
+item(item)                        give(item)
+receive(item)                     price(number)
+price(number, currency)           currency(id)
+payItem(item)                     payCurrency(amount, currencyId)
+rewardItem(item)                  rewardCurrency(amount, currencyId)
+layout(mode)                      // AUTO | SINGLE | DOUBLE
+globalLimit(number)               playerLimit(number)
+playerLimit(number, reset)        limitReset(reset)
+dynamicPricing(optionsObj)
+dynamicPricing(stepVol, stepPct, minMult, maxMult)
+dynamicPricing(mode, scope, direction, countBy, stepVol, stepPct, minMult, maxMult, resetMode)
+displayName(text)                 description(text)
+displayItem(item)                 uuid(id)
+quest(id)                         stage(id)
+stageDescription(text)            showWhenRequirementsNotMet(bool)
+cmd(command)                      cmd(command, op)
+cmd(command, op, silent)          add()
 ```
 
-`give()` 和 `receive()` 会追加 BARTER 物品。调用 `cmd()` 会将项目类型设为 `COMMAND`。
+`give()` 和 `receive()` 会追加 BARTER 物品。使用传统 `buy()`/`sell()` 时调用 `cmd()` 会将项目类型设为 `COMMAND`；若使用 `payItem`/`payCurrency`/`rewardItem`/`rewardCurrency` 通用双边写法，可任意组合多物品、多货币、货币兑换与附带指令：
+
+```js
+// 多物品 + 多货币混合交易（主界面自动 2×1 宽格展示）
+QShop.entry('vip')
+  .payCurrency(2, 'coins')
+  .payCurrency(1.5, 'points')
+  .rewardItem({ item: 'minecraft:bone', count: 3 })
+  .rewardItem({ item: 'minecraft:dirt', count: 4 })
+  .layout('AUTO')
+  .uuid('combo-bundle')
+  .add()
+
+// 纯货币兑换（10 金币 换 1 点数）
+QShop.entry('vip')
+  .payCurrency(10, 'coins')
+  .rewardCurrency(1, 'points')
+  .uuid('coin-to-point')
+  .add()
+
+// 购买物品同时附带执行指令
+QShop.entry('vip')
+  .payCurrency(50, 'coins')
+  .rewardItem('minecraft:diamond')
+  .cmd('say %player% 购买了礼包', true, true)
+  .uuid('diamond-with-cmd')
+  .add()
+```
+
+## 动态价格（Dynamic Pricing）
+
+支持为任意涉及货币的交易条目配置动态价格（例如玩家大量出售煤炭时收购价随累计交易量逐步降低，并在每日/每周/每月重置）：
+
+```js
+// 推荐：JS 配置对象写法（所有字段均有默认值）
+QShop.entry('vip')
+  .sell({ item: 'minecraft:coal', count: 64 })
+  .price(10, 'coins')
+  .playerLimit(-1, 'DAILY')
+  .dynamicPricing({
+    mode: 'STEP',          // STEP（线性阶梯）| EXPONENTIAL（指数衰减/增长）
+    scope: 'GLOBAL',       // GLOBAL（全服共享）| PLAYER（玩家独立）
+    direction: 'AUTO',     // AUTO（买涨卖跌）| DECREASE（降价）| INCREASE（涨价）
+    countBy: 'ITEMS',      // ITEMS（按物品总数）| UNITS（按交易次数）
+    stepVolume: 1000,      // 每累计多少量触发一阶变化
+    stepPercent: 5,        // 每阶变化百分比（如 5 表示 5%）
+    minMultiplier: 0.1,    // 最低倍率下限
+    maxMultiplier: 5.0,    // 最高倍率上限
+    reset: 'FOLLOW_LIMIT'  // FOLLOW_LIMIT | NEVER | DAILY | WEEKLY | MONTHLY
+  })
+  .uuid('dynamic-coal')
+  .add()
+
+// 查询当前累计交易量与瞬时单价（GLOBAL 模式下 player 可传 null）
+const vol = QShop.getDynamicVolume('vip', 0, 'dynamic-coal', null)
+const unitPrice = QShop.getEffectivePrice('vip', 0, 'dynamic-coal', null)
+// 多货币条目可按货币 ID 查询指定货币的瞬时单价
+const coinPrice = QShop.getEffectivePrice('vip', 0, 'combo-bundle', 'coins', player)
+
+// 清理/重置动态价格累计量（立即推送在线玩家刷新）
+QShop.clearDynamicVolume('vip', 0, 'dynamic-coal')
+QShop.clearTabDynamicVolumes('vip', 0)
+QShop.clearShopDynamicVolumes('vip')
+```
+
+`refreshTab` 权重池中的条目 JSON 同样支持 `pay`、`reward`、`prices`、`layout` 与 `dynamicPricing` 字段。
 
 ### 使用 UUID 更新
 
@@ -454,9 +538,11 @@ QShopEvents.afterTrade(event => {
 player, playerName
 tabIndex, entryIndex
 tradedUnits, totalItems, paidPrice, partial
+getPaidCurrencies(), getRewardCurrencies()
+getPaidAmount(currencyId), getRewardAmount(currencyId)
 ```
 
-`paidPrice` 是 `entry.price * tradedUnits`。`partial` 表示实际完成数量小于请求数量；也可以调用 `event.isPartial()`。
+`paidPrice` 为本次交易主货币的实际结算金额（启用动态价格时为真实分段总价，否则等同 `entry.price * tradedUnits`）。多货币/混合交易可通过 `event.getPaidCurrencies()`、`event.getRewardCurrencies()`、`event.getPaidAmount('coins')`、`event.getRewardAmount('points')` 读取每种货币的实际收支。`partial` 表示实际完成数量小于请求数量；也可以调用 `event.isPartial()`。
 
 ### currencyChanged
 
