@@ -7,6 +7,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -19,6 +20,8 @@ public abstract class QShopScreen extends Screen {
     private int tooltipMouseY;
     private ItemStack pendingTooltipStack;
     private List<Component> pendingTooltipLines;
+    private long lastFrameNanos;
+    private float frameDeltaSec = 0.016f;
 
     protected QShopScreen(Component title) {
         super(title);
@@ -41,6 +44,12 @@ public abstract class QShopScreen extends Screen {
 
         tooltipMouseX = mouseX;
         tooltipMouseY = mouseY;
+
+        long now = System.nanoTime();
+        frameDeltaSec = lastFrameNanos == 0L
+                ? 0.016f
+                : Mth.clamp((now - lastFrameNanos) / 1_000_000_000.0f, 0.0f, 0.05f);
+        lastFrameNanos = now;
 
         double scale = QShopScreenInput.renderScale();
         int logicalMouseX = QShopScreenInput.toLogicalCoordinate(mouseX, width);
@@ -78,6 +87,33 @@ public abstract class QShopScreen extends Screen {
     protected final void renderQShopTooltip(GuiGraphicsExtractor graphics, List<Component> lines) {
         pendingTooltipStack = null;
         pendingTooltipLines = List.copyOf(lines);
+    }
+
+    /** Real-time seconds elapsed since the previous rendered frame (clamped for smooth animations). */
+    protected final float frameDeltaSeconds() {
+        return frameDeltaSec;
+    }
+
+    /** Frame-rate-independent exponential smoothing for pixel scroll animations. */
+    protected static float smoothApproach(float current, float target, float dtSec, float speed, float snapEpsilon) {
+        if (Math.abs(target - current) <= snapEpsilon) {
+            return target;
+        }
+        float alpha = 1.0f - (float) Math.exp(-speed * Math.max(0.0f, dtSec));
+        float next = current + (target - current) * alpha;
+        return Math.abs(target - next) <= snapEpsilon ? target : next;
+    }
+
+    /** Converts a mouse wheel delta into a smooth pixel scroll delta while preserving fractional trackpad scrolls. */
+    protected static int scrollDeltaPixels(double wheelDelta, int pixelsPerNotch) {
+        if (wheelDelta == 0.0D || pixelsPerNotch <= 0) {
+            return 0;
+        }
+        int px = (int) Math.round(wheelDelta * pixelsPerNotch);
+        if (px == 0) {
+            return wheelDelta > 0.0D ? 1 : -1;
+        }
+        return px;
     }
 
     /** Renders QShop components in the local logical coordinate system. */

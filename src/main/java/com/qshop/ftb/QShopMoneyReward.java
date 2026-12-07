@@ -100,16 +100,17 @@ public class QShopMoneyReward extends Reward {
 
     @Override
     public Component getAltTitle() {
-        String text = QShopFtb.formatCompact(value);
+        String id = QShopFtb.resolveCurrency(currency);
         if (randomBonus > 0) {
-            text = text + "~" + QShopFtb.formatCompact(value + randomBonus);
+            String text = QShopFtb.formatCompact(value) + "~" + QShopFtb.formatCompact(value + randomBonus);
+            return Component.literal(text + " " + currencyDisplay()).withStyle(ChatFormatting.GOLD);
         }
-        return Component.literal(text + " " + currencyDisplay()).withStyle(ChatFormatting.GOLD);
+        return Component.literal(CurrencyRegistry.formatWithUnit(id, value, true)).withStyle(ChatFormatting.GOLD);
     }
 
     @Override
     public String getButtonText() {
-        return QShopFtb.formatCompact(value) + " " + currencyDisplay();
+        return CurrencyRegistry.formatWithUnit(QShopFtb.resolveCurrency(currency), value, true);
     }
 
     @Override

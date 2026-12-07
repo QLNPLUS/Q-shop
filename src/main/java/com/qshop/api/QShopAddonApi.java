@@ -132,6 +132,23 @@ public final class QShopAddonApi {
                 CurrencyService.SOURCE_API, null);
     }
 
+    /** Executes any shop entry (BUY, SELL, BARTER, multi-item/multi-currency) against addon handlers. */
+    public static TradeResult trade(ServerPlayer player, @Nullable IItemHandler input,
+                                    @Nullable IItemHandler output, String shopRef,
+                                    Object tabRef, Object entryRef, int requestedUnits) {
+        return trade(player, input, output, shopRef, tabRef, entryRef, requestedUnits,
+                CurrencyService.SOURCE_API, null);
+    }
+
+    /** Executes any command-free shop entry against addon handlers with source metadata. */
+    public static TradeResult trade(ServerPlayer player, @Nullable IItemHandler input,
+                                    @Nullable IItemHandler output, String shopRef,
+                                    Object tabRef, Object entryRef, int requestedUnits,
+                                    Identifier source, @Nullable BlockPos sourcePos) {
+        return TradeService.executeContainerTrade(player, input, output, shopRef, tabRef, entryRef,
+                requestedUnits, source, sourcePos);
+    }
+
     /** Executes a BARTER entry using UUID/index references and an addon source. */
     public static TradeResult barter(ServerPlayer player, IItemHandler input,
                                      IItemHandler output, String shopRef,

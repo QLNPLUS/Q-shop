@@ -32,6 +32,16 @@ public interface IWallet {
     /** 删除指定键的全部个人限购计数(含所有周期) */
     void clearLimitCount(String key);
 
+    // ---- 个人动态价格累计交易量(按 "shopId|entryUuid" 为键,按周期键区分) ----
+
+    long getDynamicVolume(String key, String period);
+
+    void addDynamicVolume(String key, long amount, String period);
+
+    void clearDynamicVolume(String key);
+
+    void clearDynamicVolumesWithPrefix(String prefix);
+
     /** 从旧实例复制(死亡重生/换维度时保留数据) */
     void copyFrom(IWallet other);
 }

@@ -9,8 +9,8 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** NeoForge play payload registration and dispatch helpers. */
 public final class QShopNetwork {
-    // ClientTab and EditTabPacket payloads changed with the empty-tab setting.
-    private static final String PROTOCOL_VERSION = "2";
+    // Payloads changed with fractional currency, dynamic pricing, and dynamic volume reset packet.
+    private static final String PROTOCOL_VERSION = "3";
 
     private QShopNetwork() {
     }
@@ -50,6 +50,8 @@ public final class QShopNetwork {
         registrar.playToServer(MoveTabPacket.TYPE, MoveTabPacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));
         registrar.playToServer(EditShopInfoPacket.TYPE, EditShopInfoPacket.STREAM_CODEC,
+                (packet, context) -> packet.handle(context));
+        registrar.playToServer(ResetDynamicVolumePacket.TYPE, ResetDynamicVolumePacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));
     }
 

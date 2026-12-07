@@ -1,5 +1,8 @@
 package com.qshop.net;
 
+import com.qshop.shop.CurrencyAmount;
+import com.qshop.shop.DynamicPricing;
+import com.qshop.shop.EntryLayoutMode;
 import com.qshop.shop.ShopCommand;
 import com.qshop.shop.ShopEntry;
 import com.qshop.shop.ShopEntryType;
@@ -10,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 发送给客户端的交易条目副本(含限购用量)。
+ * 发送给客户端的交易条目副本(含限购用量与多物品/多货币结构)。
  */
 public class ClientShopEntry {
 
@@ -28,6 +31,12 @@ public class ClientShopEntry {
     public final List<ItemStack> receive = new ArrayList<>();
     public String currencyId = "";
     public double price = 0;
+    /** 统一双边列表(始终由服务端填充好供客户端渲染与计算) */
+    public final List<ItemStack> payItems = new ArrayList<>();
+    public final List<CurrencyAmount> payCurrencies = new ArrayList<>();
+    public final List<ItemStack> rewardItems = new ArrayList<>();
+    public final List<CurrencyAmount> rewardCurrencies = new ArrayList<>();
+    public EntryLayoutMode layoutMode = EntryLayoutMode.AUTO;
     public int globalLimit = -1;
     public int playerLimit = -1;
     public String resetName = "NEVER";
@@ -38,9 +47,48 @@ public class ClientShopEntry {
     public boolean showWhenRequirementsNotMet = false;
     public int usedGlobal = 0;
     public int usedPlayer = 0;
+    /** 动态定价配置与当前周期累计交易量 */
+    public DynamicPricing dynamicPricing = new DynamicPricing();
+    public long dynamicVolume = 0L;
+
+    public boolean isMultiOrMixed() {
+        return payItems.size() > 1 || rewardItems.size() > 1
+                || payCurrencies.size() > 1 || rewardCurrencies.size() > 1
+                || (!payItems.isEmpty() && !payCurrencies.isEmpty())
+                || (!rewardItems.isEmpty() && !rewardCurrencies.isEmpty())
+                || (!payCurrencies.isEmpty() && !rewardCurrencies.isEmpty());
+    }
+
+    public boolean isWideCell() {
+        if (layoutMode == EntryLayoutMode.DOUBLE) {
+            return true;
+        }
+        if (layoutMode == EntryLayoutMode.SINGLE) {
+            return false;
+        }
+        return isMultiOrMixed();
+    }
+
+    /** 根据当前双边交易内容实时推导展示用类型(确保宽格角标与交易窗标签始终与实际内容一致)。 */
+    public ShopEntryType effectiveType() {
+        boolean hasPayItems = !payItems.isEmpty();
+        boolean hasPayCur = !payCurrencies.isEmpty();
+        boolean hasRewItems = !rewardItems.isEmpty();
+        boolean hasRewCur = !rewardCurrencies.isEmpty();
+        boolean hasCmd = !commands.isEmpty();
+        if (type == ShopEntryType.COMMAND && !hasRewItems && !hasRewCur) {
+            return ShopEntryType.COMMAND;
+        }
+        return ShopEntry.deriveType(hasPayItems, hasPayCur, hasRewItems, hasRewCur, hasCmd);
+    }
 
     public static ClientShopEntry from(ShopEntry e, int serverIndex, boolean requirementsMet,
                                        int usedGlobal, int usedPlayer) {
+        return from(e, serverIndex, requirementsMet, usedGlobal, usedPlayer, 0L);
+    }
+
+    public static ClientShopEntry from(ShopEntry e, int serverIndex, boolean requirementsMet,
+                                       int usedGlobal, int usedPlayer, long dynamicVolume) {
         ClientShopEntry c = new ClientShopEntry();
         c.serverIndex = serverIndex;
         c.uuid = e.uuid == null ? "" : e.uuid;
@@ -58,6 +106,15 @@ public class ClientShopEntry {
         }
         c.currencyId = e.currencyId;
         c.price = e.price;
+        for (ItemStack s : e.effectivePayItems()) {
+            c.payItems.add(s.copy());
+        }
+        c.payCurrencies.addAll(e.effectivePayCurrencies());
+        for (ItemStack s : e.effectiveRewardItems()) {
+            c.rewardItems.add(s.copy());
+        }
+        c.rewardCurrencies.addAll(e.effectiveRewardCurrencies());
+        c.layoutMode = e.layoutMode == null ? EntryLayoutMode.AUTO : e.layoutMode;
         c.globalLimit = e.globalLimit;
         c.playerLimit = e.playerLimit;
         c.resetName = e.reset.name();
@@ -70,6 +127,8 @@ public class ClientShopEntry {
         c.showWhenRequirementsNotMet = e.showWhenRequirementsNotMet;
         c.usedGlobal = usedGlobal;
         c.usedPlayer = usedPlayer;
+        c.dynamicPricing = e.dynamicPricing == null ? new DynamicPricing() : e.dynamicPricing.copy();
+        c.dynamicVolume = Math.max(0L, dynamicVolume);
         return c;
     }
 
@@ -86,6 +145,11 @@ public class ClientShopEntry {
         writeStacks(e.receive, buf);
         buf.writeUtf(e.currencyId == null ? "" : e.currencyId);
         buf.writeDouble(e.price);
+        writeStacks(e.payItems, buf);
+        writeCurrencies(e.payCurrencies, buf);
+        writeStacks(e.rewardItems, buf);
+        writeCurrencies(e.rewardCurrencies, buf);
+        buf.writeByte((e.layoutMode == null ? EntryLayoutMode.AUTO : e.layoutMode).ordinal());
         buf.writeInt(e.globalLimit);
         buf.writeInt(e.playerLimit);
         buf.writeUtf(e.resetName == null ? "NEVER" : e.resetName);
@@ -110,6 +174,21 @@ public class ClientShopEntry {
         buf.writeBoolean(e.showWhenRequirementsNotMet);
         buf.writeInt(e.usedGlobal);
         buf.writeInt(e.usedPlayer);
+        boolean dpEnabled = e.dynamicPricing != null && e.dynamicPricing.enabled;
+        buf.writeBoolean(dpEnabled);
+        if (dpEnabled) {
+            DynamicPricing dp = e.dynamicPricing;
+            buf.writeByte(dp.mode.ordinal());
+            buf.writeByte(dp.scope.ordinal());
+            buf.writeByte(dp.direction.ordinal());
+            buf.writeByte(dp.countBy.ordinal());
+            buf.writeLong(dp.stepVolume);
+            buf.writeDouble(dp.stepPercent);
+            buf.writeDouble(dp.minMultiplier);
+            buf.writeDouble(dp.maxMultiplier);
+            buf.writeByte(dp.reset.ordinal());
+            buf.writeLong(Math.max(0L, e.dynamicVolume));
+        }
     }
 
     public static ClientShopEntry read(RegistryFriendlyByteBuf buf) {
@@ -126,6 +205,13 @@ public class ClientShopEntry {
         readStacks(c.receive, buf);
         c.currencyId = buf.readUtf();
         c.price = buf.readDouble();
+        readStacks(c.payItems, buf);
+        readCurrencies(c.payCurrencies, buf);
+        readStacks(c.rewardItems, buf);
+        readCurrencies(c.rewardCurrencies, buf);
+        int lm = buf.readByte() & 0xFF;
+        EntryLayoutMode[] modes = EntryLayoutMode.values();
+        c.layoutMode = lm < modes.length ? modes[lm] : EntryLayoutMode.AUTO;
         c.globalLimit = buf.readInt();
         c.playerLimit = buf.readInt();
         c.resetName = buf.readUtf();
@@ -148,6 +234,32 @@ public class ClientShopEntry {
         c.showWhenRequirementsNotMet = buf.readBoolean();
         c.usedGlobal = buf.readInt();
         c.usedPlayer = buf.readInt();
+        if (buf.readBoolean()) {
+            DynamicPricing dp = new DynamicPricing();
+            dp.enabled = true;
+            DynamicPricing.CurveMode[] curveModes = DynamicPricing.CurveMode.values();
+            DynamicPricing.Scope[] scopes = DynamicPricing.Scope.values();
+            DynamicPricing.Direction[] dirs = DynamicPricing.Direction.values();
+            DynamicPricing.CountBy[] counts = DynamicPricing.CountBy.values();
+            DynamicPricing.ResetMode[] resets = DynamicPricing.ResetMode.values();
+            int m = buf.readByte() & 0xFF;
+            int sc = buf.readByte() & 0xFF;
+            int dr = buf.readByte() & 0xFF;
+            int cb = buf.readByte() & 0xFF;
+            dp.mode = m < curveModes.length ? curveModes[m] : DynamicPricing.CurveMode.STEP;
+            dp.scope = sc < scopes.length ? scopes[sc] : DynamicPricing.Scope.GLOBAL;
+            dp.direction = dr < dirs.length ? dirs[dr] : DynamicPricing.Direction.AUTO;
+            dp.countBy = cb < counts.length ? counts[cb] : DynamicPricing.CountBy.ITEMS;
+            dp.stepVolume = buf.readLong();
+            dp.stepPercent = buf.readDouble();
+            dp.minMultiplier = buf.readDouble();
+            dp.maxMultiplier = buf.readDouble();
+            int rs = buf.readByte() & 0xFF;
+            dp.reset = rs < resets.length ? resets[rs] : DynamicPricing.ResetMode.FOLLOW_LIMIT;
+            dp.sanitize();
+            c.dynamicPricing = dp;
+            c.dynamicVolume = Math.max(0L, buf.readLong());
+        }
         return c;
     }
 
@@ -162,6 +274,24 @@ public class ClientShopEntry {
         int n = buf.readInt();
         for (int i = 0; i < n; i++) {
             stacks.add(PacketCodecs.readItem(buf));
+        }
+    }
+
+    private static void writeCurrencies(List<CurrencyAmount> list, RegistryFriendlyByteBuf buf) {
+        buf.writeInt(list.size());
+        for (CurrencyAmount ca : list) {
+            buf.writeUtf(ca.currencyId());
+            buf.writeDouble(ca.amount());
+        }
+    }
+
+    private static void readCurrencies(List<CurrencyAmount> list, RegistryFriendlyByteBuf buf) {
+        int n = buf.readInt();
+        for (int i = 0; i < n; i++) {
+            CurrencyAmount ca = new CurrencyAmount(buf.readUtf(), buf.readDouble());
+            if (ca.isValid()) {
+                list.add(ca);
+            }
         }
     }
 }

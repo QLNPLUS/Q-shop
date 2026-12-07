@@ -7,6 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.qshop.api.CurrencyMath;
 import com.qshop.currency.Currency;
 import com.qshop.currency.CurrencyRegistry;
 import com.qshop.api.CurrencyService;
@@ -18,6 +19,7 @@ import com.qshop.shop.ShopEntry;
 import com.qshop.shop.ShopEntryType;
 import com.qshop.shop.ShopJson;
 import com.qshop.shop.ShopManager;
+import com.qshop.trade.DynamicPricingService;
 import com.qshop.util.QLang;
 import com.qshop.wallet.IWallet;
 import com.qshop.wallet.WalletCapability;
@@ -85,9 +87,28 @@ public final class QShopCommands {
                         .then(Commands.literal("create").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .then(Commands.argument("name", StringArgumentType.string())
-                                                .executes(ctx -> currencyCreate(ctx, null))
+                                                .executes(ctx -> currencyCreate(ctx, null, ""))
                                                 .then(Commands.argument("color", StringArgumentType.string())
-                                                        .executes(ctx -> currencyCreate(ctx, StringArgumentType.getString(ctx, "color")))))))
+                                                        .executes(ctx -> currencyCreate(ctx, StringArgumentType.getString(ctx, "color"), ""))
+                                                        .then(Commands.argument("symbol", StringArgumentType.string())
+                                                                .executes(ctx -> currencyCreate(ctx,
+                                                                        StringArgumentType.getString(ctx, "color"),
+                                                                        StringArgumentType.getString(ctx, "symbol"))))))))
+                        .then(Commands.literal("symbol").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                                .then(Commands.argument("id", StringArgumentType.word())
+                                        .then(Commands.argument("symbol", StringArgumentType.string())
+                                                .executes(ctx -> currencySymbol(ctx, "SUFFIX", false))
+                                                .then(Commands.argument("position", StringArgumentType.word())
+                                                        .executes(ctx -> currencySymbol(ctx,
+                                                                StringArgumentType.getString(ctx, "position"), false))
+                                                        .then(Commands.argument("space", BoolArgumentType.bool())
+                                                                .executes(ctx -> currencySymbol(ctx,
+                                                                        StringArgumentType.getString(ctx, "position"),
+                                                                        BoolArgumentType.getBool(ctx, "space"))))))))
+                        .then(Commands.literal("decimals").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                                .then(Commands.argument("id", StringArgumentType.word())
+                                        .then(Commands.argument("decimals", IntegerArgumentType.integer(0, CurrencyMath.MAX_DECIMALS))
+                                                .executes(QShopCommands::currencyDecimals))))
                         .then(Commands.literal("give").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .then(Commands.argument("currency", StringArgumentType.word())
@@ -145,6 +166,16 @@ public final class QShopCommands {
                                                 .then(Commands.argument("field", StringArgumentType.word())
                                                         .then(Commands.argument("value", StringArgumentType.greedyString())
                                                                 .executes(ctx -> setField(ctx))))))))
+                // ---------------- 动态价格管理 ----------------
+                .then(Commands.literal("dynamic").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .then(Commands.literal("reset")
+                                .then(Commands.argument("shop", StringArgumentType.word())
+                                        .executes(ctx -> dynamicReset(ctx, -1, -1))
+                                        .then(Commands.argument("tab", IntegerArgumentType.integer(0))
+                                                .then(Commands.argument("entry", IntegerArgumentType.integer(0))
+                                                        .executes(ctx -> dynamicReset(ctx,
+                                                                IntegerArgumentType.getInteger(ctx, "tab"),
+                                                                IntegerArgumentType.getInteger(ctx, "entry"))))))))
                 // ---------------- 工具 ----------------
                 .then(Commands.literal("item")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -259,21 +290,50 @@ public final class QShopCommands {
         ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.currency_list"), false);
         for (Currency c : CurrencyRegistry.all()) {
             final Currency cc = c;
+            String extra = (cc.hasSymbol() ? " [" + cc.symbol + "]" : "")
+                    + " (decimals=" + cc.decimals + ")";
             ctx.getSource().sendSuccess(() -> Component.literal(" - " + cc.id + " = ")
                     .append(cc.displayNameComponent())
+                    .append(extra)
                     .withStyle(style -> style.withColor(cc.color)), false);
         }
         return 1;
     }
 
-    private static int currencyCreate(CommandContext<CommandSourceStack> ctx, String color) {
+    private static int currencyCreate(CommandContext<CommandSourceStack> ctx, String color, String symbol) {
         String id = StringArgumentType.getString(ctx, "id");
         String name = StringArgumentType.getString(ctx, "name");
-        if (CurrencyRegistry.create(id, name, color)) {
+        if (CurrencyRegistry.create(id, name, color, symbol, Currency.SymbolPosition.SUFFIX, false,
+                CurrencyMath.DEFAULT_DECIMALS)) {
+            ShopManager.broadcastAllShops();
             ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.currency_created", id, name), true);
             return 1;
         }
         ctx.getSource().sendFailure(Component.translatable("qshop.cmd.currency_exists", id));
+        return 0;
+    }
+
+    private static int currencySymbol(CommandContext<CommandSourceStack> ctx, String position, boolean space) {
+        String id = StringArgumentType.getString(ctx, "id");
+        String symbol = StringArgumentType.getString(ctx, "symbol");
+        if (CurrencyRegistry.updateSymbol(id, symbol, Currency.SymbolPosition.fromName(position), space)) {
+            ShopManager.broadcastAllShops();
+            ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.currency_updated", id), true);
+            return 1;
+        }
+        ctx.getSource().sendFailure(Component.translatable("qshop.cmd.currency_missing", id));
+        return 0;
+    }
+
+    private static int currencyDecimals(CommandContext<CommandSourceStack> ctx) {
+        String id = StringArgumentType.getString(ctx, "id");
+        int decimals = IntegerArgumentType.getInteger(ctx, "decimals");
+        if (CurrencyRegistry.updateDecimals(id, decimals)) {
+            ShopManager.broadcastAllShops();
+            ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.currency_updated", id), true);
+            return 1;
+        }
+        ctx.getSource().sendFailure(Component.translatable("qshop.cmd.currency_missing", id));
         return 0;
     }
 
@@ -293,6 +353,29 @@ public final class QShopCommands {
         shop.uuid = java.util.UUID.randomUUID();
         ShopManager.save(shop);
         ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.shop_created", id), true);
+        return 1;
+    }
+
+    // ---------------- 动态价格管理 ----------------
+
+    private static int dynamicReset(CommandContext<CommandSourceStack> ctx, int tabIndex, int entryIndex) {
+        String shopRef = StringArgumentType.getString(ctx, "shop");
+        Shop shop = ShopManager.byIdOrUuid(shopRef);
+        if (shop == null) {
+            ctx.getSource().sendFailure(Component.translatable("qshop.msg.shop_missing", shopRef));
+            return 0;
+        }
+        if (tabIndex < 0 || entryIndex < 0) {
+            DynamicPricingService.resetShop(ctx.getSource().getServer(), shop);
+            ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.dynamic_reset_shop", shop.id), true);
+            return 1;
+        }
+        if (!DynamicPricingService.resetEntry(ctx.getSource().getServer(), shop, tabIndex, entryIndex)) {
+            ctx.getSource().sendFailure(Component.translatable("qshop.msg.invalid_entry"));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.dynamic_reset_entry",
+                shop.id, tabIndex, entryIndex), true);
         return 1;
     }
 

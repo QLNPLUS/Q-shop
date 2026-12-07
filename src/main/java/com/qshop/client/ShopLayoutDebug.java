@@ -44,7 +44,7 @@ public final class ShopLayoutDebug {
     private static TradeWidget selectedTrade = TradeWidget.PANEL;
     private static PickerWidget selectedPicker = PickerWidget.PANEL;
     private static TabWidget selectedTab = TabWidget.PANEL;
-    private static Layout activeLayout = Layout.STANDARD;
+    private static Layout activeLayout = Layout.WIDE;
     private static DebugScreen activeScreen = DebugScreen.SHOP;
     private static int styleFadeColor = -1;
     private static boolean enabled;
@@ -101,7 +101,9 @@ public final class ShopLayoutDebug {
     public enum Widget {
         PANEL("Panel"),
         TAB_BAR("Tab bar"),
+        TAB_SCROLLBAR("Tab scrollbar"),
         GRID("Entry grid"),
+        GRID_SCROLLBAR("Entry scrollbar"),
         ADD_BUTTON("Add entry button"),
         EDIT_BUTTON("Edit mode button"),
         SEARCH_BOX("Search box"),
@@ -274,7 +276,10 @@ public final class ShopLayoutDebug {
             default -> {
                 Widget[] widgets = Widget.values();
                 int index = selected.ordinal();
-                selected = widgets[Math.floorMod(index + direction, widgets.length)];
+                do {
+                    index = Math.floorMod(index + direction, widgets.length);
+                    selected = widgets[index];
+                } while (selected == Widget.LAYOUT_BUTTON);
             }
         }
     }
@@ -424,22 +429,26 @@ public final class ShopLayoutDebug {
         EnumMap<Layout, EnumMap<Widget, Position>> positions = emptyPositions();
         EnumMap<Widget, Position> standard = positions.get(Layout.STANDARD);
         standard.put(Widget.PANEL, new Position(0, 0));
-        standard.put(Widget.TAB_BAR, new Position(0, 0));
+        standard.put(Widget.TAB_BAR, new Position(6, 0));
+        standard.put(Widget.TAB_SCROLLBAR, new Position(0, 0));
         standard.put(Widget.GRID, new Position(0, 0));
+        standard.put(Widget.GRID_SCROLLBAR, new Position(1, -1));
         standard.put(Widget.ADD_BUTTON, new Position(27, -3));
         standard.put(Widget.EDIT_BUTTON, new Position(21, -3));
-        standard.put(Widget.SEARCH_BOX, new Position(-3, -19));
+        standard.put(Widget.SEARCH_BOX, new Position(-1, -19));
         standard.put(Widget.SEARCH_BUTTON, new Position(15, -3));
         standard.put(Widget.LAYOUT_BUTTON, new Position(9, -3));
         standard.put(Widget.CLOSE_BUTTON, new Position(3, -3));
 
         EnumMap<Widget, Position> wide = positions.get(Layout.WIDE);
         wide.put(Widget.PANEL, new Position(0, 0));
-        wide.put(Widget.TAB_BAR, new Position(0, 0));
-        wide.put(Widget.GRID, new Position(6, -14));
+        wide.put(Widget.TAB_BAR, new Position(6, 0));
+        wide.put(Widget.TAB_SCROLLBAR, new Position(0, 0));
+        wide.put(Widget.GRID, new Position(4, -14));
+        wide.put(Widget.GRID_SCROLLBAR, new Position(-2, 0));
         wide.put(Widget.ADD_BUTTON, new Position(27, -4));
         wide.put(Widget.EDIT_BUTTON, new Position(21, -4));
-        wide.put(Widget.SEARCH_BOX, new Position(-3, -20));
+        wide.put(Widget.SEARCH_BOX, new Position(-1, -20));
         wide.put(Widget.SEARCH_BUTTON, new Position(15, -4));
         wide.put(Widget.LAYOUT_BUTTON, new Position(9, -4));
         wide.put(Widget.CLOSE_BUTTON, new Position(3, -4));
@@ -699,7 +708,8 @@ public final class ShopLayoutDebug {
             layoutObject.addProperty("label", layout.label());
             JsonObject widgets = new JsonObject();
             for (Widget widget : Widget.values()) {
-                Position position = POSITIONS.get(layout).getOrDefault(widget, new Position(0, 0));
+                Position defaultPosition = DEFAULT_POSITIONS.get(layout).getOrDefault(widget, new Position(0, 0));
+                Position position = POSITIONS.get(layout).getOrDefault(widget, defaultPosition);
                 JsonObject value = new JsonObject();
                 value.addProperty("x", position.x());
                 value.addProperty("y", position.y());
