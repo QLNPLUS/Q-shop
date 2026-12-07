@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.qshop.api.CurrencyMath;
+import com.qshop.config.QShopCommonConfig;
 import com.qshop.util.QLang;
 import net.minecraft.network.chat.Component;
 import org.apache.logging.log4j.LogManager;
@@ -203,8 +204,11 @@ public final class CurrencyRegistry {
         return true;
     }
 
-    /** 查询指定货币允许的小数位数(未注册货币回退到 MAX_DECIMALS 以免截断精度) */
+    /** 查询指定货币允许的小数位数(未启用小数配置时恒为 0;未注册货币回退到 MAX_DECIMALS) */
     public static int decimalsOf(String id) {
+        if (!QShopCommonConfig.enableDecimalCurrency()) {
+            return 0;
+        }
         Currency c = get(id);
         return c == null ? CurrencyMath.MAX_DECIMALS : c.decimals;
     }
@@ -251,7 +255,8 @@ public final class CurrencyRegistry {
 
     /** 数字展示:自动消除浮点误差与无意义尾零,整数不带小数点 */
     public static String format(double v) {
-        return CurrencyMath.formatNumber(v, CurrencyMath.MAX_DECIMALS);
+        int dec = QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.MAX_DECIMALS : 0;
+        return CurrencyMath.formatNumber(v, dec);
     }
 
     /** 按指定货币的小数位配置格式化数字 */
@@ -263,7 +268,7 @@ public final class CurrencyRegistry {
     public static String formatWithUnit(String currencyId, double v, boolean compact) {
         Currency c = get(currencyId);
         if (c != null) {
-            return c.formatAmountText(v, compact);
+            return c.formatAmountText(v, compact, decimalsOf(currencyId));
         }
         String num = compact ? compact(v) : format(v);
         return currencyId == null || currencyId.isEmpty() ? num : num + " " + currencyId;
@@ -273,7 +278,7 @@ public final class CurrencyRegistry {
     public static Component formatWithUnitComponent(String currencyId, double v, boolean compact) {
         Currency c = get(currencyId);
         if (c != null) {
-            return c.formatAmountComponent(v, compact);
+            return c.formatAmountComponent(v, compact, decimalsOf(currencyId));
         }
         String num = compact ? compact(v) : format(v);
         return Component.literal(currencyId == null || currencyId.isEmpty() ? num : num + " " + currencyId);
@@ -281,7 +286,8 @@ public final class CurrencyRegistry {
 
     /** 大数缩写:>=1K 用 K,>=1M 用 M,>=1B 用 B(保留 1 位小数;未达 1K 用洁净小数格式) */
     public static String compact(double v) {
-        return CurrencyMath.compactNumber(v, CurrencyMath.MAX_DECIMALS);
+        int dec = QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.MAX_DECIMALS : 0;
+        return CurrencyMath.compactNumber(v, dec);
     }
 
     /** 按指定货币的小数位配置进行紧凑缩写 */

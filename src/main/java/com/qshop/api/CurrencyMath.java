@@ -37,6 +37,21 @@ public final class CurrencyMath {
         return Math.abs(rounded) < EPSILON ? 0D : rounded;
     }
 
+    /**
+     * Rounds a positive finite value UP to the next integer while eliminating tiny IEEE 754 noise
+     * (e.g. {@code 10.000000000000002 -> 10}, {@code 10.01 -> 11}, {@code 0.1 -> 1}, {@code 0 -> 0}).
+     */
+    public static double ceilInteger(double value) {
+        if (!Double.isFinite(value) || value <= EPSILON) {
+            return 0D;
+        }
+        BigDecimal cleaned = BigDecimal.valueOf(value).setScale(6, RoundingMode.HALF_UP);
+        if (cleaned.compareTo(BigDecimal.ZERO) <= 0) {
+            return 0D;
+        }
+        return cleaned.setScale(0, RoundingMode.CEILING).doubleValue();
+    }
+
     public static double normalize(double value) {
         return round(value, MAX_DECIMALS);
     }

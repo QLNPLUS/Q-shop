@@ -15,8 +15,8 @@ import java.util.Optional;
  */
 public final class QShopNetwork {
 
-    // ClientTab and EditTabPacket payloads changed with the empty-tab setting.
-    private static final String PROTOCOL_VERSION = "2";
+    // Payloads changed with fractional currency, dynamic pricing, and dynamic volume reset packet.
+    private static final String PROTOCOL_VERSION = "3";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(QShopMod.MODID, "main"),
@@ -74,6 +74,9 @@ public final class QShopNetwork {
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(nextId++, EditShopInfoPacket.class,
                 EditShopInfoPacket::encode, EditShopInfoPacket::decode, EditShopInfoPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextId++, ResetDynamicVolumePacket.class,
+                ResetDynamicVolumePacket::encode, ResetDynamicVolumePacket::decode, ResetDynamicVolumePacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 

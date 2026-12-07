@@ -15,12 +15,18 @@ public final class DynamicPricingMath {
     private DynamicPricingMath() {
     }
 
-    /** 计算单次交易计入动态价格的交易量增量。 */
+    /** 计算单次交易计入动态价格的交易量增量:按交易次数累计(每次交易计 1)。 */
     public static int volumePerUnit(DynamicPricing cfg, int itemsPerUnit) {
-        if (cfg != null && cfg.countBy == DynamicPricing.CountBy.UNITS) {
-            return 1;
+        return 1;
+    }
+
+    /** 整数货币模式下对动态价格产生的小数向上取整;开启小数时按货币小数位四舍五入。 */
+    private static double roundDynamicPrice(double raw, int decimals) {
+        int d = CurrencyMath.clampDecimals(decimals);
+        if (d == 0) {
+            return CurrencyMath.ceilInteger(raw);
         }
-        return Math.max(1, itemsPerUnit);
+        return CurrencyMath.round(raw, d);
     }
 
     /** 计算在当前累计交易量 {@code currentVolume} 下的瞬时价格倍率(已钳制在 [min, max])。 */
@@ -53,7 +59,7 @@ public final class DynamicPricingMath {
             return CurrencyMath.round(baseUnitPrice, decimals);
         }
         double mult = unitMultiplier(cfg, sign, currentVolume);
-        return CurrencyMath.round(baseUnitPrice * mult, decimals);
+        return roundDynamicPrice(baseUnitPrice * mult, decimals);
     }
 
     /**
@@ -91,7 +97,7 @@ public final class DynamicPricingMath {
             return CurrencyMath.multiply(baseUnitPrice, units, decimals);
         }
         double multSum = totalMultiplierSum(cfg, sign, startVolume, units, volumePerUnit);
-        return CurrencyMath.round(baseUnitPrice * multSum, decimals);
+        return roundDynamicPrice(baseUnitPrice * multSum, decimals);
     }
 
     /**

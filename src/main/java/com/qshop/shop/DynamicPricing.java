@@ -97,7 +97,7 @@ public class DynamicPricing {
     public CurveMode mode = CurveMode.STEP;
     public Scope scope = Scope.GLOBAL;
     public Direction direction = Direction.AUTO;
-    public CountBy countBy = CountBy.ITEMS;
+    public CountBy countBy = CountBy.UNITS;
     /** 每变化一个步长所需的累计交易量(物品数或交易次数) */
     public long stepVolume = 1000L;
     /** 每步长变化百分比(如 5.0 表示 5%) */
@@ -118,7 +118,7 @@ public class DynamicPricing {
         if (mode == null) mode = CurveMode.STEP;
         if (scope == null) scope = Scope.GLOBAL;
         if (direction == null) direction = Direction.AUTO;
-        if (countBy == null) countBy = CountBy.ITEMS;
+        if (countBy == null) countBy = CountBy.UNITS;
         if (reset == null) reset = ResetMode.FOLLOW_LIMIT;
         if (stepVolume < 1L) stepVolume = 1L;
         if (!Double.isFinite(stepPercent) || stepPercent < 0D) stepPercent = 0D;

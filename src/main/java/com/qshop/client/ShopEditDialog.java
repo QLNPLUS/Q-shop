@@ -2,11 +2,13 @@ package com.qshop.client;
 
 import com.qshop.api.CurrencyMath;
 import com.qshop.api.DynamicPricingMath;
+import com.qshop.config.QShopCommonConfig;
 import com.qshop.currency.Currency;
 import com.qshop.net.ClientShopEntry;
 import com.qshop.net.EditShopPacket;
 import com.qshop.net.OpenShopPacket;
 import com.qshop.net.QShopNetwork;
+import com.qshop.net.ResetDynamicVolumePacket;
 import com.qshop.shop.CurrencyAmount;
 import com.qshop.shop.DynamicPricing;
 import com.qshop.shop.EntryLayoutMode;
@@ -94,7 +96,7 @@ public class ShopEditDialog extends QShopScreen {
     private DynamicPricing.CurveMode dynMode = DynamicPricing.CurveMode.STEP;
     private DynamicPricing.Scope dynScope = DynamicPricing.Scope.GLOBAL;
     private DynamicPricing.Direction dynDirection = DynamicPricing.Direction.AUTO;
-    private DynamicPricing.CountBy dynCountBy = DynamicPricing.CountBy.ITEMS;
+    private DynamicPricing.CountBy dynCountBy = DynamicPricing.CountBy.UNITS;
     private String dynStepVolumeStr = "1000";
     private String dynStepPercentStr = "5";
     private String dynMinMultStr = "0.1";
@@ -187,7 +189,7 @@ public class ShopEditDialog extends QShopScreen {
                 this.dynMode = dp.mode == null ? DynamicPricing.CurveMode.STEP : dp.mode;
                 this.dynScope = dp.scope == null ? DynamicPricing.Scope.GLOBAL : dp.scope;
                 this.dynDirection = dp.direction == null ? DynamicPricing.Direction.AUTO : dp.direction;
-                this.dynCountBy = dp.countBy == null ? DynamicPricing.CountBy.ITEMS : dp.countBy;
+                this.dynCountBy = DynamicPricing.CountBy.UNITS;
                 this.dynStepVolumeStr = String.valueOf(Math.max(1L, dp.stepVolume));
                 this.dynStepPercentStr = CurrencyMath.formatNumber(dp.stepPercent, 2);
                 this.dynMinMultStr = CurrencyMath.formatNumber(dp.minMultiplier, 4);
@@ -233,7 +235,7 @@ public class ShopEditDialog extends QShopScreen {
 
     private int currencyDecimals(int idx) {
         if (data.currencies.isEmpty() || idx < 0 || idx >= data.currencies.size()) {
-            return CurrencyMath.DEFAULT_DECIMALS;
+            return QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.DEFAULT_DECIMALS : 0;
         }
         return data.currencies.get(idx).decimals;
     }
@@ -585,17 +587,11 @@ public class ShopEditDialog extends QShopScreen {
             dynScope = vals[(dynScope.ordinal() + 1) % vals.length];
             b.setMessage(Component.translatable("qshop.dynamic.scope." + dynScope.name()));
         }));
-        addFixedWidget(new QButton(left + 58, top + 134, 62, 14,
+        addFixedWidget(new QButton(left + CONTROL_X, top + 134, 166, 14,
                 Component.translatable("qshop.dynamic.dir." + dynDirection.name()), b -> {
             DynamicPricing.Direction[] vals = DynamicPricing.Direction.values();
             dynDirection = vals[(dynDirection.ordinal() + 1) % vals.length];
             b.setMessage(Component.translatable("qshop.dynamic.dir." + dynDirection.name()));
-        }));
-        addFixedWidget(new QButton(left + 174, top + 134, 64, 14,
-                Component.translatable("qshop.dynamic.count." + dynCountBy.name()), b -> {
-            DynamicPricing.CountBy[] vals = DynamicPricing.CountBy.values();
-            dynCountBy = vals[(dynCountBy.ordinal() + 1) % vals.length];
-            b.setMessage(Component.translatable("qshop.dynamic.count." + dynCountBy.name()));
         }));
 
         addFixedWidget(stateBox(left + 58, top + 156, 62, 12, "\\d{0,12}",
@@ -613,6 +609,16 @@ public class ShopEditDialog extends QShopScreen {
             dynReset = vals[(dynReset.ordinal() + 1) % vals.length];
             b.setMessage(Component.translatable("qshop.dynamic.reset." + dynReset.name()));
         }));
+
+        QButton resetVolBtn = new QButton(left + 178, top + 218, 60, 14,
+                Component.translatable("qshop.gui.dynamic_reset_btn"), b -> {
+            if (entryIndex >= 0) {
+                QShopNetwork.sendToServer(new ResetDynamicVolumePacket(data.shopId, data.activeTab, entryIndex));
+                entry.dynamicVolume = 0L;
+            }
+        });
+        resetVolBtn.active = entryIndex >= 0;
+        addFixedWidget(resetVolBtn);
     }
 
     private DynamicPricing buildDynamicPricing() {
@@ -621,7 +627,7 @@ public class ShopEditDialog extends QShopScreen {
         dp.mode = dynMode;
         dp.scope = dynScope;
         dp.direction = dynDirection;
-        dp.countBy = dynCountBy;
+        dp.countBy = DynamicPricing.CountBy.UNITS;
         try {
             dp.stepVolume = Math.max(1L, Long.parseLong(dynStepVolumeStr.trim()));
         } catch (Exception ignored) {
@@ -947,6 +953,8 @@ public class ShopEditDialog extends QShopScreen {
 
         if (!hoveredSlotStack.isEmpty()) {
             renderQShopTooltip(g, hoveredSlotStack);
+        } else if (activeTab == TAB_LIMITS) {
+            renderLimitsTooltip(g, mouseX, mouseY);
         }
     }
 
@@ -1067,12 +1075,13 @@ public class ShopEditDialog extends QShopScreen {
         g.drawString(this.font, Component.translatable("qshop.gui.reset"), left + LABEL_X, top + 67, 0xFFFFFF);
         ShopTextures.divider(g, left + 10, top + 88, GUI_W - 20);
         if (!dynEnabled) {
+            drawScaledHint(g, Component.translatable("qshop.gui.dynamic_disabled_hint"),
+                    left + LABEL_X, top + 114, GUI_W - 24, 0.78f, 0xFFBBBBBB);
             return;
         }
         g.drawString(this.font, Component.translatable("qshop.gui.dynamic_mode"), left + LABEL_X, top + 117, 0xFFFFFF);
         g.drawString(this.font, Component.translatable("qshop.gui.dynamic_scope"), left + 126, top + 117, 0xFFFFFF);
         g.drawString(this.font, Component.translatable("qshop.gui.dynamic_direction"), left + LABEL_X, top + 137, 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.dynamic_count_by"), left + 126, top + 137, 0xFFFFFF);
         g.drawString(this.font, Component.translatable("qshop.gui.dynamic_step_vol"), left + LABEL_X, top + 158, 0xFFFFFF);
         g.drawString(this.font, Component.translatable("qshop.gui.dynamic_step_pct"), left + 126, top + 158, 0xFFFFFF);
         g.drawString(this.font, Component.translatable("qshop.gui.dynamic_min"), left + LABEL_X, top + 180, 0xFFFFFF);
@@ -1085,11 +1094,79 @@ public class ShopEditDialog extends QShopScreen {
         String pctStr = CurrencyMath.formatNumber(curMult * 100.0D, 1) + "%";
         Component info = Component.translatable("qshop.gui.dynamic_status_preview",
                 entry.dynamicVolume, pctStr);
+        drawScaledHint(g, info, left + LABEL_X, top + 221, 162, 0.80f, 0xFFFFD54F);
+
+        // 下方模式与参数说明(随当前选择实时更新,悬停各项可查看完整公式与详解)
+        ShopTextures.divider(g, left + 10, top + 235, GUI_W - 20);
+        int helpW = GUI_W - 24;
+        float helpScale = 0.72f;
+        drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_mode." + dynMode.name()),
+                left + LABEL_X, top + 239, helpW, helpScale, 0xFFCCCCCC);
+        drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_pair",
+                        Component.translatable("qshop.gui.dynamic_help_dir." + dynDirection.name()),
+                        Component.translatable("qshop.gui.dynamic_help_scope." + dynScope.name())),
+                left + LABEL_X, top + 248, helpW, helpScale, 0xFFCCCCCC);
+        drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_pair",
+                        Component.translatable("qshop.gui.dynamic_help_count.UNITS"),
+                        Component.translatable("qshop.gui.dynamic_help_reset")),
+                left + LABEL_X, top + 257, helpW, helpScale, 0xFFCCCCCC);
+        drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_params"),
+                left + LABEL_X, top + 266, helpW, helpScale, 0xFFAAAAAA);
+    }
+
+    private void drawScaledHint(GuiGraphics g, Component text, int x, int y, int maxPx, float scale, int color) {
         g.pose().pushPose();
-        g.pose().translate(left + LABEL_X, top + 224, 0);
-        g.pose().scale(0.85f, 0.85f, 1.0f);
-        g.drawString(this.font, QText.clip(info, this.font, (int) ((GUI_W - 24) / 0.85f)), 0, 0, 0xFFFFD54F);
+        g.pose().translate(x, y, 0);
+        g.pose().scale(scale, scale, 1.0f);
+        g.drawString(this.font, QText.clip(text, this.font, (int) (maxPx / scale)), 0, 0, color);
         g.pose().popPose();
+    }
+
+    private void renderLimitsTooltip(GuiGraphics g, int mouseX, int mouseY) {
+        if (!dynEnabled) {
+            return;
+        }
+        List<Component> tip = null;
+        if (inBox(mouseX, mouseY, left + 10, top + 113, 112, 16)) {
+            tip = dynamicTip("qshop.gui.dynamic_tip_mode_title",
+                    "qshop.gui.dynamic_tip_mode_step", "qshop.gui.dynamic_tip_mode_exp");
+        } else if (inBox(mouseX, mouseY, left + 124, top + 113, 116, 16)) {
+            tip = dynamicTip("qshop.gui.dynamic_tip_scope_title",
+                    "qshop.gui.dynamic_tip_scope_global", "qshop.gui.dynamic_tip_scope_player");
+        } else if (inBox(mouseX, mouseY, left + 10, top + 133, 230, 16)) {
+            tip = dynamicTip("qshop.gui.dynamic_tip_dir_title",
+                    "qshop.gui.dynamic_tip_dir_auto", "qshop.gui.dynamic_tip_dir_dec", "qshop.gui.dynamic_tip_dir_inc");
+        } else if (inBox(mouseX, mouseY, left + 10, top + 155, 112, 16)) {
+            tip = dynamicTip("qshop.gui.dynamic_tip_step_vol_title", "qshop.gui.dynamic_tip_step_vol_desc");
+        } else if (inBox(mouseX, mouseY, left + 124, top + 155, 116, 16)) {
+            tip = dynamicTip("qshop.gui.dynamic_tip_step_pct_title", "qshop.gui.dynamic_tip_step_pct_desc");
+        } else if (inBox(mouseX, mouseY, left + 10, top + 177, 112, 16)) {
+            tip = dynamicTip("qshop.gui.dynamic_tip_min_title", "qshop.gui.dynamic_tip_min_desc");
+        } else if (inBox(mouseX, mouseY, left + 124, top + 177, 116, 16)) {
+            tip = dynamicTip("qshop.gui.dynamic_tip_max_title", "qshop.gui.dynamic_tip_max_desc");
+        } else if (inBox(mouseX, mouseY, left + 10, top + 199, 230, 16)) {
+            tip = dynamicTip("qshop.gui.dynamic_tip_reset_title",
+                    "qshop.gui.dynamic_tip_reset_desc1", "qshop.gui.dynamic_tip_reset_desc2");
+        } else if (inBox(mouseX, mouseY, left + 178, top + 218, 60, 14)) {
+            tip = dynamicTip("qshop.gui.dynamic_tip_reset_btn_title",
+                    entryIndex >= 0 ? "qshop.gui.dynamic_tip_reset_btn_desc" : "qshop.gui.dynamic_tip_reset_btn_unsaved");
+        }
+        if (tip != null) {
+            renderQShopTooltip(g, tip);
+        }
+    }
+
+    private static boolean inBox(int mx, int my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    private static List<Component> dynamicTip(String titleKey, String... bodyKeys) {
+        List<Component> lines = new ArrayList<>(bodyKeys.length + 1);
+        lines.add(Component.translatable(titleKey).withStyle(s -> s.withColor(0xFFFFD54F)));
+        for (String key : bodyKeys) {
+            lines.add(Component.translatable(key).withStyle(s -> s.withColor(0xFFE0E0E0)));
+        }
+        return lines;
     }
 
     private void renderReqsTab(GuiGraphics g) {

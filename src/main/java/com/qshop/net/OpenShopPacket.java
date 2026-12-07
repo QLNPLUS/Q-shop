@@ -1,6 +1,7 @@
 package com.qshop.net;
 
 import com.qshop.client.ClientPacketHandler;
+import com.qshop.config.QShopCommonConfig;
 import com.qshop.currency.Currency;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
@@ -84,7 +85,7 @@ public class OpenShopPacket {
             buf.writeUtf(c.symbol == null ? "" : c.symbol);
             buf.writeByte(c.symbolPosition == Currency.SymbolPosition.PREFIX ? 1 : 0);
             buf.writeBoolean(c.symbolSpace);
-            buf.writeByte(c.decimals);
+            buf.writeByte(QShopCommonConfig.enableDecimalCurrency() ? c.decimals : 0);
         }
         buf.writeBoolean(p.editing);
         buf.writeInt(p.dataVersion);

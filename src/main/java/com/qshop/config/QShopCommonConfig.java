@@ -42,6 +42,8 @@ public final class QShopCommonConfig {
     public static final ForgeConfigSpec.BooleanValue ALLOW_OVERFLOW_PURCHASES;
     /** Minecraft overworld time of day (0..23999) at which purchase limits roll over. */
     public static final ForgeConfigSpec.IntValue LIMIT_RESET_WORLD_TIME;
+    /** Whether fractional (decimal) currency values are enabled; false = integer-only & ceil dynamic prices. */
+    public static final ForgeConfigSpec.BooleanValue ENABLE_DECIMAL_CURRENCY;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -96,6 +98,17 @@ public final class QShopCommonConfig {
         b.pop();
 
         b.comment(
+                "货币精度设置 / Currency precision settings")
+                .push("currency");
+        ENABLE_DECIMAL_CURRENCY = b
+                .comment(
+                        "是否启用货币小数功能。关闭时所有货币均为整数，动态价格产生小数部分将向上取整。",
+                        "Whether fractional (decimal) currency values are enabled. When false, all currencies are integer-only and fractional dynamic prices round up (ceil).",
+                        "默认 false / Default: false")
+                .define("enableDecimalCurrency", false);
+        b.pop();
+
+        b.comment(
                 "死亡货币设置 / Currency-on-death settings")
                 .push("death");
         LOSE_CURRENCY_ON_DEATH = b
@@ -138,10 +151,10 @@ public final class QShopCommonConfig {
                         "Enable the shop layout debug editor (F8). Default: false.")
                 .define("enableLayoutDebug", false);
         LAST_LAYOUT = b.comment(
-                        "客户端上次选择的商店布局。可选 standard(7x3) 或 wide(8x4)。",
-                        "The last shop layout selected by the client. Use standard(7x3) or wide(8x4).",
-                        "默认 standard / Default: standard")
-                .define("lastLayout", "standard", QShopCommonConfig::validLayout);
+                        "客户端上次选择的商店布局。当前固定使用 wide(8x4)。",
+                        "The last shop layout selected by the client. Currently fixed to wide(8x4).",
+                        "默认 wide / Default: wide")
+                .define("lastLayout", "wide", QShopCommonConfig::validLayout);
         SEARCH_ACTIVE = b.comment(
                         "是否在商店界面启用搜索框。会在重启游戏后恢复。",
                         "Whether the shop search box is active. The state is restored after restarting the game.",
@@ -194,6 +207,14 @@ public final class QShopCommonConfig {
         return LIMIT_RESET_WORLD_TIME.get();
     }
 
+    public static boolean enableDecimalCurrency() {
+        try {
+            return ENABLE_DECIMAL_CURRENCY.get();
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     /** Parses the client fade color, falling back to 0x636363 for invalid input. */
     public static int fadeColor() {
         try {
@@ -212,7 +233,9 @@ public final class QShopCommonConfig {
     }
 
     public static boolean lastLayoutWide() {
-        return "wide".equalsIgnoreCase(LAST_LAYOUT.get());
+        // 仅使用 8x4 布局（已注释停用 7x3 布局）
+        // return "wide".equalsIgnoreCase(LAST_LAYOUT.get());
+        return true;
     }
 
     /** Persists the local layout choice immediately in qshop-common.toml. */

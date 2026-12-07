@@ -91,8 +91,13 @@ public class Currency {
 
     /** 按该货币精度格式化纯数字 */
     public String formatNumber(double amount, boolean compact) {
-        return compact ? CurrencyMath.compactNumber(amount, decimals)
-                : CurrencyMath.formatNumber(amount, decimals);
+        return formatNumber(amount, compact, decimals);
+    }
+
+    /** 按指定小数位格式化纯数字 */
+    public String formatNumber(double amount, boolean compact, int maxDecimals) {
+        return compact ? CurrencyMath.compactNumber(amount, maxDecimals)
+                : CurrencyMath.formatNumber(amount, maxDecimals);
     }
 
     /**
@@ -101,7 +106,11 @@ public class Currency {
      * 完整模式(tooltip/交易悬浮窗/聊天提示)使用完整显示名。</p>
      */
     public String formatAmountText(double amount, boolean compact) {
-        String num = formatNumber(amount, compact);
+        return formatAmountText(amount, compact, decimals);
+    }
+
+    public String formatAmountText(double amount, boolean compact, int maxDecimals) {
+        String num = formatNumber(amount, compact, maxDecimals);
         if (compact && hasSymbol()) {
             String sep = symbolSpace ? " " : "";
             return symbolPosition == SymbolPosition.PREFIX ? symbol + sep + num : num + sep + symbol;
@@ -111,7 +120,11 @@ public class Currency {
 
     /** 返回带样式的金额组件(支持符号中的 § 颜色代码与客户端语言键) */
     public Component formatAmountComponent(double amount, boolean compact) {
-        String num = formatNumber(amount, compact);
+        return formatAmountComponent(amount, compact, decimals);
+    }
+
+    public Component formatAmountComponent(double amount, boolean compact, int maxDecimals) {
+        String num = formatNumber(amount, compact, maxDecimals);
         if (compact && hasSymbol()) {
             String sep = symbolSpace ? " " : "";
             String combined = symbolPosition == SymbolPosition.PREFIX

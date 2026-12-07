@@ -53,7 +53,7 @@ public class ItemPickerScreen extends QShopScreen {
     private boolean allMode = true;
     private String search = "";
     private int scroll = 0;
-    private float rowAnim = 0;
+    private float scrollAnim = 0;
     private boolean draggingScrollbar = false;
     private int left;
     private int top;
@@ -346,7 +346,7 @@ public class ItemPickerScreen extends QShopScreen {
                     // 切换后同步按钮文字:显示背包物品时按钮显示"背包物品"
                     b.setMessage(Component.translatable(allMode ? "qshop.gui.all_items" : "qshop.gui.inventory_items"));
                     scroll = 0;
-                    rowAnim = 0;
+                    scrollAnim = 0;
                     refreshVisible();
                 }));
         addRenderableWidget(new QIconButton(px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, left + GUI_W - 20),
@@ -365,7 +365,7 @@ public class ItemPickerScreen extends QShopScreen {
         searchBox.setResponder(s -> {
             search = s == null ? "" : s;
             scroll = 0;
-            rowAnim = 0;
+            scrollAnim = 0;
             refreshVisible();
         });
         addRenderableWidget(searchBox);
@@ -425,21 +425,28 @@ public class ItemPickerScreen extends QShopScreen {
         }
     }
 
-    private int maxScroll() {
-        // 允许滚动到最后一行完整对齐:最大滚动 = ceil(size/COLS)*COLS - 可见数
-        return Math.max(0, (int) Math.ceil(visible.size() / (float) COLS) * COLS - COLS * ROWS);
+    private int totalRows() {
+        return (int) Math.ceil(visible.size() / (float) COLS);
     }
 
-    /** 由鼠标坐标计算悬浮/点击的条目序号,-1 表示不在网格内(向下取整,避免网格上方误判) */
+    /** 最大像素滚动量:允许平滑滚动到最后一行完整对齐 */
+    private int maxScroll() {
+        return Math.max(0, totalRows() * CELL - ROWS * CELL);
+    }
+
+    /** 由鼠标坐标计算悬浮/点击的条目序号,-1 表示不在网格视口内 */
     private int indexAt(double mouseX, double mouseY) {
         int gx = px(ShopLayoutDebug.PickerWidget.GRID, left + 13);
         int gy = py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
-        int baseRow = (int) Math.floor(rowAnim);
-        float frac = rowAnim - baseRow;
+        int viewW = COLS * CELL;
+        int viewH = ROWS * CELL;
+        if (mouseX < gx || mouseX >= gx + viewW || mouseY < gy || mouseY >= gy + viewH) {
+            return -1;
+        }
         int c = (int) Math.floor((mouseX - gx) / CELL);
-        int r = (int) Math.floor((mouseY - gy + frac * CELL) / CELL);
-        int index = (baseRow + r) * COLS + c;
-        if (c < 0 || c >= COLS || r < 0 || r >= ROWS || index < 0 || index >= visible.size()) {
+        int r = (int) Math.floor((mouseY - gy + scrollAnim) / CELL);
+        int index = r * COLS + c;
+        if (c < 0 || c >= COLS || r < 0 || index < 0 || index >= visible.size()) {
             return -1;
         }
         return index;
@@ -508,18 +515,18 @@ public class ItemPickerScreen extends QShopScreen {
     }
 
     private void updateScrollFromMouse(double mouseY) {
-        int maxRows = maxScroll() / COLS;
-        if (maxRows <= 0) {
+        int maxPx = maxScroll();
+        if (maxPx <= 0) {
             scroll = 0;
             return;
         }
-        int contentRows = Math.max(ROWS, (int) Math.ceil(visible.size() / (float) COLS));
         int zoneY = scrollbarY();
         int zoneH = scrollbarHeight();
-        int knobH = Math.max(8, zoneH * ROWS / contentRows);
+        int total = maxPx + zoneH;
+        int knobH = Math.max(8, zoneH * zoneH / total);
         int travel = Math.max(1, zoneH - knobH);
         double ratio = Mth.clamp((mouseY - zoneY - knobH / 2.0D) / travel, 0.0D, 1.0D);
-        scroll = (int) Math.round(ratio * maxRows) * COLS;
+        scroll = (int) Math.round(ratio * maxPx);
     }
 
     @Override
@@ -563,11 +570,14 @@ public class ItemPickerScreen extends QShopScreen {
 
     @Override
     protected boolean mouseScrolledContent(double mouseX, double mouseY, double delta) {
-        int direction = delta > 0 ? 1 : delta < 0 ? -1 : 0;
-        int ns = Mth.clamp(scroll - direction * COLS, 0, maxScroll());
-        if (ns != scroll) {
-            scroll = ns;
-            return true;
+        int maxPx = maxScroll();
+        if (maxPx > 0 && delta != 0.0D) {
+            int step = scrollDeltaPixels(delta, Math.max(10, CELL / 2));
+            int ns = Mth.clamp(scroll - step, 0, maxPx);
+            if (ns != scroll) {
+                scroll = ns;
+                return true;
+            }
         }
         return super.mouseScrolledContent(mouseX, mouseY, delta);
     }
@@ -578,30 +588,32 @@ public class ItemPickerScreen extends QShopScreen {
                 px(ShopLayoutDebug.PickerWidget.PANEL, left),
                 py(ShopLayoutDebug.PickerWidget.PANEL, top));
 
-        // 滚动动画(以"行"为单位插值,时间基准,帧率无关)
-        float target = scroll / (float) COLS;
-        float delta = Minecraft.getInstance().getDeltaFrameTime();
-        rowAnim += (target - rowAnim) * Math.min(1.0f, delta * 15f);
-        if (Math.abs(target - rowAnim) < 0.005f) {
-            rowAnim = target;
-        }
+        // 像素平滑滚动动画(基于真实帧间隔指数缓动,帧率无关)
+        int maxPx = maxScroll();
+        scroll = Mth.clamp(scroll, 0, maxPx);
+        scrollAnim = smoothApproach(scrollAnim, scroll, frameDeltaSeconds(), 16.0f, 0.05f);
 
         ShopTextures.input(g,
                 px(ShopLayoutDebug.PickerWidget.SEARCH_BOX, left + 12),
                 py(ShopLayoutDebug.PickerWidget.SEARCH_BOX, top + 27),
                 226, 12, searchBox.isFocused());
 
-        // 网格(手动渲染,平滑滚动;裁剪到网格视口)
+        // 网格(手动渲染,像素平滑滚动;裁剪到网格视口)
         int gx = px(ShopLayoutDebug.PickerWidget.GRID, left + 13);
         int gy = py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
-        int baseRow = (int) Math.floor(rowAnim);
-        float frac = rowAnim - baseRow;
+        int viewH = ROWS * CELL;
+        int totalRows = totalRows();
+        int firstRow = Math.max(0, (int) Math.floor(scrollAnim / CELL));
+        int lastRow = Math.min(totalRows - 1, (int) Math.floor((scrollAnim + viewH) / CELL));
         int hovered = indexAt(mouseX, mouseY);
-        ShopTextures.enableScissor(g, gx, gy, COLS * CELL, ROWS * CELL);
-        for (int r = 0; r <= ROWS; r++) {
-            int y = gy + (int) (r * CELL - frac * CELL);
+        ShopTextures.enableScissor(g, gx, gy, COLS * CELL, viewH);
+        for (int r = firstRow; r <= lastRow; r++) {
+            int y = Math.round(gy + r * CELL - scrollAnim);
+            if (y + CELL <= gy || y >= gy + viewH) {
+                continue;
+            }
             for (int c = 0; c < COLS; c++) {
-                int index = (baseRow + r) * COLS + c;
+                int index = r * COLS + c;
                 if (index < 0 || index >= visible.size()) {
                     continue;
                 }
@@ -614,14 +626,13 @@ public class ItemPickerScreen extends QShopScreen {
         }
         ShopTextures.disableScissor(g);
 
-        // 物品网格滚动条(可滚动时才显示,滑块随平滑滚动同步移动)
-        if (maxScroll() > 0) {
-            int contentRows = Math.max(ROWS, (int) Math.ceil(visible.size() / (float) COLS));
+        // 物品网格滚动条(可滚动时才显示,滑块随 scrollAnim 同步平滑移动)
+        if (maxPx > 0) {
             int zoneY = scrollbarY();
             int zoneH = scrollbarHeight();
-            int knobH = Math.max(8, zoneH * ROWS / contentRows);
-            int maxRows = Math.max(1, contentRows - ROWS);
-            int knobY = zoneY + Math.round((zoneH - knobH) * Mth.clamp(rowAnim / maxRows, 0f, 1f));
+            int total = maxPx + zoneH;
+            int knobH = Math.max(8, zoneH * zoneH / total);
+            int knobY = zoneY + Math.round((zoneH - knobH) * Mth.clamp(scrollAnim / maxPx, 0f, 1f));
             int sbX = scrollbarX();
             ShopTextures.scrollTrack(g, sbX, zoneY, zoneH);
             ShopTextures.scrollKnob(g, sbX - 1, knobY, knobH);
