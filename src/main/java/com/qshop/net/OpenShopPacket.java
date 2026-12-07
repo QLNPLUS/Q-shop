@@ -3,6 +3,7 @@ package com.qshop.net;
 import com.qshop.QShopMod;
 
 import com.qshop.client.ClientPacketHandler;
+import com.qshop.config.QShopCommonConfig;
 import com.qshop.currency.Currency;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -90,6 +91,10 @@ public class OpenShopPacket implements CustomPacketPayload {
             buf.writeUtf(c.displayName);
             buf.writeUtf(c.nameKey == null ? "" : c.nameKey);
             buf.writeInt(c.color);
+            buf.writeUtf(c.symbol == null ? "" : c.symbol);
+            buf.writeByte(c.symbolPosition == Currency.SymbolPosition.PREFIX ? 1 : 0);
+            buf.writeBoolean(c.symbolSpace);
+            buf.writeByte(QShopCommonConfig.enableDecimalCurrency() ? c.decimals : 0);
         }
         buf.writeBoolean(p.editing);
         buf.writeInt(p.dataVersion);
@@ -115,7 +120,16 @@ public class OpenShopPacket implements CustomPacketPayload {
         }
         int k = buf.readInt();
         for (int i = 0; i < k; i++) {
-            p.currencies.add(new Currency(buf.readUtf(), buf.readUtf(), buf.readUtf(), buf.readInt()));
+            String cid = buf.readUtf();
+            String cname = buf.readUtf();
+            String ckey = buf.readUtf();
+            int ccolor = buf.readInt();
+            String csymbol = buf.readUtf();
+            Currency.SymbolPosition cpos = buf.readByte() == 1
+                    ? Currency.SymbolPosition.PREFIX : Currency.SymbolPosition.SUFFIX;
+            boolean cspace = buf.readBoolean();
+            int cdec = buf.readByte();
+            p.currencies.add(new Currency(cid, cname, ckey, ccolor, csymbol, cpos, cspace, cdec));
         }
         p.editing = buf.readBoolean();
         p.dataVersion = buf.readInt();

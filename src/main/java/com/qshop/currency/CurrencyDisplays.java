@@ -1,8 +1,11 @@
 package com.qshop.currency;
 
+import com.qshop.api.CurrencyMath;
 import com.qshop.api.CurrencyPriceDisplay;
+import com.qshop.util.QText;
 import net.minecraft.network.chat.Component;
 
+import javax.annotation.Nullable;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -42,18 +45,44 @@ public final class CurrencyDisplays {
      */
     public static Component format(String currencyId, double amount, boolean compact,
                                     int compactBudgetPx, String fallbackName) {
+        return format(null, currencyId, amount, compact, compactBudgetPx, fallbackName);
+    }
+
+    /**
+     * 价格/余额显示组件(携带同步下来的 {@link Currency} 元数据)。
+     * <p>优先级: 外部插件注册的 {@link CurrencyPriceDisplay} 钩子 &gt; 货币自带 symbol(紧凑模式) &gt; 默认完整名。</p>
+     */
+    public static Component format(@Nullable Currency currency, String currencyId, double amount,
+                                    boolean compact, int compactBudgetPx, String fallbackName) {
         for (CurrencyPriceDisplay display : DISPLAYS) {
             Component text = display.format(currencyId, amount, compact, compactBudgetPx);
             if (text != null && !text.getString().isEmpty()) {
                 return text;
             }
         }
+        if (currency != null) {
+            return defaultComponent(currency, amount, compact, fallbackName);
+        }
         return defaultComponent(amount, compact, fallbackName);
+    }
+
+    /** 未注册钩子且带 Currency 元数据时的格式:紧凑模式优先 symbol,否则按币种 decimals 显示全名。 */
+    public static Component defaultComponent(Currency currency, double amount, boolean compact, String fallbackName) {
+        String number = currency.formatNumber(amount, compact);
+        if (compact && currency.hasSymbol()) {
+            String sep = currency.symbolSpace ? " " : "";
+            String combined = currency.symbolPosition == Currency.SymbolPosition.PREFIX
+                    ? currency.symbol + sep + number
+                    : number + sep + currency.symbol;
+            return QText.parse(combined);
+        }
+        String name = fallbackName == null || fallbackName.isEmpty() ? currency.displayNameText() : fallbackName;
+        return QText.parse(number + " " + name);
     }
 
     /** 未注册钩子时的原始格式:"数字 货币名"。 */
     public static Component defaultComponent(double amount, boolean compact, String fallbackName) {
-        String number = compact ? CurrencyRegistry.compact(amount) : CurrencyRegistry.format(amount);
+        String number = compact ? CurrencyMath.compactNumber(amount) : CurrencyMath.formatNumber(amount);
         return Component.literal(number + " " + fallbackName);
     }
 

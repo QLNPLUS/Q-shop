@@ -1,5 +1,8 @@
 package com.qshop.kubejs;
 
+import com.qshop.shop.CurrencyAmount;
+import com.qshop.shop.DynamicPricing;
+import com.qshop.shop.EntryLayoutMode;
 import com.qshop.shop.LimitReset;
 import com.qshop.shop.Shop;
 import com.qshop.shop.ShopCommand;
@@ -83,6 +86,50 @@ public class EntryBuilder {
         return this;
     }
 
+    // ---------------- 通用双边多物品 / 多货币 ----------------
+
+    /** 玩家付出侧:追加一件物品 */
+    public EntryBuilder payItem(Object item) {
+        var stack = QShopBindings.parseItem(item);
+        if (!stack.isEmpty()) {
+            entry.payItems.add(stack);
+        }
+        return this;
+    }
+
+    /** 玩家付出侧:追加一种货币 */
+    public EntryBuilder payCurrency(double amount, String currencyId) {
+        CurrencyAmount ca = new CurrencyAmount(currencyId, amount);
+        if (ca.isValid()) {
+            entry.payCurrencies.add(ca);
+        }
+        return this;
+    }
+
+    /** 玩家获得侧:追加一件物品 */
+    public EntryBuilder rewardItem(Object item) {
+        var stack = QShopBindings.parseItem(item);
+        if (!stack.isEmpty()) {
+            entry.rewardItems.add(stack);
+        }
+        return this;
+    }
+
+    /** 玩家获得侧:追加一种货币 */
+    public EntryBuilder rewardCurrency(double amount, String currencyId) {
+        CurrencyAmount ca = new CurrencyAmount(currencyId, amount);
+        if (ca.isValid()) {
+            entry.rewardCurrencies.add(ca);
+        }
+        return this;
+    }
+
+    /** 设置主界面格子宽度模式: AUTO / SINGLE / DOUBLE */
+    public EntryBuilder layout(String mode) {
+        entry.layoutMode = EntryLayoutMode.fromName(mode);
+        return this;
+    }
+
     // ---------------- 价格 / 货币 ----------------
 
     public EntryBuilder price(double price) {
@@ -123,6 +170,57 @@ public class EntryBuilder {
     public EntryBuilder limitReset(String reset) {
         entry.reset = (reset == null || reset.isBlank())
                 ? LimitReset.NEVER : LimitReset.fromName(reset);
+        return this;
+    }
+
+    // ---------------- 动态定价 ----------------
+
+    /** 开启线性阶梯动态定价(默认 GLOBAL + AUTO + ITEMS + FOLLOW_LIMIT) */
+    public EntryBuilder dynamicPricing(long stepVolume, double stepPercent,
+                                       double minMultiplier, double maxMultiplier) {
+        return dynamicPricing("STEP", "GLOBAL", "AUTO", "ITEMS",
+                stepVolume, stepPercent, minMultiplier, maxMultiplier, "FOLLOW_LIMIT");
+    }
+
+    /** 使用 JS 配置对象开启并配置动态定价(字段均可选:mode/scope/direction/countBy/stepVolume/stepPercent/minMultiplier/maxMultiplier/reset) */
+    public EntryBuilder dynamicPricing(Object options) {
+        com.google.gson.JsonObject obj = QShopBindings.asJsonObject(options);
+        if (obj == null) {
+            return this;
+        }
+        DynamicPricing dp = new DynamicPricing();
+        dp.enabled = !obj.has("enabled") || obj.get("enabled").getAsBoolean();
+        if (obj.has("mode")) dp.mode = DynamicPricing.CurveMode.fromName(obj.get("mode").getAsString());
+        if (obj.has("scope")) dp.scope = DynamicPricing.Scope.fromName(obj.get("scope").getAsString());
+        if (obj.has("direction")) dp.direction = DynamicPricing.Direction.fromName(obj.get("direction").getAsString());
+        if (obj.has("countBy")) dp.countBy = DynamicPricing.CountBy.fromName(obj.get("countBy").getAsString());
+        if (obj.has("stepVolume")) dp.stepVolume = obj.get("stepVolume").getAsLong();
+        if (obj.has("stepPercent")) dp.stepPercent = obj.get("stepPercent").getAsDouble();
+        if (obj.has("minMultiplier")) dp.minMultiplier = obj.get("minMultiplier").getAsDouble();
+        if (obj.has("maxMultiplier")) dp.maxMultiplier = obj.get("maxMultiplier").getAsDouble();
+        if (obj.has("reset")) dp.reset = DynamicPricing.ResetMode.fromName(obj.get("reset").getAsString());
+        dp.sanitize();
+        entry.dynamicPricing = dp;
+        return this;
+    }
+
+    /** 完整配置动态定价参数 */
+    public EntryBuilder dynamicPricing(String mode, String scope, String direction, String countBy,
+                                       long stepVolume, double stepPercent,
+                                       double minMultiplier, double maxMultiplier, String resetMode) {
+        DynamicPricing dp = new DynamicPricing();
+        dp.enabled = true;
+        dp.mode = DynamicPricing.CurveMode.fromName(mode);
+        dp.scope = DynamicPricing.Scope.fromName(scope);
+        dp.direction = DynamicPricing.Direction.fromName(direction);
+        dp.countBy = DynamicPricing.CountBy.fromName(countBy);
+        dp.stepVolume = stepVolume;
+        dp.stepPercent = stepPercent;
+        dp.minMultiplier = minMultiplier;
+        dp.maxMultiplier = maxMultiplier;
+        dp.reset = DynamicPricing.ResetMode.fromName(resetMode);
+        dp.sanitize();
+        entry.dynamicPricing = dp;
         return this;
     }
 
@@ -167,6 +265,12 @@ public class EntryBuilder {
         return this;
     }
 
+    /** 添加与最近阶段要求按索引对应的显示描述。 */
+    public EntryBuilder stageDescription(String description) {
+        entry.requiredStageDescriptions.add(description == null ? "" : description.trim());
+        return this;
+    }
+
     /** 条件未满足时仍显示条目;点击后由客户端跳转到对应 FTB 任务。 */
     public EntryBuilder showWhenRequirementsNotMet(boolean show) {
         entry.showWhenRequirementsNotMet = show;
@@ -185,10 +289,11 @@ public class EntryBuilder {
         return cmd(command, op, true);
     }
 
-    /** 添加购买指令(可多次调用添加多条) */
+    /** 添加购买指令(可多次调用添加多条;已使用 payItem/payCurrency/rewardItem/rewardCurrency 通用双边写法时不覆写类型) */
     public EntryBuilder cmd(String command, boolean op, boolean silent) {
         if (command != null && !command.isBlank()) {
-            if (entry.type == ShopEntryType.BUY || entry.type == ShopEntryType.SELL) {
+            if (!entry.hasStructuredSides()
+                    && (entry.type == ShopEntryType.BUY || entry.type == ShopEntryType.SELL)) {
                 entry.type = ShopEntryType.COMMAND;
             }
             entry.commands.add(new ShopCommand(command, op, silent));
@@ -205,8 +310,11 @@ public class EntryBuilder {
             return false;
         }
         shop.ensureTabs();
-        boolean empty = entry.item.isEmpty() && entry.give.isEmpty() && entry.receive.isEmpty();
-        if (entry.type != ShopEntryType.COMMAND && empty) {
+        if (entry.hasStructuredSides()) {
+            entry.applyStructured(entry.payItems, entry.payCurrencies,
+                    entry.rewardItems, entry.rewardCurrencies, true);
+        }
+        if (entry.type != ShopEntryType.COMMAND && entry.isEmptyTrade()) {
             return false;
         }
         ShopTab target = QShopBindings.resolveTab(shop, tabRef);

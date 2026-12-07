@@ -11,6 +11,8 @@ import net.minecraft.world.level.saveddata.SavedData;
 public class QShopSavedData extends SavedData {
 
     public final PurchaseCounts globalCounts = new PurchaseCounts();
+    /** 全服动态价格累计交易量(long) */
+    public final VolumeCounts dynamicVolumes = new VolumeCounts();
     private static final Factory<QShopSavedData> FACTORY = new Factory<>(
             QShopSavedData::new, (tag, provider) -> load(tag));
 
@@ -24,12 +26,16 @@ public class QShopSavedData extends SavedData {
         if (tag.contains("global")) {
             data.globalCounts.deserialize(tag.getCompound("global"));
         }
+        if (tag.contains("dynamic_volumes")) {
+            data.dynamicVolumes.deserialize(tag.getCompound("dynamic_volumes"));
+        }
         return data;
     }
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         tag.put("global", globalCounts.serialize());
+        tag.put("dynamic_volumes", dynamicVolumes.serialize());
         return tag;
     }
 }

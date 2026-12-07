@@ -24,6 +24,8 @@ public final class QShopCommonConfig {
     public static final ModConfigSpec.ConfigValue<String> LAST_LAYOUT;
     /** Whether the local client should reopen the shop search box after restart. */
     public static final ModConfigSpec.BooleanValue SEARCH_ACTIVE;
+    /** Last item picker mode selected by the local client (all or inventory). */
+    public static final ModConfigSpec.ConfigValue<String> ITEM_PICKER_MODE;
     /** Local QShop component scale preference, bounded for the current Minecraft GUI scale and window. */
     public static final ModConfigSpec.ConfigValue<Double> GUI_SCALE;
     /** Whether a death applies currency retention rules. */
@@ -40,6 +42,8 @@ public final class QShopCommonConfig {
     public static final ModConfigSpec.BooleanValue ALLOW_OVERFLOW_PURCHASES;
     /** Minecraft overworld time of day (0..23999) at which purchase limits roll over. */
     public static final ModConfigSpec.IntValue LIMIT_RESET_WORLD_TIME;
+    /** Whether fractional (decimal) currency values are enabled; false = integer-only & ceil dynamic prices. */
+    public static final ModConfigSpec.BooleanValue ENABLE_DECIMAL_CURRENCY;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -94,6 +98,17 @@ public final class QShopCommonConfig {
         b.pop();
 
         b.comment(
+                "货币精度设置 / Currency precision settings")
+                .push("currency");
+        ENABLE_DECIMAL_CURRENCY = b
+                .comment(
+                        "是否启用货币小数功能。关闭时所有货币均为整数，动态价格产生小数部分将向上取整。",
+                        "Whether fractional (decimal) currency values are enabled. When false, all currencies are integer-only and fractional dynamic prices round up (ceil).",
+                        "默认 false / Default: false")
+                .define("enableDecimalCurrency", false);
+        b.pop();
+
+        b.comment(
                 "死亡货币设置 / Currency-on-death settings")
                 .push("death");
         LOSE_CURRENCY_ON_DEATH = b
@@ -136,15 +151,20 @@ public final class QShopCommonConfig {
                         "Enable the shop layout debug editor (F8). Default: false.")
                 .define("enableLayoutDebug", false);
         LAST_LAYOUT = b.comment(
-                        "客户端上次选择的商店布局。可选 standard(7x3) 或 wide(8x4)。",
-                        "The last shop layout selected by the client. Use standard(7x3) or wide(8x4).",
-                        "默认 standard / Default: standard")
-                .define("lastLayout", "standard", QShopCommonConfig::validLayout);
+                        "客户端上次选择的商店布局。当前固定使用 wide(8x4)。",
+                        "The last shop layout selected by the client. Currently fixed to wide(8x4).",
+                        "默认 wide / Default: wide")
+                .define("lastLayout", "wide", QShopCommonConfig::validLayout);
         SEARCH_ACTIVE = b.comment(
                         "是否在商店界面启用搜索框。会在重启游戏后恢复。",
                         "Whether the shop search box is active. The state is restored after restarting the game.",
                         "默认 false / Default: false")
                 .define("searchActive", false);
+        ITEM_PICKER_MODE = b.comment(
+                        "物品浏览器上次选择的模式。可选 all(全部物品) 或 inventory(背包物品)。",
+                        "Last mode selected in the item picker. Use all or inventory.",
+                        "默认 all / Default: all")
+                .define("itemPickerMode", "all", QShopCommonConfig::validItemPickerMode);
         GUI_SCALE = b.comment(
                         "QShop 界面使用自身缩放值，并随 Minecraft GUI Scale 根据当前窗口动态调整可用范围。",
                         "QShop uses its own local scale value and dynamically adjusts its usable range for the current window and Minecraft GUI Scale.",
@@ -187,6 +207,14 @@ public final class QShopCommonConfig {
         return LIMIT_RESET_WORLD_TIME.get();
     }
 
+    public static boolean enableDecimalCurrency() {
+        try {
+            return ENABLE_DECIMAL_CURRENCY.get();
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     /** Parses the client fade color, falling back to 0x636363 for invalid input. */
     public static int fadeColor() {
         try {
@@ -205,7 +233,9 @@ public final class QShopCommonConfig {
     }
 
     public static boolean lastLayoutWide() {
-        return "wide".equalsIgnoreCase(LAST_LAYOUT.get());
+        // 仅使用 8x4 布局（已注释停用 7x3 布局）
+        // return "wide".equalsIgnoreCase(LAST_LAYOUT.get());
+        return true;
     }
 
     /** Persists the local layout choice immediately in qshop-common.toml. */
@@ -226,6 +256,26 @@ public final class QShopCommonConfig {
         if (SEARCH_ACTIVE.get() != active) {
             SEARCH_ACTIVE.set(active);
             SPEC.save();
+        }
+    }
+
+    public static boolean itemPickerAllMode() {
+        try {
+            return !"inventory".equalsIgnoreCase(ITEM_PICKER_MODE.get());
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
+
+    /** Persists the item picker mode choice immediately in qshop-common.toml. */
+    public static void setItemPickerAllMode(boolean allMode) {
+        String value = allMode ? "all" : "inventory";
+        try {
+            if (!value.equalsIgnoreCase(ITEM_PICKER_MODE.get())) {
+                ITEM_PICKER_MODE.set(value);
+                SPEC.save();
+            }
+        } catch (Exception ignored) {
         }
     }
 
@@ -254,6 +304,11 @@ public final class QShopCommonConfig {
     private static boolean validLayout(Object value) {
         return value instanceof String
                 && ("standard".equalsIgnoreCase((String) value) || "wide".equalsIgnoreCase((String) value));
+    }
+
+    private static boolean validItemPickerMode(Object value) {
+        return value instanceof String
+                && ("all".equalsIgnoreCase((String) value) || "inventory".equalsIgnoreCase((String) value));
     }
 
     private static boolean validGuiScale(Object value) {

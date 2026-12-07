@@ -9,6 +9,7 @@ import com.qshop.currency.CurrencyRegistry;
 import com.qshop.data.QShopSavedData;
 import com.qshop.net.ClientShopEntry;
 import com.qshop.net.ClientTab;
+import com.qshop.trade.DynamicPricingService;
 import com.qshop.trade.RequirementCheck;
 import com.qshop.net.OpenShopPacket;
 import com.qshop.net.QShopNetwork;
@@ -454,7 +455,9 @@ public final class ShopManager {
                         || (e.playerLimit > 0 && usedPlayer >= e.playerLimit))) {
                     continue;
                 }
-                ct.entries.add(ClientShopEntry.from(e, i, requirementsMet, usedGlobal, usedPlayer));
+                long dynamicVol = DynamicPricingService.getVolume(player.getServer(), player.getUUID(),
+                        shop, ti, i, e);
+                ct.entries.add(ClientShopEntry.from(e, i, requirementsMet, usedGlobal, usedPlayer, dynamicVol));
             }
             tabs.add(ct);
         }
@@ -469,17 +472,25 @@ public final class ShopManager {
     }
 
     /** 将一个已保存的商店变化主动推送给所有在线玩家。 */
-    private static void broadcastShopUpdate(Shop shop) {
+    public static void broadcastShopUpdate(Shop shop) {
+        broadcastShopUpdateExcept(shop, null);
+    }
+
+    /** 将商店变化推送给除 {@code exclude} 之外的在线玩家(用于全服动态价格变化实时刷新)。 */
+    public static void broadcastShopUpdateExcept(Shop shop, ServerPlayer exclude) {
         if (server == null || shop == null) {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (exclude != null && player.getUUID().equals(exclude.getUUID())) {
+                continue;
+            }
             openShop(player, shop, true);
         }
     }
 
-    /** 手动 reload 后同步所有仍打开商店界面的客户端。 */
-    private static void broadcastAllShops() {
+    /** 手动 reload 或货币属性更新后同步所有仍打开商店界面的客户端。 */
+    public static void broadcastAllShops() {
         if (server == null || server.getPlayerList().getPlayers().isEmpty()) {
             return;
         }

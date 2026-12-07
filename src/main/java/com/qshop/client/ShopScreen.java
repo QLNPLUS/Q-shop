@@ -1,5 +1,7 @@
 package com.qshop.client;
 
+import com.qshop.api.CurrencyMath;
+import com.qshop.api.DynamicPricingMath;
 import com.qshop.currency.Currency;
 import com.qshop.currency.CurrencyDisplays;
 import com.qshop.config.QShopCommonConfig;
@@ -15,6 +17,7 @@ import com.qshop.net.RemoveTabPacket;
 import com.qshop.net.ReorderEntryPacket;
 import com.qshop.net.SwapEntryPacket;
 import com.qshop.net.TradePacket;
+import com.qshop.shop.CurrencyAmount;
 import com.qshop.shop.ShopEntryType;
 import com.qshop.trade.ItemHelper;
 import com.qshop.util.QLang;
@@ -36,6 +39,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.List;
 import java.util.Map;
@@ -87,6 +91,7 @@ public class ShopScreen extends QShopScreen {
     static boolean rememberedEditMode() {
         return rememberedEditMode;
     }
+
     /**
      * 客户端会话内按商店记忆最近打开的子商店。使用 tab UUID 而不是序号,
      * 避免子商店排序后恢复到错误的 tab。
@@ -99,7 +104,7 @@ public class ShopScreen extends QShopScreen {
     private int left;
     private int top;
     private boolean wideLayout;
-    private float rowAnim = 0;
+    private float scrollAnim = 0;
 
     // ---- 当前布局几何(标准 7x3 / 宽面板 8x4) ----
     private int cols = 6;
@@ -117,9 +122,28 @@ public class ShopScreen extends QShopScreen {
     private int stepY = 49;
     private int visible = 18;
 
+    // ---- 虚拟网格排布(支持 1×1 与 2×1 宽格子混排,scroll 表示纵向像素偏移) ----
+    private record PlacedCell(int entryIndex, int row, int col, int colSpan) {
+    }
+
+    private record PopupIconHit(int x, int y, int w, int h, ItemStack stack) {
+    }
+
+    private record CellItemHit(int entryIndex, int x, int y, int w, int h, ItemStack stack) {
+    }
+
+    private final List<PlacedCell> placedCells = new ArrayList<>();
+    private int totalGridRows = 0;
+    private final List<PopupIconHit> popupIconHits = new ArrayList<>();
+    private final List<CellItemHit> cellItemHits = new ArrayList<>();
+
     // ---- 编辑模式拖拽排序状态 ----
     private int pressedIndex = -1;
     private boolean dragActive = false;
+
+    // ---- 滚动条拖动状态(与条目拖拽排序互斥) ----
+    private boolean draggingGridScrollbar = false;
+    private boolean draggingTabScrollbar = false;
 
     // ---- 编辑模式右键菜单(悬浮在商店界面上,不替换屏幕) ----
     private static final int MENU_W = 96;
@@ -133,9 +157,9 @@ public class ShopScreen extends QShopScreen {
     private int tabMenuX = 0;
     private int tabMenuY = 0;
 
-    // ---- 交易悬浮窗(小窗口悬浮在主商店之上,不关闭主界面) ----
-    private static final int TRADE_W = 150;
-    private static final int TRADE_H = 133;
+    // ---- 交易悬浮窗(统一 200×174 面板,全部单物品/多物品/指令交易共用一套界面) ----
+    private static final int TRADE_W = 200;
+    private static final int TRADE_H = 174;
     private static final int TRADE_STEP_BUTTON_W = 32;
     private static final int TRADE_MAX_BUTTON_W = 28;
     private static final int TRADE_STEP_BUTTON_GAP = 4;
@@ -185,7 +209,9 @@ public class ShopScreen extends QShopScreen {
     public ShopScreen(OpenShopPacket data) {
         super(QText.name(data.shopName, "qshop.shop." + data.shopId, data.shopId));
         this.data = data;
-        this.wideLayout = QShopCommonConfig.lastLayoutWide();
+        // 仅使用 8x4 布局（已注释停用 7x3 布局）
+        // this.wideLayout = QShopCommonConfig.lastLayoutWide();
+        this.wideLayout = true;
         this.searchActive = QShopCommonConfig.searchActive();
         // 全新打开:恢复记忆的编辑模式(生存模式 editing=false 时强制关闭,优先级更高)
         this.editMode = data.editing && rememberedEditMode;
@@ -237,7 +263,7 @@ public class ShopScreen extends QShopScreen {
         configureLayout();
         applyVisibleTabs(requestedServerTab);
         applyActiveTabEntries();
-        rowAnim = scroll / (float) cols;
+        scrollAnim = scroll;
         scrollActiveTabIntoView();
         tabScrollAnim = tabScroll;
 
@@ -245,22 +271,23 @@ public class ShopScreen extends QShopScreen {
     }
 
     private void configureLayout() {
-        int width = wideLayout ? GUI_W_WIDE : GUI_W;
+        // 仅使用 8x4 布局（已注释停用 7x3 布局）
+        // int width = wideLayout ? GUI_W_WIDE : GUI_W;
+        int width = GUI_W_WIDE;
         int groupWidth = TAB_BAR_W + 6 + width;
         int groupLeft = (this.width - groupWidth) / 2;
         // left stores the panel origin; include the tab bar in the centered group.
         this.left = groupLeft + TAB_BAR_W + 6;
         this.top = (this.height - GUI_H) / 2;
-        if (wideLayout) {
-            // 8x4:略缩小格子和行距，保留 200px 面板高度，并为滚动条留出右侧空间。
-            cols = 8;
-            rows = 4;
-            cellW = 31;
-            stepX = 32;
-            cellH = 29;
-            stepY = 41;
-        } else {
-            // 标准布局固定为 7x3，和原有高 GUI 缩放下的布局一致。
+        // 8x4:略缩小格子和行距，保留 200px 面板高度，并为滚动条留出右侧空间。
+        cols = 8;
+        rows = 4;
+        cellW = 31;
+        stepX = 32;
+        cellH = 29;
+        stepY = 41;
+        /* 已注释停用 7x3 布局
+        if (!wideLayout) {
             cols = 7;
             rows = 3;
             cellW = 32;
@@ -268,7 +295,60 @@ public class ShopScreen extends QShopScreen {
             cellH = 31;
             stepY = 44;
         }
+        */
         visible = cols * rows;
+        rebuildGridLayout();
+    }
+
+    /** 将当前条目按 1×1 / 2×1 宽度排布到虚拟网格行中(2×1 跨列放不下时自动换行)。 */
+    private void rebuildGridLayout() {
+        placedCells.clear();
+        if (data.entries == null || data.entries.isEmpty()) {
+            totalGridRows = 0;
+            scroll = 0;
+            return;
+        }
+        int curRow = 0;
+        int curCol = 0;
+        for (int i = 0; i < data.entries.size(); i++) {
+            ClientShopEntry e = data.entries.get(i);
+            int span = Math.min(cols, e.isWideCell() ? 2 : 1);
+            if (curCol + span > cols) {
+                curRow++;
+                curCol = 0;
+            }
+            placedCells.add(new PlacedCell(i, curRow, curCol, span));
+            curCol += span;
+            if (curCol >= cols) {
+                curRow++;
+                curCol = 0;
+            }
+        }
+        totalGridRows = placedCells.isEmpty() ? 0 : placedCells.get(placedCells.size() - 1).row + 1;
+        scroll = Mth.clamp(scroll, 0, maxScroll());
+    }
+
+    private int cellSlotWidth(int colSpan) {
+        return colSpan <= 1 ? cellH : (colSpan - 1) * stepX + cellH;
+    }
+
+    private int cellTotalWidth(int colSpan) {
+        return colSpan <= 1 ? cellW : (colSpan - 1) * stepX + cellW;
+    }
+
+    private PlacedCell placedCellForEntry(int entryIndex) {
+        if (entryIndex >= 0 && entryIndex < placedCells.size()) {
+            PlacedCell pc = placedCells.get(entryIndex);
+            if (pc.entryIndex == entryIndex) {
+                return pc;
+            }
+        }
+        for (PlacedCell pc : placedCells) {
+            if (pc.entryIndex == entryIndex) {
+                return pc;
+            }
+        }
+        return null;
     }
 
     private int panelWidth() {
@@ -371,7 +451,7 @@ public class ShopScreen extends QShopScreen {
                 searchQuery = value == null ? "" : value;
                 applyActiveTabEntries();
                 scroll = 0;
-                rowAnim = 0;
+                scrollAnim = 0;
             });
             addRenderableWidget(searchBox);
         }
@@ -390,7 +470,7 @@ public class ShopScreen extends QShopScreen {
                         editMode = !editMode;
                         rememberedEditMode = editMode;
                         scroll = 0;
-                        rowAnim = 0;
+                        scrollAnim = 0;
                         applyVisibleTabs(preferredTab);
                         applyActiveTabEntries();
                         layout();
@@ -405,10 +485,12 @@ public class ShopScreen extends QShopScreen {
         searchButton.setTooltip(Tooltip.create(Component.translatable("qshop.gui.search")));
         addRenderableWidget(searchButton);
 
+        /* 已注释停用 7x3 / 8x4 布局切换按钮，统一使用 8x4 布局
         QIconButton layoutButton = new QIconButton(layoutButtonX(), layoutButtonY(), ShopTextures.Icon.LAYOUT,
                 this::toggleLayout);
         layoutButton.setTooltip(Tooltip.create(Component.translatable("qshop.gui.layout_switch")));
         addRenderableWidget(layoutButton);
+        */
         addRenderableWidget(new QIconButton(closeButtonX(), closeButtonY(), ShopTextures.Icon.CLOSE, this::onClose));
     }
 
@@ -420,31 +502,35 @@ public class ShopScreen extends QShopScreen {
         }
         applyActiveTabEntries();
         scroll = 0;
-        rowAnim = 0;
+        scrollAnim = 0;
         layout();
         if (searchActive && searchBox != null) {
             searchBox.setFocused(true);
         }
     }
 
+    /* 已注释停用 7x3 布局切换
     private void toggleLayout() {
         wideLayout = !wideLayout;
         QShopCommonConfig.setLastLayout(wideLayout);
         ShopLayoutDebug.setLayout(wideLayout);
         scroll = 0;
-        rowAnim = 0;
+        scrollAnim = 0;
         closeTrade();
         configureLayout();
         layout();
     }
+    */
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        if (wideLayout) {
-            ShopTextures.panelWide(g, panelX(), panelY());
-        } else {
-            ShopTextures.panel(g, panelX(), panelY());
-        }
+        // 仅使用 8x4 布局（已注释停用 7x3 面板）
+        // if (wideLayout) {
+        //     ShopTextures.panelWide(g, panelX(), panelY());
+        // } else {
+        //     ShopTextures.panel(g, panelX(), panelY());
+        // }
+        ShopTextures.panelWide(g, panelX(), panelY());
 
         // 左侧子商店 tab 栏(顶部商店名,中间子商店,底部余额)
         renderTabBar(g, mouseX, mouseY);
@@ -458,43 +544,37 @@ public class ShopScreen extends QShopScreen {
                     gridX() + (cols * stepX) / 2, gridY() + gridViewportHeight() / 2 - 4, 0xFFFFFF);
         }
 
-        // 滚动动画(以"行"为单位插值,时间基准,帧率无关)
+        // 像素平滑滚动动画(基于真实帧间隔指数缓动,帧率无关)
         int maxScroll = maxScroll();
         scroll = Mth.clamp(scroll, 0, maxScroll);
-        float target = scroll / (float) cols;
-        float delta = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
-        rowAnim += (target - rowAnim) * Math.min(1.0f, delta * 15f);
-        if (Math.abs(target - rowAnim) < 0.005f) {
-            rowAnim = target;
-        }
+        scrollAnim = smoothApproach(scrollAnim, scroll, frameDeltaSeconds(), 16.0f, 0.05f);
 
-        // 网格(手动渲染,平滑滚动;裁剪到网格视口,防止溢出面板)
-        int hovered = menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0 ? indexAt(mouseX, mouseY) : -1;
+        // 网格(手动渲染,像素平滑滚动;裁剪到网格视口,防止溢出面板;支持 1×1 与 2×1 宽格子)
+        cellItemHits.clear();
+        PlacedCell hoveredCell = menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0 ? placedCellAt(mouseX, mouseY) : null;
+        int hovered = hoveredCell == null ? -1 : hoveredCell.entryIndex;
         int gx = gridX();
         int gy = gridY();
-        int baseRow = (int) Math.floor(rowAnim);
-        float frac = rowAnim - baseRow;
-        ShopTextures.enableScissor(g, gx, gy, cols * stepX, gridViewportHeight());
-        for (int r = 0; r <= rows; r++) {
-            int y = gy + (int) (r * stepY - frac * stepY);
-            for (int c = 0; c < cols; c++) {
-                int index = (baseRow + r) * cols + c;
-                if (index < 0 || index >= data.entries.size()) {
-                    continue;
-                }
-                drawCell(g, index, gx + c * stepX, y, index == hovered, mouseX, mouseY, false);
+        int viewH = gridViewportHeight();
+        ShopTextures.enableScissor(g, gx, gy, cols * stepX, viewH);
+        for (PlacedCell pc : placedCells) {
+            int y = Math.round(gy + pc.row * stepY - scrollAnim);
+            if (y + stepY <= gy || y >= gy + viewH) {
+                continue;
             }
+            int x = gx + pc.col * stepX;
+            drawCell(g, pc, x, y, pc.entryIndex == hovered, mouseX, mouseY, false);
         }
         ShopTextures.disableScissor(g);
 
-        // 主网格滚动条(可滚动时才显示)
-        if (maxScroll() > 0) {
-            int contentRows = Math.max(rows, (int) Math.ceil(data.entries.size() / (float) cols));
-            int zoneY = gy;
-            int zoneH = gridViewportHeight();
-            int knobH = Math.max(8, zoneH * rows / contentRows);
-            int knobY = zoneY + (zoneH - knobH) * (scroll / cols) / Math.max(1, contentRows - rows);
-            int sbX = gx + cols * stepX + 2;
+        // 主网格滚动条(可滚动时才显示;滑块与 scrollAnim 同步平滑移动)
+        if (maxScroll > 0) {
+            int zoneY = gridScrollbarY();
+            int zoneH = viewH;
+            int total = maxScroll + zoneH;
+            int knobH = Math.max(8, zoneH * zoneH / total);
+            int knobY = zoneY + Math.round((zoneH - knobH) * Mth.clamp(scrollAnim / maxScroll, 0f, 1f));
+            int sbX = gridScrollbarX();
             ShopTextures.scrollTrack(g, sbX, zoneY, zoneH);
             ShopTextures.scrollKnob(g, sbX - 1, knobY, knobH);
         }
@@ -508,16 +588,14 @@ public class ShopScreen extends QShopScreen {
         renderWidgets(g, mouseX, mouseY, partialTick, false);
 
         // 悬浮 tooltip(菜单/交易窗打开时不显示,避免盖住它们)
-        // 槽位部分 = 物品 tooltip;价格条部分 = 完整价格 / 交换数量(与余额 tooltip 同理)
-        if (!dragActive && menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0 && hovered >= 0) {
+        // 槽位部分 = 物品/组合交易 tooltip;价格条部分 = 完整价格 / 交换数量(与余额 tooltip 同理)
+        if (!dragActive && menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0 && hoveredCell != null) {
             int slot = cellH;
-            int c = hovered % cols;
-            int r = hovered / cols - baseRow;
-            int cellY = gy + (int) (r * stepY - frac * stepY);
+            int cellY = Math.round(gy + hoveredCell.row * stepY - scrollAnim);
             if (mouseY >= cellY && mouseY <= cellY + slot) {
-                renderCellTooltip(g, hovered, mouseX, mouseY);
+                renderCellTooltip(g, hoveredCell.entryIndex, mouseX, mouseY);
             } else if (mouseY > cellY + slot && mouseY <= cellY + slot + 13) {
-                renderPriceTooltip(g, hovered, mouseX, mouseY);
+                renderPriceTooltip(g, hoveredCell.entryIndex, mouseX, mouseY);
             }
         }
         int hoveredTab = tabIndexAt(mouseX, mouseY);
@@ -525,10 +603,8 @@ public class ShopScreen extends QShopScreen {
             ClientTab ct = visibleTabs.get(hoveredTab);
             if (ct != null) {
                 List<Component> lines = tabTooltipLines(ct);
-                if (lines.size() > 1) {
+                if (!lines.isEmpty()) {
                     renderQShopTooltip(g, lines);
-                } else if (!ct.icon.isEmpty()) {
-                    renderQShopTooltip(g, ct.icon);
                 }
             }
         }
@@ -540,38 +616,53 @@ public class ShopScreen extends QShopScreen {
 
         // 拖拽幽灵高于主界面的物品和控件。
         if (dragActive && pressedIndex >= 0 && menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0) {
-            g.pose().pushPose();
-            g.pose().translate(0, 0, DRAG_LAYER_Z);
-            int tgt = indexAt(mouseX, mouseY);
-            if (tgt >= 0 && tgt != pressedIndex) {
-                int tc = tgt % cols;
-                int viewRow = tgt / cols - baseRow;
-                int ty = gy + (int) (viewRow * stepY - frac * stepY);
-                ShopTextures.slot(g, gx + tc * stepX, ty, cellH, cellH, true, true);
+            PlacedCell dragPc = placedCellForEntry(pressedIndex);
+            if (dragPc != null) {
+                g.pose().pushPose();
+                g.pose().translate(0, 0, DRAG_LAYER_Z);
+                PlacedCell tgtPc = placedCellAt(mouseX, mouseY);
+                if (tgtPc != null && tgtPc.entryIndex != pressedIndex) {
+                    int ty = Math.round(gy + tgtPc.row * stepY - scrollAnim);
+                    ShopTextures.slot(g, gx + tgtPc.col * stepX, ty,
+                            cellSlotWidth(tgtPc.colSpan), cellH, true, true);
+                }
+                int ghostW = cellTotalWidth(dragPc.colSpan);
+                drawCell(g, dragPc, mouseX - ghostW / 2, mouseY - 24, true, mouseX, mouseY, true);
+                // 单格数量徽标:原版 renderItemDecorations 内部硬编码 z+200,会把数字顶到幽灵层之上;
+                // 这里在幽灵图层(DRAG_LAYER_Z)内手动绘制,数字属于幽灵本身
+                if (dragPc.colSpan == 1) {
+                    ClientShopEntry ge = data.entries.get(pressedIndex);
+                    ItemStack gicon = cellIcon(ge);
+                    if (!gicon.isEmpty() && gicon.getCount() != 1) {
+                        int gslot = cellH;
+                        int gix = mouseX - ghostW / 2 + (gslot - 16) / 2;
+                        int giy = mouseY - 24 + (gslot - 16) / 2;
+                        String cnt = String.valueOf(gicon.getCount());
+                        g.drawString(this.font, cnt, gix + 17 - this.font.width(cnt), giy + 9, 0xFFFFFF, true);
+                    }
+                }
+                g.flush();
+                g.pose().popPose();
             }
-            drawCell(g, pressedIndex, (int) mouseX - cellW / 2, (int) mouseY - 24, true, mouseX, mouseY, true);
-            // 数量徽标:原版 renderItemDecorations 内部硬编码 z+200,会把数字顶到幽灵层之上;
-            // 这里在幽灵图层(DRAG_LAYER_Z)内手动绘制,数字属于幽灵本身
-            ClientShopEntry ge = data.entries.get(pressedIndex);
-            ItemStack gicon = cellIcon(ge);
-            if (!gicon.isEmpty() && gicon.getCount() != 1) {
-                int gslot = cellH;
-                int gix = (int) mouseX - cellW / 2 + (gslot - 16) / 2;
-                int giy = (int) mouseY - 24 + (gslot - 16) / 2;
-                String cnt = String.valueOf(gicon.getCount());
-                g.drawString(this.font, cnt, gix + 17 - this.font.width(cnt), giy + 9, 0xFFFFFF, true);
-            }
-            g.flush();
-            g.pose().popPose();
         }
 
         // 交易窗口和它自己的控件位于同一个显式浮层。
         if (tradeIndex >= 0) {
             g.pose().pushPose();
             g.pose().translate(0, 0, TRADE_LAYER_Z);
-            drawTradePanel(g);
+            drawTradePanel(g, mouseX, mouseY);
             renderWidgets(g, mouseX, mouseY, partialTick, true);
             g.flush();
+            if (menuIndex < 0 && tabMenuIndex < 0) {
+                for (PopupIconHit hit : popupIconHits) {
+                    if (mouseX >= hit.x && mouseX <= hit.x + hit.w
+                            && mouseY >= hit.y && mouseY <= hit.y + hit.h) {
+                        renderQShopTooltip(g, hit.stack);
+                        g.flush();
+                        break;
+                    }
+                }
+            }
             g.pose().popPose();
         }
 
@@ -615,10 +706,22 @@ public class ShopScreen extends QShopScreen {
                 w = TAB_BAR_W;
                 h = GUI_H;
             }
+            case TAB_SCROLLBAR -> {
+                x = tabScrollbarX() - 1;
+                y = tabScrollbarY();
+                w = 5;
+                h = TAB_LIST_H;
+            }
             case GRID -> {
                 x = gridX();
                 y = gridY();
                 w = cols * stepX;
+                h = gridViewportHeight();
+            }
+            case GRID_SCROLLBAR -> {
+                x = gridScrollbarX() - 1;
+                y = gridScrollbarY();
+                w = 5;
                 h = gridViewportHeight();
             }
             case ADD_BUTTON -> {
@@ -677,13 +780,12 @@ public class ShopScreen extends QShopScreen {
         }
     }
 
-    /** 子商店 tooltip:描述、任务/阶段要求以及锁定任务跳转提示。 */
+    /** 子商店 tooltip:始终显示子商店名称 + 描述/任务/阶段要求(不再回退显示图标物品的 tooltip)。 */
     private List<Component> tabTooltipLines(ClientTab tab) {
         String desc = tab.description == null ? "" : tab.description;
         List<Component> lines = new ArrayList<>();
-        if (!desc.isEmpty() || !tab.requiredQuests.isEmpty() || !tab.requiredStages.isEmpty()) {
-            lines.add(QText.name(tab.name, "qshop.shop." + data.shopId, data.shopId));
-        }
+        String tabName = tab.name == null || tab.name.isEmpty() ? data.shopName : tab.name;
+        lines.add(QText.name(tabName, "qshop.shop." + data.shopId, data.shopId));
         if (!desc.isEmpty()) {
             String localized = QLang.text(desc, null, desc);
             for (String line : localized.split("\\n")) {
@@ -742,12 +844,9 @@ public class ShopScreen extends QShopScreen {
         int ty0 = y + 38;
         int endY = ty0 + TAB_LIST_H;
         tabScroll = Mth.clamp(tabScroll, 0, maxTabScroll());
-        float delta = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
-        tabScrollAnim += (tabScroll - tabScrollAnim) * Math.min(1.0f, delta * 15f);
-        if (Math.abs(tabScroll - tabScrollAnim) < 0.05f) {
-            tabScrollAnim = tabScroll;
-        }
-        ShopTextures.enableScissor(g, x + 3, ty0, TAB_W, TAB_LIST_H);
+        tabScrollAnim = smoothApproach(tabScrollAnim, tabScroll, frameDeltaSeconds(), 16.0f, 0.05f);
+        ShopTextures.enableScissor(g, x + 3, ty0, tabButtonWidth(), TAB_LIST_H);
+        int tabBtnW = tabButtonWidth();
         boolean tabInteractive = menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0;
         for (int i = 0; i < visibleTabs.size(); i++) {
             int ty = Math.round(ty0 + i * TAB_PITCH - tabScrollAnim);
@@ -756,18 +855,18 @@ public class ShopScreen extends QShopScreen {
             }
             ClientTab t = visibleTabs.get(i);
             boolean sel = i == activeTab;
-            boolean hover = tabInteractive && mouseX >= x + 3 && mouseX <= x + 3 + TAB_W
+            boolean hover = tabInteractive && mouseX >= x + 3 && mouseX <= x + 3 + tabBtnW
                     && mouseY >= Math.max(ty, ty0) && mouseY <= Math.min(ty + TAB_H, endY);
-            ShopTextures.tabButton(g, x + 3, ty, sel, hover, !t.requirementsMet);
+            ShopTextures.tabButton(g, x + 3, ty, tabBtnW, sel, hover, !t.requirementsMet);
             if (!t.icon.isEmpty()) {
-                g.renderItem(t.icon, x + 3 + (TAB_W - 16) / 2, ty + 1);
+                g.renderItem(t.icon, x + 3 + (tabBtnW - 16) / 2, ty + 1);
             }
             // 名称限制在按钮内部,避免压到下一项(支持 § 颜色代码)
             String name = t.name == null || t.name.isEmpty() ? data.shopName : t.name;
             float textScale = 0.55f;
             Component n = QText.clip(QText.name(name, "qshop.shop." + data.shopId, data.shopId),
-                    this.font, (int) ((TAB_W - 4) / textScale));
-            float nx = x + 3 + (TAB_W - this.font.width(n) * textScale) / 2f;
+                    this.font, (int) ((tabBtnW - 4) / textScale));
+            float nx = x + 3 + (tabBtnW - this.font.width(n) * textScale) / 2f;
             float ny = ty + 17;
             g.pose().pushPose();
             g.pose().translate(nx, ny, 0);
@@ -780,25 +879,27 @@ public class ShopScreen extends QShopScreen {
         if (data.editing && editMode) {
             int ay = tabAddY();
             if (ay + 14 > ty0 && ay < endY) {
-                boolean ah = tabInteractive && mouseX >= x + 3 && mouseX <= x + 3 + TAB_W
+                boolean ah = tabInteractive && mouseX >= x + 3 && mouseX <= x + 3 + tabBtnW
                         && mouseY >= Math.max(ay, ty0) && mouseY <= Math.min(ay + 14, endY);
-                ShopTextures.button(g, x + 3, ay, TAB_W, 14, ah, true);
-                g.drawCenteredString(this.font, "+", x + 3 + TAB_W / 2, ay + 2, 0xFFFFFF);
+                ShopTextures.button(g, x + 3, ay, tabBtnW, 14, ah, true);
+                g.drawCenteredString(this.font, "+", x + 3 + tabBtnW / 2, ay + 2, 0xFFFFFF);
             }
         }
         ShopTextures.disableScissor(g);
 
         // 遮罩移入 render() 末尾绘制(renderTabMasks),确保压在图标/文字之上
 
-        // tab 列表滚动条(可滚动时才显示)
-        if (maxTabScroll() > 0) {
-            int zoneY = ty0 + TAB_MASK_H;
-            int zoneH = TAB_LIST_H - TAB_MASK_H * 2;
-            int total = maxTabScroll() + zoneH;
+        // tab 列表滚动条(滑槽与子商店 tab 显示区域完全等高;滑块与 tabScrollAnim 同步平滑移动)
+        int maxTab = maxTabScroll();
+        if (maxTab > 0) {
+            int zoneY = tabScrollbarY();
+            int zoneH = TAB_LIST_H;
+            int total = maxTab + zoneH;
             int knobH = Math.max(8, zoneH * zoneH / total);
-            int knobY = zoneY + (zoneH - knobH) * tabScroll / maxTabScroll();
-            ShopTextures.scrollTrack(g, x + TAB_BAR_W - 4, zoneY, zoneH);
-            ShopTextures.scrollKnob(g, x + TAB_BAR_W - 5, knobY, knobH);
+            int knobY = zoneY + Math.round((zoneH - knobH) * Mth.clamp(tabScrollAnim / maxTab, 0f, 1f));
+            int sbX = tabScrollbarX();
+            ShopTextures.scrollTrack(g, sbX, zoneY, zoneH);
+            ShopTextures.scrollKnob(g, sbX - 1, knobY, knobH);
         }
 
         // 底部:余额(0.6 字号 + K/M 缩写;悬停显示完整余额 tooltip;支持 § 颜色)
@@ -807,10 +908,10 @@ public class ShopScreen extends QShopScreen {
             double v = data.balances.getOrDefault(cur.id, 0D);
             String curName = cur.displayNameText();
             int balanceWidth = (int) ((TAB_BAR_W - 4) / 0.6f);
-            // 悬停给完整面额，格子给紧凑面额；没有钩子时退回"货币名 数字"
-            Component full = CurrencyDisplays.format(cur.id, v, false, 0, curName);
+            // 悬停给完整面额，格子给紧凑面额(有 symbol 时显示 1$ 等缩写)；没有钩子时退回默认格式
+            Component full = CurrencyDisplays.format(cur, cur.id, v, false, 0, curName);
             Component clipped = QText.clip(
-                    CurrencyDisplays.format(cur.id, v, true, balanceWidth - 2, curName),
+                    CurrencyDisplays.format(cur, cur.id, v, true, balanceWidth - 2, curName),
                     this.font, balanceWidth);
             float bw = this.font.width(clipped) * 0.6f;
             float bx = x + (TAB_BAR_W - bw) / 2f;
@@ -854,24 +955,102 @@ public class ShopScreen extends QShopScreen {
         int ty0 = tabBarY() + 38;
         int endY = ty0 + TAB_LIST_H;
         int mx = x + 2;
-        int mw = TAB_BAR_W - 4;
+        int maskRight = maxTabScroll() > 0
+                ? Math.min(x + TAB_BAR_W - 2, x + 3 + tabButtonWidth() + 1)
+                : x + TAB_BAR_W - 2;
+        if (maxTabScroll() > 0 && tabScrollbarX() > x + TAB_BAR_W / 2) {
+            maskRight = Math.min(maskRight, tabScrollbarX() - 1);
+        }
+        int mw = Math.max(0, maskRight - mx);
         g.pose().pushPose();
         g.pose().translate(0, 0, TAB_MASK_LAYER_Z);
         if (tabScrollAnim > 0.05f) {
             ShopTextures.tabFadeTop(g, mx, ty0, mw);
         }
         if (tabScrollAnim < maxTabScroll() - 0.05f) {
-            ShopTextures.tabFadeBottom(g, mx, endY - 9, mw);
+            ShopTextures.tabFadeBottom(g, mx, endY - TAB_MASK_H, mw);
         }
         g.flush();
         g.pose().popPose();
+    }
+
+    /** tab 按钮可用宽度:出现滚动条时略微收缩,防止滑块压住按钮右侧。 */
+    private int tabButtonWidth() {
+        return maxTabScroll() > 0 ? TAB_W - 5 : TAB_W;
+    }
+
+    private int tabScrollbarX() {
+        return ShopLayoutDebug.x(ShopLayoutDebug.Widget.TAB_SCROLLBAR, tabBarX() + TAB_BAR_W - 6);
+    }
+
+    private int tabScrollbarY() {
+        return ShopLayoutDebug.y(ShopLayoutDebug.Widget.TAB_SCROLLBAR, tabBarY() + 38);
+    }
+
+    private int gridScrollbarX() {
+        return ShopLayoutDebug.x(ShopLayoutDebug.Widget.GRID_SCROLLBAR, gridX() + cols * stepX + 1);
+    }
+
+    private int gridScrollbarY() {
+        return ShopLayoutDebug.y(ShopLayoutDebug.Widget.GRID_SCROLLBAR, gridY());
+    }
+
+    private boolean isOverTabScrollbar(double mouseX, double mouseY) {
+        if (maxTabScroll() <= 0) {
+            return false;
+        }
+        int sbX = tabScrollbarX();
+        int zoneY = tabScrollbarY();
+        int zoneH = TAB_LIST_H;
+        return mouseX >= sbX - 2 && mouseX <= sbX + 5 && mouseY >= zoneY && mouseY <= zoneY + zoneH;
+    }
+
+    private boolean isOverGridScrollbar(double mouseX, double mouseY) {
+        if (maxScroll() <= 0) {
+            return false;
+        }
+        int sbX = gridScrollbarX();
+        int zoneY = gridScrollbarY();
+        int zoneH = gridViewportHeight();
+        return mouseX >= sbX - 2 && mouseX <= sbX + 5 && mouseY >= zoneY && mouseY <= zoneY + zoneH;
+    }
+
+    private void updateTabScrollFromMouse(double mouseY) {
+        int maxTab = maxTabScroll();
+        if (maxTab <= 0) {
+            tabScroll = 0;
+            return;
+        }
+        int zoneY = tabScrollbarY();
+        int zoneH = TAB_LIST_H;
+        int total = maxTab + zoneH;
+        int knobH = Math.max(8, zoneH * zoneH / total);
+        int travel = Math.max(1, zoneH - knobH);
+        double ratio = Mth.clamp((mouseY - zoneY - knobH / 2.0D) / travel, 0.0D, 1.0D);
+        tabScroll = (int) Math.round(ratio * maxTab);
+    }
+
+    private void updateGridScrollFromMouse(double mouseY) {
+        int maxPx = maxScroll();
+        if (maxPx <= 0) {
+            scroll = 0;
+            return;
+        }
+        int zoneY = gridScrollbarY();
+        int zoneH = gridViewportHeight();
+        int total = maxPx + zoneH;
+        int knobH = Math.max(8, zoneH * zoneH / total);
+        int travel = Math.max(1, zoneH - knobH);
+        double ratio = Mth.clamp((mouseY - zoneY - knobH / 2.0D) / travel, 0.0D, 1.0D);
+        scroll = (int) Math.round(ratio * maxPx);
     }
 
     private int tabIndexAt(double mouseX, double mouseY) {
         int x = tabBarX();
         int y = tabBarY() + 38;
         int endY = y + TAB_LIST_H;
-        if (mouseX < x + 3 || mouseX > x + 3 + TAB_W || mouseY < y || mouseY > endY) {
+        int tabBtnW = tabButtonWidth();
+        if (mouseX < x + 3 || mouseX > x + 3 + tabBtnW || mouseY < y || mouseY > endY) {
             return -1;
         }
         for (int i = 0; i < visibleTabs.size(); i++) {
@@ -894,7 +1073,7 @@ public class ShopScreen extends QShopScreen {
         rememberActiveTab();
         applyActiveTabEntries();
         scroll = 0;
-        rowAnim = 0;
+        scrollAnim = 0;
         scrollActiveTabIntoView();
     }
 
@@ -964,11 +1143,13 @@ public class ShopScreen extends QShopScreen {
     private void applyActiveTabEntries() {
         if (activeTab < 0 || activeTab >= visibleTabs.size()) {
             data.entries = new ArrayList<>();
+            rebuildGridLayout();
             return;
         }
         List<ClientShopEntry> all = visibleTabs.get(activeTab).entries;
         if ((!data.editing || editMode) && !hasSearchQuery()) {
             data.entries = all;
+            rebuildGridLayout();
             return;
         }
         List<ClientShopEntry> visibleEntries = new ArrayList<>();
@@ -980,6 +1161,7 @@ public class ShopScreen extends QShopScreen {
             }
         }
         data.entries = visibleEntries;
+        rebuildGridLayout();
     }
 
     /** 判断普通浏览模式下该 tab 是否至少有一条会显示的交易条目。 */
@@ -1052,9 +1234,15 @@ public class ShopScreen extends QShopScreen {
 
     private static List<ItemStack> searchStacks(ClientShopEntry entry) {
         List<ItemStack> stacks = new ArrayList<>();
-        // Search exactly the item rendered in the trade slot. This keeps filtering
-        // aligned with custom displayItem overrides and each trade type's icon rules.
+        // 搜索展示物品、槽位图标及组合交易中的所有支付/获得物品。
+        addSearchStack(stacks, entry.displayItem);
         addSearchStack(stacks, cellIcon(entry));
+        for (ItemStack s : entry.payItems) {
+            addSearchStack(stacks, s);
+        }
+        for (ItemStack s : entry.rewardItems) {
+            addSearchStack(stacks, s);
+        }
         return stacks;
     }
 
@@ -1138,101 +1326,524 @@ public class ShopScreen extends QShopScreen {
         g.flush();
     }
 
-    /** 允许滚动到最后一行完整对齐:最大滚动 = ceil(size/cols)*cols - 可见数 */
+    /** 允许平滑滚动到最后一行完整对齐:最大像素滚动 = max(0, 内容总高度 - 视口高度) */
     private int maxScroll() {
-        return Math.max(0, (int) Math.ceil(data.entries.size() / (float) cols) * cols - visible);
+        if (totalGridRows <= 0) {
+            return 0;
+        }
+        int contentH = (totalGridRows - 1) * stepY + cellH + 11;
+        return Math.max(0, contentH - gridViewportHeight());
     }
 
-    private void drawCell(GuiGraphics g, int index, int x, int y, boolean hover, int mouseX, int mouseY, boolean noCount) {
-        ClientShopEntry e = data.entries.get(index);
-        // 方形槽 1:1(不含下方价格),价格文字在槽下方
-        int slot = cellH;
-        ShopTextures.slot(g, x, y, slot, slot, hover, editMode, !editMode && !e.requirementsMet);
-        ItemStack icon = cellIcon(e);
-        if (!icon.isEmpty()) {
-            // 图标在槽内居中
-            int ix = x + (slot - 16) / 2;
-            int iy = y + (slot - 16) / 2;
-            g.renderItem(icon, ix, iy);
-            if (!noCount) {
-                g.renderItemDecorations(this.font, icon, ix, iy);
+    private void drawCell(GuiGraphics g, PlacedCell pc, int x, int y, boolean hover, int mouseX, int mouseY, boolean noCount) {
+        ClientShopEntry e = data.entries.get(pc.entryIndex);
+        int slotH = cellH;
+        int slotW = cellSlotWidth(pc.colSpan);
+        int totalW = cellTotalWidth(pc.colSpan);
+        ShopTextures.slot(g, x, y, slotW, slotH, hover, editMode, !editMode && !e.requirementsMet);
+
+        if (pc.colSpan >= 2) {
+            drawWideCellInterior(g, pc.entryIndex, e, x, y, slotW, slotH, noCount);
+        } else {
+            ItemStack icon = cellIcon(e);
+            if (!icon.isEmpty()) {
+                int ix = x + (slotW - 16) / 2;
+                int iy = y + (slotH - 16) / 2;
+                g.renderItem(icon, ix, iy);
+                if (!noCount) {
+                    g.renderItemDecorations(this.font, icon, ix, iy);
+                    cellItemHits.add(new CellItemHit(pc.entryIndex, ix, iy, 16, 16, icon));
+                }
+            } else if (!e.payCurrencies.isEmpty() && !e.rewardCurrencies.isEmpty()) {
+                ShopTextures.currencyExchangeIcon(g, x + (slotW - 16) / 2, y + (slotH - 16) / 2);
             }
         }
-        // 购买/出售角标(左上角)
-        ShopTextures.typeIcon(g, x + 1, y + 1, e.type);
-        // 价格/数量:槽下方,固定宽度灰色背景条(材质)+ 缩小字号(0.6)白字(下移 2px 居中)
-        // 左右各留 1px 边距(比槽宽少 2px),文本区域与之匹配
-        int barY = y + slot + 1;
+        // 购买/出售角标(左上角,始终按当前双边交易内容实时推导)
+        ShopTextures.typeIcon(g, x + 1, y + 1, e.effectiveType());
+
+        // 价格/数量条(槽下方,随 colSpan 自动横向拉伸)
+        int barY = y + slotH + 1;
         int drawY = barY + 2;
-        int barW = cellW - 2;
+        int barW = totalW - 2;
         int barX = x + 1;
         ShopTextures.priceBar(g, barX, barY, barW);
-        // 交换与"物品+指令":数量 + 物品小图标(交换 = 玩家付出物,指令 = 代价物品);
-        // 出售/购买/指令(货币):价格文字
-        boolean iconMode = e.type == ShopEntryType.BARTER
-                || (e.type == ShopEntryType.COMMAND && !e.item.isEmpty());
-        if (iconMode) {
-            ItemStack gs = e.type == ShopEntryType.BARTER
-                    ? (!e.give.isEmpty() ? e.give.get(0) : (!e.receive.isEmpty() ? e.receive.get(0) : ItemStack.EMPTY))
-                    : e.item;
-            if (!gs.isEmpty()) {
-                String count = gs.getCount() + "×";
-                int textW = (int) (this.font.width(count) * 0.6f);
-                int content = textW + 1 + 8;
-                int contentX = barX + (barW - content) / 2;
-                g.pose().pushPose();
-                g.pose().translate(contentX, drawY, 0);
-                g.pose().scale(0.6f, 0.6f, 1.0f);
-                g.drawString(this.font, count, 0, 0, 0xFFFFFF);
-                g.pose().popPose();
-                g.pose().pushPose();
-                g.pose().translate(contentX + textW + 1, drawY - 1, 0);
-                g.pose().scale(0.5f, 0.5f, 1.0f);
-                g.renderItem(gs, 0, 0);
-                g.pose().popPose();
-            }
-        } else {
-            // 钩子可以按货币指定缩放；没有钩子时沿用历史行为：0.6 倍 + 按 cellW-2 裁剪，
-            // 所以没装插件的商店和以前一模一样。
-            float hookScale = CurrencyDisplays.compactScale(e.currencyId);
-            float priceScale = hookScale > 0f ? hookScale : DEFAULT_PRICE_SCALE;
-            // 裁剪/预算按"未缩放字体宽度"算：指定了缩放才反算，否则保持原裁剪上限。
-            int priceWidth = hookScale > 0f ? (int) ((cellW - 2) / priceScale) : cellW - 2;
-            Component text = QText.clip(cellText(e, currencyName(e.currencyId), priceWidth - 2),
-                    this.font, priceWidth);
-            int textW = (int) (this.font.width(text) * priceScale);
-            int textX = barX + (barW - textW) / 2;
-            g.pose().pushPose();
-            g.pose().translate(textX, drawY, 0);
-            g.pose().scale(priceScale, priceScale, 1.0f);
-            g.drawString(this.font, text, 0, 0, 0xFFFFFF);
-            g.pose().popPose();
-        }
+        drawCellPriceBar(g, e, pc.colSpan, barX, barY, drawY, barW);
+
         if (editMode) {
-            // 删除按钮 8x8(触发面积与按钮一致,比槽右缘缩进 1px)
-            int tx = x + cellW - 11;
+            // 删除按钮 8x8(比槽右缘缩进 2px)
+            int tx = x + totalW - 12;
             int ty = y + 2;
             boolean trashHover = hover && mouseX >= tx && mouseX <= tx + 8 && mouseY >= ty && mouseY <= ty + 8;
             ShopTextures.trashIcon(g, tx, ty, trashHover);
         }
     }
 
-    /** 由鼠标坐标计算悬浮/点击的条目序号,-1 表示不在网格内(向下取整,避免网格上方误判为第一行) */
-    private int indexAt(double mouseX, double mouseY) {
+    /** 是否属于纯出售条目(仅玩家提供物品 → 商店提供货币,与 1×1 SELL 保持“上物品、下收购价”一致)。 */
+    private static boolean isPureSell(ClientShopEntry e) {
+        return !e.payItems.isEmpty() && e.payCurrencies.isEmpty()
+                && e.rewardItems.isEmpty() && !e.rewardCurrencies.isEmpty()
+                && e.commands.isEmpty();
+    }
+
+    /**
+     * 2×1 宽格子上方槽位渲染:始终展示玩家能获得的东西(Reward),与下方支付条形成清晰的“上得下付”对应;
+     * 纯出售(SELL)条目保持与 1×1 SELL 一致的“上方展示出售物品、下方展示收购货币价”。
+     */
+    private void drawWideCellInterior(GuiGraphics g, int entryIndex, ClientShopEntry e, int x, int y, int slotW, int slotH, boolean noCount) {
+        if (!e.displayItem.isEmpty()) {
+            int ix = x + (slotW - 16) / 2;
+            int iy = y + (slotH - 16) / 2;
+            g.renderItem(e.displayItem, ix, iy);
+            if (!noCount) {
+                g.renderItemDecorations(this.font, e.displayItem, ix, iy);
+                cellItemHits.add(new CellItemHit(entryIndex, ix, iy, 16, 16, e.displayItem));
+            }
+            return;
+        }
+        // 1) 有获得物品:居中大图标展示全部获得物品(若同时还赠送货币,在右侧附带紧凑货币文本)
+        if (!e.rewardItems.isEmpty()) {
+            if (!e.rewardCurrencies.isEmpty() && e.rewardItems.size() == 1) {
+                ItemStack s = e.rewardItems.get(0);
+                float sc = 0.6f;
+                Component extraCur = QText.clip(
+                        Component.literal("+").append(formatCurrencyList(e, e.rewardCurrencies, false, true, 48, 1)),
+                        this.font, (int) ((slotW - 24) / sc));
+                int curW = Math.round(this.font.width(extraCur) * sc);
+                int total = 16 + 3 + curW;
+                int startX = x + Math.max(2, (slotW - total) / 2);
+                int iy = y + (slotH - 16) / 2;
+                g.renderItem(s, startX, iy);
+                if (!noCount) {
+                    g.renderItemDecorations(this.font, s, startX, iy);
+                    cellItemHits.add(new CellItemHit(entryIndex, startX, iy, 16, 16, s));
+                }
+                drawScaledString(g, extraCur, startX + 19, y + (slotH - 5) / 2, sc, 0xFFFFFF);
+                return;
+            }
+            drawCenteredWideItems(g, entryIndex, e.rewardItems, x, y, slotW, slotH, noCount);
+            return;
+        }
+        // 2) 无获得物品但有获得货币且非纯 SELL(例如纯货币兑换:付 10A 得 2B,上方显示获得的 2B)
+        if (!e.rewardCurrencies.isEmpty() && !isPureSell(e)) {
+            float sc = 0.72f;
+            int maxW = (int) ((slotW - 8) / sc);
+            Component rewC = QText.clip(formatCurrencyList(e, e.rewardCurrencies, false, true, maxW, 1),
+                    this.font, maxW);
+            int rewW = Math.round(this.font.width(rewC) * sc);
+            drawScaledString(g, rewC, x + (slotW - rewW) / 2, y + (slotH - Math.round(8 * sc)) / 2, sc, 0xFFFFFF);
+            return;
+        }
+        // 3) 指令交易:展示命令方块
+        if (!e.commands.isEmpty() || e.effectiveType() == ShopEntryType.COMMAND) {
+            ItemStack cmdIcon = new ItemStack(net.minecraft.world.item.Items.COMMAND_BLOCK);
+            int ix = x + (slotW - 16) / 2;
+            int iy = y + (slotH - 16) / 2;
+            g.renderItem(cmdIcon, ix, iy);
+            return;
+        }
+        // 4) 纯出售条目(SELL):上方展示玩家出售的物品(与 1×1 SELL 语义一致)
+        if (!e.payItems.isEmpty()) {
+            drawCenteredWideItems(g, entryIndex, e.payItems, x, y, slotW, slotH, noCount);
+            return;
+        }
+        ItemStack icon = cellIcon(e);
+        if (!icon.isEmpty()) {
+            int ix = x + (slotW - 16) / 2;
+            int iy = y + (slotH - 16) / 2;
+            g.renderItem(icon, ix, iy);
+            if (!noCount) {
+                cellItemHits.add(new CellItemHit(entryIndex, ix, iy, 16, 16, icon));
+            }
+        }
+    }
+
+    /**
+     * 在 2×1 宽槽位中居中展示 1..6+ 件物品:
+     * 3 件及以上采用轻微的左右/上下错位叠放(按前向 Z 层递增避免 3D 方块 Z-fighting),可直观展示最多 6 件物品。
+     */
+    private void drawCenteredWideItems(GuiGraphics g, int entryIndex, List<ItemStack> items, int x, int y,
+                                       int slotW, int slotH, boolean noCount) {
+        int count = items.size();
+        if (count == 1) {
+            ItemStack s = items.get(0);
+            int ix = x + (slotW - 16) / 2;
+            int iy = y + (slotH - 16) / 2;
+            g.renderItem(s, ix, iy);
+            if (!noCount) {
+                g.renderItemDecorations(this.font, s, ix, iy);
+                cellItemHits.add(new CellItemHit(entryIndex, ix, iy, 16, 16, s));
+            }
+            return;
+        }
+        if (count == 2 || count == 3) {
+            int pitchX = count == 2 ? 20 : 16;
+            int totalW = (count - 1) * pitchX + 16;
+            int startX = x + (slotW - totalW) / 2;
+            int iy = y + (slotH - 16) / 2;
+            for (int i = 0; i < count; i++) {
+                ItemStack s = items.get(i);
+                int ix = startX + i * pitchX;
+                g.renderItem(s, ix, iy);
+                if (!noCount) {
+                    g.renderItemDecorations(this.font, s, ix, iy);
+                    cellItemHits.add(new CellItemHit(entryIndex, ix, iy, 16, 16, s));
+                }
+            }
+            return;
+        }
+        if (count <= 5) {
+            float scale = count == 4 ? 0.85f : 0.80f;
+            int iconPx = Math.round(16 * scale);
+            int pitchX = count == 4 ? 11 : 9;
+            int staggerY = count == 4 ? 3 : 4;
+            int totalW = (count - 1) * pitchX + iconPx;
+            int startX = x + (slotW - totalW) / 2;
+            int baseY = y + (slotH - iconPx) / 2;
+            for (int i = 0; i < count; i++) {
+                ItemStack s = items.get(i);
+                int ix = startX + i * pitchX;
+                int iy = baseY + ((i & 1) == 0 ? -staggerY : staggerY);
+                float zOff = i * 22f;
+                renderScaledItemWithCount(g, s, ix, iy, scale, zOff, noCount);
+                if (!noCount) {
+                    cellItemHits.add(new CellItemHit(entryIndex, ix, iy, iconPx, iconPx, s));
+                }
+            }
+            return;
+        }
+        // 6 件及以上:两排交错砖形排布(上排 3 件 + 下排 3 件,轻微左右/上下覆盖,清晰展示全部 6 件)
+        float scale = 0.78f;
+        int iconPx = Math.round(16 * scale);
+        int rowPitchX = 14;
+        int botShiftX = 7;
+        int totalW = 2 * rowPitchX + botShiftX + iconPx;
+        int startX = x + (slotW - totalW) / 2;
+        int yTop = y + 3;
+        int yBot = y + Math.max(4, slotH - iconPx - 3);
+        int show = Math.min(6, count);
+        for (int i = 0; i < show; i++) {
+            ItemStack s = items.get(i);
+            boolean bottomRow = i >= 3;
+            int colIdx = bottomRow ? i - 3 : i;
+            int ix = startX + colIdx * rowPitchX + (bottomRow ? botShiftX : 0);
+            int iy = bottomRow ? yBot : yTop;
+            float zOff = i * 22f;
+            renderScaledItemWithCount(g, s, ix, iy, scale, zOff, noCount);
+            if (!noCount) {
+                cellItemHits.add(new CellItemHit(entryIndex, ix, iy, iconPx, iconPx, s));
+            }
+        }
+        if (count > 6) {
+            String extra = "+" + (count - 6);
+            int ew = Math.round(this.font.width(extra) * 0.58f);
+            g.pose().pushPose();
+            g.pose().translate(x + slotW - ew - 2, y + slotH - 6, 275);
+            g.pose().scale(0.58f, 0.58f, 1.0f);
+            g.drawString(this.font, extra, 0, 0, 0xFFDD66, true);
+            g.pose().popPose();
+        }
+    }
+
+    private void renderScaledItemWithCount(GuiGraphics g, ItemStack stack, int x, int y,
+                                           float scale, float zOffset, boolean noCount) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, zOffset);
+        g.pose().scale(scale, scale, 1.0f);
+        g.renderItem(stack, 0, 0);
+        g.pose().popPose();
+        if (!noCount && stack.getCount() > 1) {
+            String cnt = String.valueOf(stack.getCount());
+            float cScale = Math.min(0.75f, scale * 0.85f);
+            int cw = Math.round(this.font.width(cnt) * cScale);
+            int iconPx = Math.round(16 * scale);
+            g.pose().pushPose();
+            g.pose().translate(x + iconPx - cw + 1, y + iconPx - Math.round(8 * cScale) + 1, zOffset + 161f);
+            g.pose().scale(cScale, cScale, 1.0f);
+            g.drawString(this.font, cnt, 0, 0, 0xFFFFFF, true);
+            g.pose().popPose();
+        }
+    }
+
+    private void drawScaledString(GuiGraphics g, Component text, int x, int y, float scale, int color) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(scale, scale, 1.0f);
+        g.drawString(this.font, text, 0, 0, color);
+        g.pose().popPose();
+    }
+
+    /**
+     * 下方价格/支付条渲染:
+     * - 纯出售(SELL):展示玩家可获得的收购货币(与 1×1 SELL 一致);
+     * - 其余全部交易(BUY/BARTER/混合/货币兑换/指令):展示玩家需要提供的物品与/或货币。
+     */
+    private void drawCellPriceBar(GuiGraphics g, ClientShopEntry e, int colSpan,
+                                  int barX, int barY, int drawY, int barW) {
+        if (isPureSell(e)) {
+            drawCurrencyPriceBar(g, e, e.rewardCurrencies, false, barX, barY, drawY, barW);
+            return;
+        }
+        boolean hasPayItems = !e.payItems.isEmpty();
+        boolean hasPayCur = !e.payCurrencies.isEmpty();
+
+        // 1) 混合支付(物品 + 货币):左侧首件物品小图标 + "+" + 货币文本
+        if (hasPayItems && hasPayCur) {
+            ItemStack first = e.payItems.get(0);
+            String cnt = first.getCount() + "×";
+            String moreItems = e.payItems.size() > 1 ? "+" + (e.payItems.size() - 1) : "";
+            int cntW = (int) Math.ceil(this.font.width(cnt) * 0.6f);
+            int moreW = moreItems.isEmpty() ? 0 : (int) Math.ceil(this.font.width(moreItems) * 0.55f) + 1;
+            int itemBlockW = cntW + 1 + 8 + moreW;
+            int trendDir = dynamicTrendDirection(e, true);
+            int trendW = trendDir != 0 ? 8 : 0;
+            float priceScale = DEFAULT_PRICE_SCALE;
+            int plusW = (int) Math.ceil(this.font.width("+") * priceScale) + 2;
+            int curBudgetPx = Math.max(8, barW - 2 - itemBlockW - plusW - trendW);
+            Component curComp = QText.clip(
+                    formatCurrencyList(e, e.payCurrencies, true, true, (int) (curBudgetPx / priceScale), 1),
+                    this.font, (int) (curBudgetPx / priceScale));
+            int curW = (int) Math.ceil(this.font.width(curComp) * priceScale);
+            int totalW = itemBlockW + plusW + trendW + curW;
+            int cursor = barX + Math.max(1, (barW - totalW) / 2);
+
+            drawScaledString(g, Component.literal(cnt), cursor, drawY, 0.6f, 0xFFFFFF);
+            g.pose().pushPose();
+            g.pose().translate(cursor + cntW + 1, drawY - 1, 0);
+            g.pose().scale(0.5f, 0.5f, 1.0f);
+            g.renderItem(first, 0, 0);
+            g.pose().popPose();
+            cursor += cntW + 1 + 8;
+            if (!moreItems.isEmpty()) {
+                drawScaledString(g, Component.literal(moreItems), cursor + 1, drawY, 0.55f, 0xFFDD66);
+                cursor += moreW;
+            }
+            drawScaledString(g, Component.literal("+"), cursor + 1, drawY, priceScale, 0xFFCC44);
+            cursor += plusW;
+            if (trendDir != 0) {
+                ShopTextures.trendIcon(g, cursor, barY + 1, trendDir > 0, trendDir < 0);
+                cursor += trendW;
+            }
+            drawScaledString(g, curComp, cursor, drawY, priceScale, 0xFFFFFF);
+            return;
+        }
+        // 2) 纯货币支付(含多货币如 "2A + 2B" 与货币兑换支付侧)
+        if (hasPayCur) {
+            drawCurrencyPriceBar(g, e, e.payCurrencies, true, barX, barY, drawY, barW);
+            return;
+        }
+        // 3) 纯物品支付(BARTER / 物品+指令:宽格横向排布最多 3 件付出物品,超量显示 +N)
+        if (hasPayItems) {
+            drawPayItemsBar(g, e.payItems, colSpan >= 2 ? 3 : 1, barX, drawY, barW);
+            return;
+        }
+        // 4) 无任何付出 -> 免费
+        float priceScale = DEFAULT_PRICE_SCALE;
+        int priceWidth = (int) (barW / priceScale);
+        Component free = QText.clip(Component.translatable("qshop.gui.free"), this.font, priceWidth);
+        int textW = (int) (this.font.width(free) * priceScale);
+        drawScaledString(g, free, barX + (barW - textW) / 2, drawY, priceScale, 0x77FF88);
+    }
+
+    private void drawCurrencyPriceBar(GuiGraphics g, ClientShopEntry e, List<CurrencyAmount> list,
+                                      boolean isPaySide, int barX, int barY, int drawY, int barW) {
+        float priceScale = DEFAULT_PRICE_SCALE;
+        if (list.size() == 1) {
+            float hookScale = CurrencyDisplays.compactScale(list.get(0).currencyId());
+            if (hookScale > 0f) {
+                priceScale = hookScale;
+            }
+        }
+        int trendDir = dynamicTrendDirection(e, isPaySide);
+        int trendW = trendDir != 0 ? 8 : 0;
+        int availBarW = Math.max(8, barW - trendW);
+        int priceWidth = (int) (availBarW / priceScale);
+        Component raw = formatCurrencyList(e, list, isPaySide, true, Math.max(8, priceWidth - 2), 1);
+        Component text = QText.clip(raw, this.font, priceWidth);
+        int textW = (int) (this.font.width(text) * priceScale);
+        int startX = barX + Math.max(1, (barW - (trendW + textW)) / 2);
+        if (trendDir != 0) {
+            boolean up = trendDir > 0;
+            boolean favorable = isPaySide ? !up : up;
+            ShopTextures.trendIcon(g, startX, barY + 1, up, favorable);
+            startX += trendW;
+        }
+        drawScaledString(g, text, startX, drawY, priceScale, 0xFFFFFF);
+    }
+
+    /** 在价格条上横向展示多件玩家需要提供的物品(如 3×[绿宝石] 1×[花岗岩]),超宽时自动折叠为 +N。 */
+    private void drawPayItemsBar(GuiGraphics g, List<ItemStack> items, int maxShow, int barX, int drawY, int barW) {
+        int limit = Math.min(maxShow, items.size());
+        int gap = 3;
+        int[] cntWidths = new int[limit];
+        int[] blockWidths = new int[limit];
+        for (int i = 0; i < limit; i++) {
+            cntWidths[i] = (int) Math.ceil(this.font.width(items.get(i).getCount() + "×") * 0.6f);
+            blockWidths[i] = cntWidths[i] + 1 + 8;
+        }
+        int show = 1;
+        int used = blockWidths[0];
+        for (int i = 1; i < limit; i++) {
+            int remAfter = items.size() - (i + 1);
+            int moreW = remAfter > 0 ? (int) Math.ceil(this.font.width("+" + remAfter) * 0.55f) + 2 : 0;
+            if (used + gap + blockWidths[i] + moreW <= barW - 2) {
+                used += gap + blockWidths[i];
+                show = i + 1;
+            } else {
+                break;
+            }
+        }
+        int remaining = items.size() - show;
+        String more = remaining > 0 ? "+" + remaining : "";
+        int moreW = more.isEmpty() ? 0 : (int) Math.ceil(this.font.width(more) * 0.55f) + 2;
+        int totalW = used + moreW;
+        int cursor = barX + Math.max(1, (barW - totalW) / 2);
+        for (int i = 0; i < show; i++) {
+            ItemStack gs = items.get(i);
+            String count = gs.getCount() + "×";
+            drawScaledString(g, Component.literal(count), cursor, drawY, 0.6f, 0xFFFFFF);
+            g.pose().pushPose();
+            g.pose().translate(cursor + cntWidths[i] + 1, drawY - 1, 0);
+            g.pose().scale(0.5f, 0.5f, 1.0f);
+            g.renderItem(gs, 0, 0);
+            g.pose().popPose();
+            cursor += blockWidths[i] + gap;
+        }
+        if (!more.isEmpty()) {
+            drawScaledString(g, Component.literal(more), cursor - gap + 2, drawY, 0.55f, 0xFFDD66);
+        }
+    }
+
+    /** 动态价格方向: +1 涨价 / -1 降价 / 0 无变化或未启用 */
+    private int dynamicTrendDirection(ClientShopEntry e, boolean isPaySide) {
+        if (e.dynamicPricing == null || !e.dynamicPricing.isActive()) {
+            return 0;
+        }
+        int sign = e.dynamicPricing.effectiveSign(isPaySide);
+        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume);
+        if (Math.abs(mult - 1.0D) <= 0.0005D) {
+            return 0;
+        }
+        return mult > 1.0D ? 1 : -1;
+    }
+
+    private static int entryItemsPerUnit(ClientShopEntry e) {
+        if (!e.rewardItems.isEmpty()) {
+            int total = 0;
+            for (ItemStack s : e.rewardItems) total += s.getCount();
+            return Math.max(1, total);
+        }
+        if (!e.payItems.isEmpty()) {
+            int total = 0;
+            for (ItemStack s : e.payItems) total += s.getCount();
+            return Math.max(1, total);
+        }
+        return 1;
+    }
+
+    private static int entryVolumePerUnit(ClientShopEntry e) {
+        return DynamicPricingMath.volumePerUnit(e.dynamicPricing, entryItemsPerUnit(e));
+    }
+
+    private double dynamicAmount(ClientShopEntry e, CurrencyAmount ca, boolean isPaySide, int units) {
+        Currency cur = findCurrency(ca.currencyId());
+        int dec = cur == null ? (QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.MAX_DECIMALS : 0) : cur.decimals;
+        if (e.dynamicPricing == null || !e.dynamicPricing.isActive()) {
+            return units == 1 ? CurrencyMath.round(ca.amount(), dec)
+                    : CurrencyMath.multiply(ca.amount(), units, dec);
+        }
+        int sign = e.dynamicPricing.effectiveSign(isPaySide);
+        if (units <= 1) {
+            return DynamicPricingMath.currentUnitPrice(ca.amount(), dec, e.dynamicPricing, sign, e.dynamicVolume);
+        }
+        return DynamicPricingMath.totalAmount(ca.amount(), dec, e.dynamicPricing, sign,
+                e.dynamicVolume, units, entryVolumePerUnit(e));
+    }
+
+    private Component dynamicMultiplierBadge(ClientShopEntry e, boolean isPaySide) {
+        if (e.dynamicPricing == null || !e.dynamicPricing.isActive()) {
+            return null;
+        }
+        int sign = e.dynamicPricing.effectiveSign(isPaySide);
+        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume);
+        String pct = CurrencyMath.formatNumber(mult * 100.0D, 1) + "%";
+        if (Math.abs(mult - 1.0D) <= 0.0005D) {
+            return Component.literal(" (" + pct + ")").withStyle(s -> s.withColor(0xAAAAAA));
+        }
+        boolean up = mult > 1.0D;
+        boolean favorable = isPaySide ? !up : up;
+        int color = favorable ? 0x55FF77 : 0xFF7755;
+        return Component.literal(" " + (up ? "▲" : "▼") + pct).withStyle(s -> s.withColor(color));
+    }
+
+    private Component formatSingleCurrency(ClientShopEntry e, CurrencyAmount ca,
+                                           boolean isPaySide, boolean compact, int budgetPx, int units) {
+        Currency cur = findCurrency(ca.currencyId());
+        double amount = dynamicAmount(e, ca, isPaySide, units);
+        return CurrencyDisplays.format(cur, ca.currencyId(), amount, compact, budgetPx,
+                currencyName(ca.currencyId()));
+    }
+
+    private MutableComponent formatCurrencyList(ClientShopEntry e, List<CurrencyAmount> list,
+                                                boolean isPaySide, boolean compact, int budgetPx, int units) {
+        MutableComponent out = Component.empty();
+        int perBudget = list.isEmpty() ? budgetPx : Math.max(8, budgetPx / list.size());
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) {
+                out.append(Component.literal(" + "));
+            }
+            out.append(formatSingleCurrency(e, list.get(i), isPaySide, compact, perBudget, units));
+        }
+        return out;
+    }
+
+    private void appendDynamicTooltipLines(List<Component> lines, ClientShopEntry e) {
+        if (e.dynamicPricing == null || !e.dynamicPricing.isActive()) {
+            return;
+        }
+        boolean hasPayCur = !e.payCurrencies.isEmpty();
+        boolean hasRewCur = !e.rewardCurrencies.isEmpty();
+        if (!hasPayCur && !hasRewCur) {
+            return;
+        }
+        boolean isPaySide = hasPayCur;
+        int sign = e.dynamicPricing.effectiveSign(isPaySide);
+        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume);
+        String pct = CurrencyMath.formatNumber(mult * 100.0D, 1) + "%";
+        boolean up = mult > 1.0D;
+        boolean changed = Math.abs(mult - 1.0D) > 0.0005D;
+        int color = !changed ? 0xAAAAAA : ((isPaySide ? !up : up) ? 0x55FF77 : 0xFF7755);
+        Component scopeText = Component.translatable("qshop.dynamic.scope." + e.dynamicPricing.scope.name());
+        lines.add(Component.translatable("qshop.gui.dynamic_tip",
+                        pct, scopeText, e.dynamicVolume)
+                .withStyle(s -> s.withColor(color)));
+    }
+
+    /** 由鼠标坐标命中虚拟网格中的格子(兼容 1×1 与 2×1 宽格子及像素平滑滚动) */
+    private PlacedCell placedCellAt(double mouseX, double mouseY) {
         int gx = gridX();
         int gy = gridY();
-        if (mouseY < gy || mouseY >= gy + gridViewportHeight()) {
-            return -1;
+        int viewH = gridViewportHeight();
+        if (mouseY < gy || mouseY >= gy + viewH) {
+            return null;
         }
-        int baseRow = (int) Math.floor(rowAnim);
-        float frac = rowAnim - baseRow;
-        int c = (int) Math.floor((mouseX - gx) / stepX);
-        int r = (int) Math.floor((mouseY - gy + frac * stepY) / stepY);
-        int index = (baseRow + r) * cols + c;
-        if (c < 0 || c >= cols || r < 0 || r >= rows || index < 0 || index >= data.entries.size()) {
-            return -1;
+        for (PlacedCell pc : placedCells) {
+            int cy = Math.round(gy + pc.row * stepY - scrollAnim);
+            if (cy + stepY <= gy || cy >= gy + viewH) {
+                continue;
+            }
+            int cx = gx + pc.col * stepX;
+            int cw = cellTotalWidth(pc.colSpan);
+            if (mouseX >= cx && mouseX < cx + cw && mouseY >= cy && mouseY < cy + stepY) {
+                return pc;
+            }
         }
-        return index;
+        return null;
+    }
+
+    /** 由鼠标坐标计算悬浮/点击的条目序号,-1 表示不在网格内 */
+    private int indexAt(double mouseX, double mouseY) {
+        PlacedCell pc = placedCellAt(mouseX, mouseY);
+        return pc == null ? -1 : pc.entryIndex;
     }
 
     /** 鼠标是否在网格下方的空白区域(面板内):拖到这里 = 移到末尾 */
@@ -1305,9 +1916,11 @@ public class ShopScreen extends QShopScreen {
             overlayPointerCapture = true;
             pressedIndex = -1;
             dragActive = false;
-            int px = left + (panelWidth() - TRADE_W) / 2;
-            int py = top + 24 + (GUI_H - 24 - TRADE_H) / 2;
-            boolean inside = mouseX >= px && mouseX <= px + TRADE_W && mouseY >= py && mouseY <= py + TRADE_H;
+            int px = tradePanelX();
+            int py = tradePanelY();
+            int pw = tradePanelW();
+            int ph = tradePanelH();
+            boolean inside = mouseX >= px && mouseX <= px + pw && mouseY >= py && mouseY <= py + ph;
             // 输入框优先(显式聚焦)
             if (button == 0 && tradeUnitsBox != null
                     && mouseX >= tradeUnitsBox.getX() && mouseX <= tradeUnitsBox.getX() + tradeUnitsBox.getWidth()
@@ -1335,6 +1948,12 @@ public class ShopScreen extends QShopScreen {
                 return true;
             }
         }
+        // 子商店滚动条点击/拖动(独立于 tab 栏外框检测,确保 F8 调试移出 tab 栏范围后仍可拖动)
+        if (button == 0 && isOverTabScrollbar(mouseX, mouseY)) {
+            draggingTabScrollbar = true;
+            updateTabScrollFromMouse(mouseY);
+            return true;
+        }
         // 左侧 tab 栏(左键永远切换子商店;编辑模式右键 = tab 菜单)
         int tabX = tabBarX();
         int tabY = tabBarY();
@@ -1347,12 +1966,13 @@ public class ShopScreen extends QShopScreen {
             }
             int ty0 = tabY + 38;
             int endY = ty0 + TAB_LIST_H;
+            int tabBtnW = tabButtonWidth();
             for (int i = 0; i < visibleTabs.size(); i++) {
                 int ty = Math.round(ty0 + i * TAB_PITCH - tabScrollAnim);
                 if (ty + TAB_H <= ty0 || ty >= endY) {
                     continue;
                 }
-                if (mouseX >= tabX + 3 && mouseX <= tabX + 3 + TAB_W
+                if (mouseX >= tabX + 3 && mouseX <= tabX + 3 + tabBtnW
                         && mouseY >= Math.max(ty, ty0) && mouseY <= Math.min(ty + TAB_H, endY)) {
                     if (button == 1 && editMode) {
                         // 编辑模式:右键 = tab 菜单(编辑/删除/上移/下移)
@@ -1371,7 +1991,7 @@ public class ShopScreen extends QShopScreen {
             // 编辑模式:添加子商店按钮
             if (editMode) {
                 int ay = tabAddY();
-                if (mouseX >= tabX + 3 && mouseX <= tabX + 3 + TAB_W
+                if (mouseX >= tabX + 3 && mouseX <= tabX + 3 + tabBtnW
                         && mouseY >= Math.max(ay, ty0) && mouseY <= Math.min(ay + 14, endY)
                         && ay + 14 > ty0 && ay < endY) {
                     addTab();
@@ -1380,29 +2000,32 @@ public class ShopScreen extends QShopScreen {
             }
             return true;
         }
+        // 主网格滚动条点击/拖动
+        if (button == 0 && isOverGridScrollbar(mouseX, mouseY)) {
+            draggingGridScrollbar = true;
+            updateGridScrollFromMouse(mouseY);
+            return true;
+        }
         // 按钮优先(避免与滚动中条目/删除按钮重叠时误触)
         for (var w : this.children()) {
             if (w.mouseClicked(mouseX, mouseY, button)) {
                 return true;
             }
         }
-        int index = indexAt(mouseX, mouseY);
-        if (index >= 0) {
+        PlacedCell clickedCell = placedCellAt(mouseX, mouseY);
+        if (clickedCell != null) {
+            int index = clickedCell.entryIndex;
             int gx = gridX();
             int gy = gridY();
-            int baseRow = (int) Math.floor(rowAnim);
-            float frac = rowAnim - baseRow;
-            int c = (int) Math.floor((mouseX - gx) / stepX);
-            int r = (int) Math.floor((mouseY - gy + frac * stepY) / stepY);
-            int cellX = gx + c * stepX;
-            int cellY = gy + (int) (r * stepY - frac * stepY);
+            int cellX = gx + clickedCell.col * stepX;
+            int cellY = Math.round(gy + clickedCell.row * stepY - scrollAnim);
             // 编辑模式:右键 = 上下文菜单(删除/复制/上移/下移)
             if (editMode && button == 1) {
                 openMenu(index, (int) mouseX, (int) mouseY);
                 return true;
             }
-            // 编辑模式:格子右上角垃圾桶(8x8,左移 1px)= 删除条目
-            int trashX = cellX + cellW - 11;
+            // 编辑模式:格子右上角垃圾桶(8x8,左移 2px)= 删除条目
+            int trashX = cellX + cellTotalWidth(clickedCell.colSpan) - 12;
             int trashY = cellY + 2;
             if (editMode && mouseX >= trashX && mouseX <= trashX + 8 && mouseY >= trashY && mouseY <= trashY + 8) {
                 QShopSoundEffects.playButtonClick();
@@ -1443,6 +2066,14 @@ public class ShopScreen extends QShopScreen {
             }
             return true;
         }
+        if (draggingTabScrollbar) {
+            updateTabScrollFromMouse(mouseY);
+            return true;
+        }
+        if (draggingGridScrollbar) {
+            updateGridScrollFromMouse(mouseY);
+            return true;
+        }
         if (editMode && pressedIndex >= 0) {
             dragActive = true;
             return true;
@@ -1477,6 +2108,11 @@ public class ShopScreen extends QShopScreen {
                     return true;
                 }
             }
+            return true;
+        }
+        if (draggingTabScrollbar || draggingGridScrollbar) {
+            draggingTabScrollbar = false;
+            draggingGridScrollbar = false;
             return true;
         }
         if (pressedIndex >= 0) {
@@ -1516,6 +2152,7 @@ public class ShopScreen extends QShopScreen {
         entries.set(a, entries.get(b));
         entries.set(b, tmp);
         reindexEditedEntries();
+        rebuildGridLayout();
         QShopNetwork.sendToServer(new SwapEntryPacket(data.shopId, serverTabIndex(activeTab), serverA, serverB));
     }
 
@@ -1536,6 +2173,7 @@ public class ShopScreen extends QShopScreen {
         ClientShopEntry entry = entries.remove(from);
         entries.add(to, entry);
         reindexEditedEntries();
+        rebuildGridLayout();
         QShopNetwork.sendToServer(new ReorderEntryPacket(data.shopId, serverTabIndex(activeTab), serverFrom, serverTo));
     }
 
@@ -1633,19 +2271,24 @@ public class ShopScreen extends QShopScreen {
             }
             return true;
         }
-        // 鼠标在左侧 tab 栏上时:滚动子商店列表
+        // 鼠标在左侧 tab 栏上时:像素平滑滚动子商店列表
         int tabX = tabBarX();
         if (mouseX >= tabX && mouseX <= tabX + TAB_BAR_W && mouseY >= tabBarY() && mouseY <= tabBarY() + GUI_H) {
-            int ns = Mth.clamp(tabScroll - wheelDirection(deltaY) * TAB_PITCH, 0, maxTabScroll());
+            int step = scrollDeltaPixels(deltaY, Math.max(12, TAB_PITCH * 2 / 3));
+            int ns = Mth.clamp(tabScroll - step, 0, maxTabScroll());
             if (ns != tabScroll) {
                 tabScroll = ns;
             }
             return true;
         }
-        int ns = Mth.clamp(scroll - wheelDirection(deltaY) * cols, 0, maxScroll());
-        if (ns != scroll) {
-            scroll = ns;
-            return true;
+        int maxPx = maxScroll();
+        if (maxPx > 0 && deltaY != 0.0D) {
+            int step = scrollDeltaPixels(deltaY, Math.max(14, stepY / 2));
+            int ns = Mth.clamp(scroll - step, 0, maxPx);
+            if (ns != scroll) {
+                scroll = ns;
+                return true;
+            }
         }
         return super.mouseScrolledContent(mouseX, mouseY, deltaX, deltaY);
     }
@@ -1659,7 +2302,23 @@ public class ShopScreen extends QShopScreen {
         return false;
     }
 
-    /** 打开交易悬浮窗(小窗口,不替换主商店界面) */
+    private int tradePanelW() {
+        return TRADE_W;
+    }
+
+    private int tradePanelH() {
+        return TRADE_H;
+    }
+
+    private int tradePanelX() {
+        return left + (panelWidth() - tradePanelW()) / 2;
+    }
+
+    private int tradePanelY() {
+        return top + Math.max(4, (GUI_H - tradePanelH()) / 2);
+    }
+
+    /** 打开交易悬浮窗(统一 200×174 悬浮窗,不替换主商店界面) */
     void openTrade(int entryIndex) {
         if (tradeIndex >= 0) {
             closeTrade();
@@ -1678,10 +2337,15 @@ public class ShopScreen extends QShopScreen {
         tradeIndex = entryIndex;
         tradeMaxUnits = computeTradeMaxUnits(e);
         tradeStep = 1;
-        int px = left + (panelWidth() - TRADE_W) / 2;
-        int py = top + 24 + (GUI_H - 24 - TRADE_H) / 2;
+        int pw = tradePanelW();
+        int ph = tradePanelH();
+        int px = tradePanelX();
+        int py = tradePanelY();
+        int inputY = py + 113;
+        int sliderY = py + 129;
+        int btnRowY = py + 128;
 
-        tradeUnitsBox = new EditBox(this.font, px + 47, py + 63, 56, 14, Component.literal(""));
+        tradeUnitsBox = new EditBox(this.font, px + (pw - 56) / 2, inputY, 56, 14, Component.literal(""));
         tradeUnitsBox.setMaxLength(10);
         tradeUnitsBox.setFilter(s -> s.matches("\\d{0,10}"));
         tradeUnitsBox.setBordered(false);
@@ -1690,16 +2354,16 @@ public class ShopScreen extends QShopScreen {
         tradeUnitsBox.setResponder(s -> onTradeBoxChanged());
         addTradeWidget(tradeUnitsBox);
 
-        tradeSlider = new QSlider(tradeSliderX(px), py + 77, tradeSliderWidth(), 12, this::onTradeSliderChanged);
+        tradeSlider = new QSlider(tradeSliderX(px), sliderY, tradeSliderWidth(), 12, this::onTradeSliderChanged);
         tradeSlider.setValueInt(tradeSliderValueForUnits(1), tradeSliderMax());
         addTradeWidget(tradeSlider);
         if (showTradeStepButton()) {
-            tradeStepButton = new QButton(tradeStepButtonX(px), py + 76, TRADE_STEP_BUTTON_W, 14,
+            tradeStepButton = new QButton(tradeStepButtonX(px), btnRowY, TRADE_STEP_BUTTON_W, 14,
                     Component.literal(tradeStepLabel()), b -> cycleTradeStep());
             addTradeWidget(tradeStepButton);
         }
         if (showTradeMaxButton()) {
-            tradeMaxButton = new QButton(tradeMaxButtonX(px), py + 76, TRADE_MAX_BUTTON_W, 14,
+            tradeMaxButton = new QButton(tradeMaxButtonX(px), btnRowY, TRADE_MAX_BUTTON_W, 14,
                     Component.translatable("qshop.gui.max"), b -> applyTradeUnits(tradeMaxUnits));
             addTradeWidget(tradeMaxButton);
         }
@@ -1710,11 +2374,14 @@ public class ShopScreen extends QShopScreen {
             tradeSlider.active = false;
         }
 
-        tradeConfirmButton = new QButton(px + 8, py + TRADE_H - 21, 66, 16,
+        int actionW = 84;
+        int actionPad = 10;
+        int actionY = py + ph - 21;
+        tradeConfirmButton = new QButton(px + actionPad, actionY, actionW, 16,
                 Component.translatable("qshop.gui.trade"), b -> confirmTrade());
         tradeConfirmButton.active = tradeMaxUnits > 0;
         addTradeWidget(tradeConfirmButton);
-        addTradeWidget(new QButton(px + TRADE_W - 74, py + TRADE_H - 21, 66, 16,
+        addTradeWidget(new QButton(px + pw - actionPad - actionW, actionY, actionW, 16,
                 Component.translatable("qshop.gui.cancel"), b -> closeTrade()));
     }
 
@@ -1725,6 +2392,7 @@ public class ShopScreen extends QShopScreen {
 
     private void closeTrade() {
         tradeIndex = -1;
+        popupIconHits.clear();
         for (var w : tradeWidgets) {
             removeWidget(w);
         }
@@ -1744,6 +2412,8 @@ public class ShopScreen extends QShopScreen {
         closeTabMenu();
         pressedIndex = -1;
         dragActive = false;
+        draggingGridScrollbar = false;
+        draggingTabScrollbar = false;
         overlayPointerCapture = false;
     }
 
@@ -1792,7 +2462,7 @@ public class ShopScreen extends QShopScreen {
         if (showTradeMaxButton()) {
             reserved += TRADE_STEP_BUTTON_GAP + TRADE_MAX_BUTTON_W;
         }
-        return TRADE_W - 16 - reserved;
+        return tradePanelW() - 16 - reserved;
     }
 
     private int tradeStepButtonX(int px) {
@@ -1934,12 +2604,10 @@ public class ShopScreen extends QShopScreen {
         return false;
     }
 
-    /** 客户端预估最大可交易单位数(限额/余额/背包库存) */
+    /** 客户端预估最大可交易单位数(限额/全货币余额/全付出物品库存,支持多物品与多货币) */
     private int computeTradeMaxUnits(ClientShopEntry e) {
-        int itemsPerUnit = e.type == ShopEntryType.BARTER
-                ? totalTradeCount(e.receive)
-                : (e.type == ShopEntryType.COMMAND ? 1 : e.item.getCount());
-        if (itemsPerUnit <= 0) {
+        if (e.payItems.isEmpty() && e.payCurrencies.isEmpty()
+                && e.rewardItems.isEmpty() && e.rewardCurrencies.isEmpty() && e.commands.isEmpty()) {
             return 0;
         }
         int max = Integer.MAX_VALUE;
@@ -1949,75 +2617,95 @@ public class ShopScreen extends QShopScreen {
         if (e.playerLimit > 0) {
             max = Math.min(max, Math.max(0, e.playerLimit - e.usedPlayer));
         }
-        double balance = data.balances.getOrDefault(e.currencyId, 0D);
-        switch (e.type) {
-            case BUY, COMMAND -> {
-                // COMMAND 带物品代价时,按物品库存折算(同 SELL)
-                if (e.type == ShopEntryType.COMMAND && !e.item.isEmpty()) {
-                    int have = countTradeItems(e.item);
-                    max = Math.min(max, have / e.item.getCount());
-                }
-                if (e.price > 0) {
-                    // 用 long 计算并夹到 int 上限,避免大余额时 (int) 强转溢出(变成负数/错误上限)
-                    long byBalance = (long) (balance / e.price);
-                    max = (int) Math.min(max, Math.min(byBalance, Integer.MAX_VALUE));
-                }
+        // 合并相同物品后再计算可支持次数,防止条目重复列同种物品导致高估
+        for (ItemStack req : mergeTradeStacks(e.payItems)) {
+            if (req.getCount() <= 0) {
+                continue;
             }
-            case SELL -> {
-                int have = countTradeItems(e.item);
-                max = Math.min(max, have / e.item.getCount());
+            max = Math.min(max, countTradeItems(req) / req.getCount());
+        }
+        // 合并相同货币后再结合动态价格计算最多可负担次数(支持涨价/降价分段求解)
+        for (Map.Entry<String, Double> ce : mergeTradeCurrencies(e.payCurrencies).entrySet()) {
+            if (ce.getValue() <= 0D) {
+                continue;
             }
-            case BARTER -> {
-                // 以物换物:不读取售价,上限只看付出物品库存
-                for (ItemStack g : e.give) {
-                    max = Math.min(max, countTradeItems(g) / g.getCount());
-                }
+            double balance = data.balances.getOrDefault(ce.getKey(), 0D);
+            Currency cur = findCurrency(ce.getKey());
+            int dec = cur == null ? (QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.MAX_DECIMALS : 0) : cur.decimals;
+            int byBalance;
+            if (e.dynamicPricing != null && e.dynamicPricing.isActive()) {
+                int sign = e.dynamicPricing.effectiveSign(true);
+                byBalance = DynamicPricingMath.maxAffordableUnits(balance, ce.getValue(), dec,
+                        e.dynamicPricing, sign, e.dynamicVolume, entryVolumePerUnit(e), max);
+            } else {
+                long plain = CurrencyMath.maxAffordableUnits(balance, ce.getValue());
+                byBalance = (int) Math.min(max, Math.min(plain, Integer.MAX_VALUE));
             }
+            max = Math.min(max, byBalance);
         }
         return Math.max(0, max);
     }
 
-    /** 无法交易时的具体原因(限购/货币不足/物品不足);与 computeTradeMaxUnits 的判定顺序一致 */
+    /** 无法交易时的具体原因(限购/物品不足/货币不足);与 computeTradeMaxUnits 的判定顺序一致 */
     private Component tradeBlockReason(ClientShopEntry e) {
-        int itemsPerUnit = e.type == ShopEntryType.BARTER
-                ? totalTradeCount(e.receive)
-                : (e.type == ShopEntryType.COMMAND ? 1 : e.item.getCount());
-        if (itemsPerUnit <= 0) {
+        if (e.payItems.isEmpty() && e.payCurrencies.isEmpty()
+                && e.rewardItems.isEmpty() && e.rewardCurrencies.isEmpty() && e.commands.isEmpty()) {
             return Component.translatable("qshop.gui.cannot_trade");
         }
         if ((e.globalLimit > 0 && e.usedGlobal >= e.globalLimit)
                 || (e.playerLimit > 0 && e.usedPlayer >= e.playerLimit)) {
             return Component.translatable("qshop.msg.limit_reached");
         }
-        switch (e.type) {
-            case BUY, COMMAND -> {
-                // COMMAND 带物品代价时,按物品库存折算(同 SELL)
-                if (e.type == ShopEntryType.COMMAND && !e.item.isEmpty()) {
-                    if (countTradeItems(e.item) < e.item.getCount()) {
-                        return Component.translatable("qshop.msg.not_enough_items");
-                    }
-                }
-                if (e.price > 0) {
-                    double balance = data.balances.getOrDefault(e.currencyId, 0D);
-                    if (balance < e.price) {
-                        return Component.translatable("qshop.msg.not_enough_currency");
-                    }
-                }
+        for (ItemStack req : mergeTradeStacks(e.payItems)) {
+            if (req.getCount() > 0 && countTradeItems(req) < req.getCount()) {
+                return Component.translatable("qshop.msg.not_enough_items");
             }
-            case SELL -> {
-                if (countTradeItems(e.item) < e.item.getCount()) {
-                    return Component.translatable("qshop.msg.not_enough_items");
-                }
-            }
-            case BARTER -> {
-                for (ItemStack g : e.give) {
-                    if (countTradeItems(g) < g.getCount()) {
-                        return Component.translatable("qshop.msg.not_enough_items");
-                    }
+        }
+        for (Map.Entry<String, Double> ce : mergeTradeCurrencies(e.payCurrencies).entrySet()) {
+            if (ce.getValue() > 0D) {
+                double balance = data.balances.getOrDefault(ce.getKey(), 0D);
+                double needOne = dynamicAmount(e, new CurrencyAmount(ce.getKey(), ce.getValue()), true, 1);
+                if (!CurrencyMath.hasAtLeast(balance, needOne)) {
+                    return Component.translatable("qshop.msg.not_enough_currency");
                 }
             }
         }
         return Component.translatable("qshop.gui.cannot_trade");
+    }
+
+    private static List<ItemStack> mergeTradeStacks(List<ItemStack> stacks) {
+        List<ItemStack> merged = new ArrayList<>();
+        for (ItemStack s : stacks) {
+            if (s == null || s.isEmpty() || s.getCount() <= 0) {
+                continue;
+            }
+            boolean found = false;
+            for (ItemStack existing : merged) {
+                if (ItemHelper.sameItem(existing, s)) {
+                    existing.setCount(existing.getCount() + s.getCount());
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                merged.add(s.copy());
+            }
+        }
+        return merged;
+    }
+
+    private Map<String, Double> mergeTradeCurrencies(List<CurrencyAmount> list) {
+        Map<String, Double> merged = new LinkedHashMap<>();
+        for (CurrencyAmount ca : list) {
+            if (ca == null || !ca.isValid()) {
+                continue;
+            }
+            Currency cur = findCurrency(ca.currencyId());
+            int dec = cur == null ? CurrencyMath.MAX_DECIMALS : cur.decimals;
+            double prev = merged.getOrDefault(ca.currencyId(), 0D);
+            merged.put(ca.currencyId(), CurrencyMath.add(prev, ca.amount(), dec));
+        }
+        return merged;
     }
 
     private static int countTradeItems(ItemStack target) {
@@ -2036,62 +2724,181 @@ public class ShopScreen extends QShopScreen {
         return count;
     }
 
-    private static int totalTradeCount(List<ItemStack> stacks) {
-        int total = 0;
-        for (ItemStack s : stacks) {
-            total += s.getCount();
+    /**
+     * 统一交易悬浮窗(200×174):全部单物品、多物品、多货币、混合、货币兑换与指令交易均共用同一套界面
+     * (顶部图标+标题+类型、中部上得下付垂直居中、原生 1.0x 清晰字体、白字限购/数量/滑块)。
+     */
+    private void drawTradePanel(GuiGraphics g, int mouseX, int mouseY) {
+        popupIconHits.clear();
+        ClientShopEntry e = data.entries.get(tradeIndex);
+        int pw = TRADE_W;
+        int px = tradePanelX();
+        int py = tradePanelY();
+        int cx = px + pw / 2;
+        ShopTextures.tradePanelComplex(g, px, py);
+
+        // 标题行:左侧图标+名称,右侧金色类型
+        ShopEntryType entryType = e.effectiveType();
+        Component typeLabel = Component.translatable("qshop.type." + entryType.name());
+        int typeX = px + pw - this.font.width(typeLabel) - 6;
+        ItemStack headIcon = cellIcon(e);
+        int titleX = px + 8;
+        if (!headIcon.isEmpty()) {
+            g.renderItem(headIcon, px + 6, py + 4);
+            titleX = px + 24;
+        } else if (!e.payCurrencies.isEmpty() && !e.rewardCurrencies.isEmpty()) {
+            ShopTextures.currencyExchangeIcon(g, px + 6, py + 4);
+            titleX = px + 24;
         }
-        return total;
+        String fallbackTitle = !headIcon.isEmpty()
+                && !(entryType == ShopEntryType.COMMAND && e.displayItem.isEmpty() && e.rewardItems.isEmpty())
+                ? headIcon.getHoverName().getString()
+                : typeLabel.getString();
+        Component titleC = QText.name(e.displayName, null, fallbackTitle);
+        int titleMaxW = Math.max(0, typeX - titleX - 4);
+        g.drawString(this.font, QText.clip(titleC, this.font, titleMaxW), titleX, py + 7, 0xFFFFFF);
+        g.drawString(this.font, typeLabel, typeX, py + 7, 0xFFAA00);
+
+        int units = currentTradeUnits();
+        boolean hasCommands = !e.commands.isEmpty() || entryType == ShopEntryType.COMMAND;
+        boolean pureCommandReward = hasCommands && e.rewardItems.isEmpty() && e.rewardCurrencies.isEmpty();
+
+        // 计算"获得"+"支付"总高度并在 py+24..py+86(62px) 区域内垂直居中
+        int rewH = measurePopupSideHeight(e.rewardItems, e.rewardCurrencies, hasCommands, pureCommandReward);
+        int payH = measurePopupSideHeight(e.payItems, e.payCurrencies, false, false);
+        int gap = (rewH + payH <= 54) ? 6 : 4;
+        int startY = py + 24 + Math.max(0, (62 - (rewH + gap + payH)) / 2);
+
+        // 上方:玩家获得(Receive) —— 与 2×1 格子"上得下付"一致
+        drawPopupSideSection(g, e, false, px + 10, startY, pw - 20,
+                Component.translatable("qshop.gui.receive_section"),
+                e.rewardItems, e.rewardCurrencies, hasCommands, e.commands.size(), pureCommandReward,
+                units, mouseX, mouseY);
+
+        // 下方:玩家提供(Pay)
+        drawPopupSideSection(g, e, true, px + 10, startY + rewH + gap, pw - 20,
+                Component.translatable("qshop.gui.pay_section"),
+                e.payItems, e.payCurrencies, false, 0, false,
+                units, mouseX, mouseY);
+
+        // 限购 + 动态价格倍率徽标 + 最大可交易次数
+        MutableComponent limitLine = buildLimitComponent(e).copy();
+        Component dynBadge = dynamicMultiplierBadge(e, !e.payCurrencies.isEmpty());
+        if (dynBadge != null) {
+            limitLine.append(dynBadge);
+        }
+        drawCenteredClipped(g, limitLine, cx, py + 89, pw - 16, 0xFFFFFF);
+        if (tradeMaxUnits <= 0) {
+            drawCenteredClipped(g, tradeBlockReason(e), cx, py + 100, pw - 16, 0xFFFFFF);
+        } else {
+            drawCenteredClipped(g,
+                    Component.translatable("qshop.gui.max_trade_times").append(": " + tradeMaxUnits),
+                    cx, py + 100, pw - 16, 0xFFFFFF);
+        }
+
+        // 数量输入框
+        int inputX = px + (pw - 60) / 2;
+        ShopTextures.input(g, inputX, py + 112, 60, 12, tradeUnitsBox.isFocused());
+        String boxVal = tradeUnitsBox.getValue();
+        if (boxVal == null || boxVal.isEmpty()) {
+            drawCenteredClipped(g, Component.translatable("qshop.gui.units_hint"),
+                    cx, py + 113, 60, 0x808080);
+        }
     }
 
-    /** 交易悬浮窗内容(面板 + 居中信息 + 数量/合计) */
-    private void drawTradePanel(GuiGraphics g) {
-        ClientShopEntry e = data.entries.get(tradeIndex);
-        int px = left + (panelWidth() - TRADE_W) / 2;
-        int py = top + 24 + (GUI_H - 24 - TRADE_H) / 2;
-        ShopTextures.tradePanel(g, px, py, TRADE_W, TRADE_H);
-
-        Component typeLabel = Component.translatable("qshop.type." + e.type.name());
-        int typeX = px + TRADE_W - this.font.width(typeLabel) - 6;
-
-        // 物品 + 名称(按类型标签的实际宽度动态避让;支持 § 颜色代码)
-        ItemStack icon = cellIcon(e);
-        if (!icon.isEmpty()) {
-            g.renderItem(icon, px + 6, py + 4);
-            int nameWidth = Math.max(0, typeX - (px + 24) - 4);
-            Component nameC = QText.name(e.displayName, null, icon.getHoverName().getString());
-            g.drawString(this.font, QText.clip(nameC, this.font, nameWidth), px + 24, py + 6, 0xFFFFFF);
+    private static int measurePopupSideHeight(List<ItemStack> items, List<CurrencyAmount> currencies,
+                                              boolean hasCommands, boolean pureCommandReward) {
+        if (pureCommandReward) {
+            return 19;
         }
-        // 类型标签(出售/购买/交换/指令)
-        g.drawString(this.font, typeLabel, typeX, py + 6, 0xFFAA00);
-        int cx = px + TRADE_W / 2;
+        boolean hasItems = !items.isEmpty();
+        boolean hasLine = !currencies.isEmpty() || hasCommands;
+        if (hasItems && hasLine) {
+            return 29;
+        }
+        return hasItems ? 19 : 11;
+    }
 
-        // 价格行(以物换物不显示价格,也不显示"免费")
-        if (e.type != ShopEntryType.BARTER) {
-            MutableComponent priceText = Component.empty();
-            if (e.type == ShopEntryType.COMMAND && !e.item.isEmpty()) {
-                priceText.append(Component.literal(e.item.getCount() + "× " + e.item.getHoverName().getString()));
+    /** 绘制统一交易窗中的一侧(原生 1.0x 清晰字体,无槽位底框),返回实际占用高度。 */
+    private int drawPopupSideSection(GuiGraphics g, ClientShopEntry e, boolean isPaySide,
+                                     int x, int y, int w, Component label,
+                                     List<ItemStack> items, List<CurrencyAmount> currencies,
+                                     boolean hasCommands, int commandCount, boolean pureCommandReward,
+                                     int units, int mouseX, int mouseY) {
+        int contentX = x + 32;
+        int contentW = Math.max(20, w - 32);
+
+        if (pureCommandReward) {
+            g.drawString(this.font, QText.clip(label, this.font, 30), x, y + 5, 0xCCCCCC);
+            ItemStack cmdIcon = new ItemStack(net.minecraft.world.item.Items.COMMAND_BLOCK);
+            g.renderItem(cmdIcon, contentX + 1, y + 1);
+            if (units > 1) {
+                String cnt = units >= 10000 ? CurrencyMath.compactNumber(units) : String.valueOf(units);
+                float cScale = cnt.length() >= 4 ? 0.65f : 0.78f;
+                int cw = Math.round(this.font.width(cnt) * cScale);
+                g.pose().pushPose();
+                g.pose().translate(contentX + 18 - cw, y + 18 - Math.round(8 * cScale), 200);
+                g.pose().scale(cScale, cScale, 1.0f);
+                g.drawString(this.font, cnt, 0, 0, 0xFFFFFF, true);
+                g.pose().popPose();
             }
-            if (e.price > 0) {
-                if (!priceText.getString().isEmpty()) {
-                    priceText.append(Component.literal(" + "));
+            Component cmdText = commandCount > 0
+                    ? Component.translatable("qshop.gui.tip_cmds").append(" ×" + commandCount)
+                    : Component.translatable("qshop.type.COMMAND");
+            g.drawString(this.font, QText.clip(cmdText, this.font, Math.max(10, contentW - 22)),
+                    contentX + 22, y + 5, 0xFFFFFF);
+            return 19;
+        }
+
+        boolean hasItems = !items.isEmpty();
+        int labelY = hasItems ? y + 5 : y + 1;
+        g.drawString(this.font, QText.clip(label, this.font, 30), x, labelY, 0xCCCCCC);
+
+        if (hasItems) {
+            int maxShow = Math.min(6, items.size());
+            int pitch = 20;
+            for (int i = 0; i < maxShow; i++) {
+                ItemStack s = items.get(i);
+                int sx = contentX + i * pitch;
+                g.renderItem(s, sx + 1, y + 1);
+                long totalCount = (long) s.getCount() * units;
+                if (totalCount > 1) {
+                    String cnt = totalCount >= 10000L ? CurrencyMath.compactNumber(totalCount) : String.valueOf(totalCount);
+                    float cScale = cnt.length() >= 4 ? 0.65f : 0.78f;
+                    int cw = Math.round(this.font.width(cnt) * cScale);
+                    g.pose().pushPose();
+                    g.pose().translate(sx + 18 - cw, y + 18 - Math.round(8 * cScale), 200);
+                    g.pose().scale(cScale, cScale, 1.0f);
+                    g.drawString(this.font, cnt, 0, 0, 0xFFFFFF, true);
+                    g.pose().popPose();
                 }
-                // 完整价格;有面额的货币由显示钩子展开成带颜色的面额文本(如 2 金币 2 银币)
-                priceText.append(CurrencyDisplays.format(e.currencyId, e.price, false, 0,
-                        currencyName(e.currencyId)));
+                popupIconHits.add(new PopupIconHit(sx, y, 18, 18, s));
             }
-            Component priceLine = priceText.getString().isEmpty()
-                    ? Component.translatable("qshop.gui.free") : priceText;
-            drawCenteredClipped(g, priceLine, cx, py + 25, TRADE_W - 12, 0xFFFFFF);
-        } else {
-            // 以物换物:显示需要的物品(数量× 玩家付出物)
-            ItemStack gs = !e.give.isEmpty() ? e.give.get(0) : ItemStack.EMPTY;
-            String need = Component.translatable("qshop.gui.need").getString() + ": "
-                    + (gs.isEmpty() ? "?" : gs.getCount() + "× " + gs.getHoverName().getString());
-            drawCenteredClipped(g, QText.parse(need), cx, py + 25, TRADE_W - 12, 0xFFFFFF);
         }
+        MutableComponent line = Component.empty();
+        if (!currencies.isEmpty()) {
+            line.append(formatCurrencyList(e, currencies, isPaySide, false, 0, units));
+        }
+        if (hasCommands) {
+            if (!line.getString().isEmpty()) {
+                line.append(Component.literal(" + "));
+            }
+            line.append(commandCount > 0
+                    ? Component.translatable("qshop.gui.tip_cmds").append(" ×" + commandCount)
+                    : Component.translatable("qshop.type.COMMAND"));
+        }
+        if (line.getString().isEmpty() && !hasItems && isPaySide) {
+            line = Component.translatable("qshop.gui.free");
+        }
+        if (!line.getString().isEmpty()) {
+            int textY = hasItems ? y + 20 : y + 1;
+            g.drawString(this.font, QText.clip(line, this.font, contentW), contentX, textY, 0xFFFFFF);
+            return hasItems ? 29 : 11;
+        }
+        return hasItems ? 19 : 11;
+    }
 
-        // 是否限购
+    private Component buildLimitComponent(ClientShopEntry e) {
         StringBuilder limit = new StringBuilder();
         if (e.globalLimit > 0 || e.playerLimit > 0) {
             limit.append(Component.translatable("qshop.gui.is_limited").getString());
@@ -2106,42 +2913,7 @@ public class ShopScreen extends QShopScreen {
         } else {
             limit.append(Component.translatable("qshop.gui.not_limited").getString());
         }
-        drawCenteredClipped(g, QText.parse(limit.toString()), cx, py + 37, TRADE_W - 16, 0xFFFFFF);
-
-        // 最大交易次数(无法交易时区分具体原因:限购/货币不足/物品不足)
-        if (tradeMaxUnits <= 0) {
-            drawCenteredClipped(g, tradeBlockReason(e), cx, py + 49, TRADE_W - 12, 0xFFFFFF);
-        } else {
-            drawCenteredClipped(g,
-                    Component.translatable("qshop.gui.max_trade_times").append(": " + tradeMaxUnits),
-                    cx, py + 49, TRADE_W - 12, 0xFFFFFF);
-        }
-
-        // 数量输入框(居中;空值时显示"数量"占位提示)
-        ShopTextures.input(g, px + 45, py + 62, 60, 12, tradeUnitsBox.isFocused());
-        String boxVal = tradeUnitsBox.getValue();
-        if (boxVal == null || boxVal.isEmpty()) {
-            drawCenteredClipped(g, Component.translatable("qshop.gui.units_hint"),
-                    cx, py + 63, 60, 0x808080);
-        }
-
-        // 合计(以物换物显示"N× 获得物";物品+指令显示"总需求物品量× 付出物";其余显示完整总价,不缩写 K/M/B)
-        int units = currentTradeUnits();
-        if (e.type == ShopEntryType.BARTER) {
-            ItemStack r = !e.receive.isEmpty() ? e.receive.get(0) : ItemStack.EMPTY;
-            Component t = QText.parse(units + "× " + (r.isEmpty() ? "?" : r.getHoverName().getString()));
-            drawCenteredClipped(g, t, cx, py + 93, TRADE_W - 12, 0xFFFFFF);
-        } else if (e.type == ShopEntryType.COMMAND && !e.item.isEmpty()) {
-            // 物品+指令:每次交易消耗一件物品(数量 e.item.getCount()),合计显示总需求物品量
-            ItemStack cost = e.item;
-            Component t = QText.parse((units * cost.getCount()) + "× " + cost.getHoverName().getString());
-            drawCenteredClipped(g, t, cx, py + 93, TRADE_W - 12, 0xFFFFFF);
-        } else {
-            drawCenteredClipped(g, Component.translatable("qshop.gui.total_price",
-                            CurrencyDisplays.format(e.currencyId, e.price * units, false, 0,
-                                    currencyName(e.currencyId))),
-                    cx, py + 93, TRADE_W - 12, 0xFFFFFF);
-        }
+        return QText.parse(limit.toString());
     }
 
     private void drawCenteredClipped(GuiGraphics g, Component text, int centerX, int y, int maxWidth, int color) {
@@ -2242,58 +3014,107 @@ public class ShopScreen extends QShopScreen {
         boolean custom = (e.displayName != null && !e.displayName.isEmpty())
                 || (e.description != null && !e.description.isEmpty());
         if (!custom) {
-            if (!icon.isEmpty()) {
+            // 无自定义标题/描述时,与单格完全统一:悬停哪件物品就显示哪件物品的原版 tooltip(倒序优先命中上层叠放物品),不弹出额外汇总 tooltip
+            for (int hi = cellItemHits.size() - 1; hi >= 0; hi--) {
+                CellItemHit hit = cellItemHits.get(hi);
+                if (hit.entryIndex == index
+                        && mouseX >= hit.x - 1 && mouseX <= hit.x + hit.w + 1
+                        && mouseY >= hit.y - 1 && mouseY <= hit.y + hit.h + 1) {
+                    renderQShopTooltip(g, hit.stack);
+                    return;
+                }
+            }
+            PlacedCell pc = placedCellForEntry(index);
+            if ((pc == null || pc.colSpan == 1) && !icon.isEmpty()) {
                 renderQShopTooltip(g, icon);
             }
             return;
         }
         List<Component> lines = new ArrayList<>();
-        String title = e.displayName != null && !e.displayName.isEmpty()
-                ? e.displayName : icon.getHoverName().getString();
-        lines.add(QText.name(title, null, icon.getHoverName().getString())
-                .copy().withStyle(s -> s.withColor(0xFFFFFF)));
+        ShopEntryType entryType = e.effectiveType();
+        String fallbackTitle = !icon.isEmpty()
+                ? icon.getHoverName().getString()
+                : Component.translatable("qshop.type." + entryType.name()).getString();
+        String title = e.displayName != null && !e.displayName.isEmpty() ? e.displayName : fallbackTitle;
+        lines.add(QText.name(title, null, fallbackTitle).copy().withStyle(s -> s.withColor(0xFFFFFF)));
         if (e.description != null && !e.description.isEmpty()) {
-            lines.add(QText.name(e.description, null, e.description)
-                    .copy().withStyle(s -> s.withColor(0xFFFFFF)));
+            lines.add(QText.name(e.description, null, e.description).copy().withStyle(s -> s.withColor(0xCCCCCC)));
         }
-        switch (e.type) {
-            case BUY, COMMAND -> {
-                if (e.type == ShopEntryType.COMMAND && !e.item.isEmpty()) {
-                    // 玩家提供物品+商店提供指令:显示需求物品而不是售价(与价格条 tooltip 一致)
-                    lines.add(Component.translatable("qshop.gui.need").append(": ")
-                            .append(Component.literal(e.item.getCount() + "× " + e.item.getHoverName().getString())
-                                    .withStyle(s -> s.withColor(0x55FF55))));
-                } else {
-                    lines.add(Component.translatable("qshop.gui.buy_price").append(": ")
-                            .append(CurrencyDisplays.format(e.currencyId, e.price, false, 0,
+        if (e.isMultiOrMixed() || (!e.payItems.isEmpty() && !e.rewardItems.isEmpty())) {
+            // 结构化展示支付/获得明细
+            lines.add(Component.translatable("qshop.gui.pay_section").append(":")
+                    .withStyle(s -> s.withColor(0xFFBB77)));
+            if (e.payItems.isEmpty() && e.payCurrencies.isEmpty()) {
+                lines.add(Component.literal("  ").append(Component.translatable("qshop.gui.free"))
+                        .withStyle(s -> s.withColor(0x77FF88)));
+            } else {
+                for (ItemStack s : e.payItems) {
+                    lines.add(Component.literal("  " + s.getCount() + "× ").append(s.getHoverName())
+                            .withStyle(st -> st.withColor(0xFFDDAA)));
+                }
+                for (CurrencyAmount ca : e.payCurrencies) {
+                    double curAmt = dynamicAmount(e, ca, true, 1);
+                    lines.add(Component.literal("  ")
+                            .append(CurrencyDisplays.format(findCurrency(ca.currencyId()), ca.currencyId(),
+                                    curAmt, false, 0, currencyName(ca.currencyId()))));
+                }
+            }
+            lines.add(Component.translatable("qshop.gui.receive_section").append(":")
+                    .withStyle(s -> s.withColor(0x77FF88)));
+            for (ItemStack s : e.rewardItems) {
+                lines.add(Component.literal("  " + s.getCount() + "× ").append(s.getHoverName())
+                        .withStyle(st -> st.withColor(0xAAFFAA)));
+            }
+            for (CurrencyAmount ca : e.rewardCurrencies) {
+                double curAmt = dynamicAmount(e, ca, false, 1);
+                lines.add(Component.literal("  ")
+                        .append(CurrencyDisplays.format(findCurrency(ca.currencyId()), ca.currencyId(),
+                                curAmt, false, 0, currencyName(ca.currencyId()))));
+            }
+        } else {
+            switch (entryType) {
+                case BUY, COMMAND -> {
+                    if (entryType == ShopEntryType.COMMAND && !e.item.isEmpty()) {
+                        lines.add(Component.translatable("qshop.gui.need").append(": ")
+                                .append(Component.literal(e.item.getCount() + "× " + e.item.getHoverName().getString())
+                                        .withStyle(s -> s.withColor(0x55FF55))));
+                    } else {
+                        double unitPrice = dynamicAmount(e, new CurrencyAmount(e.currencyId, e.price), true, 1);
+                        lines.add(Component.translatable("qshop.gui.buy_price").append(": ")
+                                .append(CurrencyDisplays.format(findCurrency(e.currencyId), e.currencyId, unitPrice, false, 0,
+                                        currencyName(e.currencyId)))
+                                .withStyle(s -> s.withColor(0x55FF55)));
+                    }
+                }
+                case SELL -> {
+                    double unitPrice = dynamicAmount(e, new CurrencyAmount(e.currencyId, e.price), false, 1);
+                    lines.add(Component.translatable("qshop.gui.sell_price").append(": ")
+                            .append(CurrencyDisplays.format(findCurrency(e.currencyId), e.currencyId, unitPrice, false, 0,
                                     currencyName(e.currencyId)))
                             .withStyle(s -> s.withColor(0x55FF55)));
                 }
-            }
-            case SELL -> lines.add(Component.translatable("qshop.gui.sell_price").append(": ")
-                    .append(CurrencyDisplays.format(e.currencyId, e.price, false, 0,
-                            currencyName(e.currencyId)))
-                    .withStyle(s -> s.withColor(0x55FF55)));
-            case BARTER -> {
-                StringBuilder sb = new StringBuilder();
-                for (ItemStack s : e.give) {
-                    if (sb.length() > 0) {
-                        sb.append(" + ");
+                case BARTER -> {
+                    StringBuilder sb = new StringBuilder();
+                    for (ItemStack s : e.payItems) {
+                        if (sb.length() > 0) {
+                            sb.append(" + ");
+                        }
+                        sb.append(s.getCount()).append("×").append(s.getHoverName().getString());
                     }
-                    sb.append(s.getCount()).append("×").append(s.getHoverName().getString());
-                }
-                sb.append(" ⇄ ");
-                boolean first = true;
-                for (ItemStack s : e.receive) {
-                    if (!first) {
-                        sb.append(" + ");
+                    sb.append(" ⇄ ");
+                    boolean first = true;
+                    for (ItemStack s : e.rewardItems) {
+                        if (!first) {
+                            sb.append(" + ");
+                        }
+                        sb.append(s.getCount()).append("×").append(s.getHoverName().getString());
+                        first = false;
                     }
-                    sb.append(s.getCount()).append("×").append(s.getHoverName().getString());
-                    first = false;
+                    lines.add(Component.literal(sb.toString()).withStyle(s -> s.withColor(0x55FF55)));
                 }
-                lines.add(Component.literal(sb.toString()).withStyle(s -> s.withColor(0x55FF55)));
             }
         }
+        appendDynamicTooltipLines(lines, e);
         if (e.globalLimit > 0) {
             lines.add(Component.translatable("qshop.gui.tip_global").append(": " + e.usedGlobal + " / " + e.globalLimit)
                     .withStyle(s -> s.withColor(0xFFFF55)));
@@ -2315,7 +3136,7 @@ public class ShopScreen extends QShopScreen {
             lines.add(Component.translatable("qshop.msg.req_stage").append(": " + stageRequirementLabels(e))
                     .withStyle(s -> s.withColor(0xFFAA55)));
         }
-        if (e.type == ShopEntryType.COMMAND && !e.commands.isEmpty()) {
+        if (!e.commands.isEmpty()) {
             lines.add(Component.translatable("qshop.gui.tip_cmds").append(": ")
                     .append(Component.translatable("qshop.gui.tip_cmd_count", e.commands.size()))
                     .withStyle(s -> s.withColor(0xAAAAAA)));
@@ -2335,24 +3156,58 @@ public class ShopScreen extends QShopScreen {
         return String.join(", ", labels);
     }
 
-    /** 悬停价格条:出售/购买/指令显示完整价格(非 K/M 缩写);交换与"物品+指令"显示"需要: 数量×物品名" */
+    /** 悬停价格条:与下方价格条内容一一对应(纯出售显示完整收购价,多货币/多项时逐行换行) */
     private void renderPriceTooltip(GuiGraphics g, int index, int mouseX, int mouseY) {
         ClientShopEntry e = data.entries.get(index);
-        Component text;
-        String need = Component.translatable("qshop.gui.need").getString() + ": ";
-        if (e.type == ShopEntryType.BARTER) {
-            ItemStack gs = !e.give.isEmpty() ? e.give.get(0) : ItemStack.EMPTY;
-            text = Component.literal(need + (gs.isEmpty() ? "?" : gs.getCount() + "× " + gs.getHoverName().getString()));
-        } else if (e.type == ShopEntryType.COMMAND && !e.item.isEmpty()) {
-            text = Component.literal(need + e.item.getCount() + "× " + e.item.getHoverName().getString());
+        List<Component> lines = new ArrayList<>();
+        if (isPureSell(e)) {
+            if (e.rewardCurrencies.size() <= 1) {
+                lines.add(Component.translatable("qshop.gui.sell_price").append(": ")
+                        .append(formatCurrencyList(e, e.rewardCurrencies, false, false, 0, 1)));
+            } else {
+                lines.add(Component.translatable("qshop.gui.sell_price").append(":"));
+                for (CurrencyAmount ca : e.rewardCurrencies) {
+                    lines.add(Component.literal("  ")
+                            .append(formatSingleCurrency(e, ca, false, false, 0, 1)));
+                }
+            }
+        } else if (e.payItems.isEmpty() && !e.payCurrencies.isEmpty()) {
+            if (e.payCurrencies.size() <= 1) {
+                lines.add(Component.translatable("qshop.gui.buy_price").append(": ")
+                        .append(formatCurrencyList(e, e.payCurrencies, true, false, 0, 1)));
+            } else {
+                lines.add(Component.translatable("qshop.gui.buy_price").append(":"));
+                for (CurrencyAmount ca : e.payCurrencies) {
+                    lines.add(Component.literal("  ")
+                            .append(formatSingleCurrency(e, ca, true, false, 0, 1)));
+                }
+            }
+        } else if (!e.payItems.isEmpty() || !e.payCurrencies.isEmpty()) {
+            int totalEntries = e.payItems.size() + e.payCurrencies.size();
+            if (totalEntries == 1) {
+                MutableComponent need = Component.translatable("qshop.gui.need").append(": ");
+                if (!e.payItems.isEmpty()) {
+                    ItemStack gs = e.payItems.get(0);
+                    need.append(gs.getCount() + "× ").append(gs.getHoverName());
+                } else {
+                    need.append(formatSingleCurrency(e, e.payCurrencies.get(0), true, false, 0, 1));
+                }
+                lines.add(need);
+            } else {
+                lines.add(Component.translatable("qshop.gui.need").append(":"));
+                for (ItemStack gs : e.payItems) {
+                    lines.add(Component.literal("  " + gs.getCount() + "× ").append(gs.getHoverName()));
+                }
+                for (CurrencyAmount ca : e.payCurrencies) {
+                    lines.add(Component.literal("  ")
+                            .append(formatSingleCurrency(e, ca, true, false, 0, 1)));
+                }
+            }
         } else {
-            String label = e.type == ShopEntryType.SELL
-                    ? Component.translatable("qshop.gui.sell_price").getString()
-                    : Component.translatable("qshop.gui.buy_price").getString();
-            text = Component.literal(label + ": ").append(
-                    CurrencyDisplays.format(e.currencyId, e.price, false, 0, currencyName(e.currencyId)));
+            lines.add(Component.translatable("qshop.gui.free"));
         }
-        renderQShopTooltip(g, List.of(text));
+        appendDynamicTooltipLines(lines, e);
+        renderQShopTooltip(g, lines);
     }
 
     private Currency displayCurrency() {
@@ -2364,39 +3219,39 @@ public class ShopScreen extends QShopScreen {
         return data.currencies.isEmpty() ? null : data.currencies.get(0);
     }
 
-    private String currencyName(String id) {
+    private Currency findCurrency(String id) {
+        if (id == null) {
+            return null;
+        }
         for (Currency c : data.currencies) {
             if (c.id.equals(id)) {
-                return c.displayNameText();
+                return c;
             }
         }
-        return id;
+        return null;
+    }
+
+    private String currencyName(String id) {
+        Currency c = findCurrency(id);
+        return c != null ? c.displayNameText() : id;
     }
 
     private static ItemStack cellIcon(ClientShopEntry e) {
         if (!e.displayItem.isEmpty()) {
             return e.displayItem;
         }
-        if (e.type == ShopEntryType.BARTER) {
-            // 以物换物:槽位显示商店物品(玩家获得物)
-            if (!e.receive.isEmpty()) {
-                return e.receive.get(0);
-            }
-            if (!e.give.isEmpty()) {
-                return e.give.get(0);
-            }
-            return ItemStack.EMPTY;
+        if (e.effectiveType() == ShopEntryType.COMMAND && e.rewardItems.isEmpty()) {
+            return new ItemStack(net.minecraft.world.item.Items.COMMAND_BLOCK);
         }
-        if (e.type == ShopEntryType.COMMAND) {
-            // 指令交易:无展示物品时默认显示命令方块(不显示玩家提供的代价物品)
+        if (!e.rewardItems.isEmpty()) {
+            return e.rewardItems.get(0);
+        }
+        if (!e.payItems.isEmpty()) {
+            return e.payItems.get(0);
+        }
+        if (!e.commands.isEmpty()) {
             return new ItemStack(net.minecraft.world.item.Items.COMMAND_BLOCK);
         }
         return e.item;
-    }
-
-    /** 格子上的价格文字(出售/购买/指令);有面额的货币由显示钩子给出紧凑面额文本,
-     *  没有钩子时仍是"数字+货币名"并用 K/M/B 缩写;交换与"物品+指令"由 drawCell 走图标分支,不走这里 */
-    private static Component cellText(ClientShopEntry e, String currencyName, int budgetPx) {
-        return CurrencyDisplays.format(e.currencyId, e.price, true, budgetPx, currencyName);
     }
 }
