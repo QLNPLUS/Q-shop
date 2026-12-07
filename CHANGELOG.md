@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.0.0 - 2026-12-08
+
+### Added
+
+- **Multi-item & multi-currency trades**: Shop entries now support up to 6 items and multiple currencies on both the cost and reward sides, including pure currency exchange trades, multi-item bundles, and scrollable entry editing with command-purchase support.
+- **Dynamic pricing**: Added configurable step and smooth supply/demand price curves with global or per-player volume tracking (counted by trade count), trend arrows, live curve explanations in the editor, and a manual volume reset button.
+- **Currency decimal toggle & symbols**: Added currency symbols and `server.currency.enableDecimalCurrency` (disabled by default; when disabled, fractional dynamic prices round up to integers).
+- **Smooth scrolling & F8 layout debug**: Added smooth pixel-based scrolling for the shop trade grid and item picker, and added sub-shop and trade-grid scrollbars to the F8 layout debugger.
+
+### Changed
+
+- Standardized on the 8×4 shop layout (removed the legacy 7×3 layout toggle) and updated the default GUI layout and textures (buttons, sliders, badges, complex trade panel, and trend arrows).
+- Improved 2×1 wide cell 3-item horizontal alignment, multi-currency price tooltips with line breaks, removed item slot frames in the trade popup, aligned the sub-shop scrollbar track height, and shifted the edit-mode delete button 1px left.
+- Updated addon and KubeJS APIs for multi-currency and dynamic pricing; QShop Sell Box and QShop Requester should be upgraded to 2.0.0 alongside QShop 2.0.0.
+
+### 中文
+
+- **多物品与多货币交易**：商店条目支持在支付侧与获得侧分别配置多种物品（最多 6 项）与多种货币，支持纯货币互换、多物品礼包以及可上下滚动的条目编辑界面（含命令购买）。
+- **动态价格系统**：支持阶梯 / 平滑价格波动曲线，按交易次数统计全服或单玩家累计交易量，新增涨跌趋势角标、编辑界面参数说明与手动「重置交易量」按钮。
+- **货币小数开关与符号**：支持货币符号显示，并在配置中新增 `server.currency.enableDecimalCurrency`（默认关闭，关闭时动态价格产生的小数向上取整）。
+- **平滑滚动与 F8 调试**：为商品网格与物品选择器添加平滑像素滚动，并将子商店滚动条与商品网格滚动条纳入 F8 布局调试。
+- **默认 8×4 布局与新材质**：统一采用 8×4 布局（移除 7×3 切换），更新默认界面布局与材质包；优化 2×1 宽格三物品水平摆放、多货币价格提示换行、交易弹窗去物品槽底框、子商店滑槽等高及编辑模式删除按钮左移 1px。
+
 ## 1.9.0 - 2026-12-04
 
 ### Added
