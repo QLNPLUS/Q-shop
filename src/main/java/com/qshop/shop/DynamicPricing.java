@@ -3,17 +3,22 @@ package com.qshop.shop;
 /**
  * 交易条目的动态定价配置(纯数据模型,客户端/服务端共用,无 Minecraft 运行时依赖)。
  *
- * <p>随着交易量累计,价格按阶梯({@link CurveMode#STEP})或指数({@link CurveMode#EXPONENTIAL})
- * 曲线动态变化,并钳制在 [{@link #minMultiplier}, {@link #maxMultiplier}] 之间;
- * 周期重置默认跟随条目的限购重置周期({@link ResetMode#FOLLOW_LIMIT})。</p>
+ * <p>支持三种模式:
+ * <ul>
+ *   <li>{@link CurveMode#STEP}: 线性阶梯,随累计交易次数按阶梯增减;</li>
+ *   <li>{@link CurveMode#EXPONENTIAL}: 平滑指数,随累计交易次数指数缩放;</li>
+ *   <li>{@link CurveMode#RANDOM}: 随机市场波动,按设定周期({@link RandomInterval})在上下限倍率区间内随机漫步并记录历史走势。</li>
+ * </ul></p>
  */
 public class DynamicPricing {
 
     public enum CurveMode {
-        /** 线性阶梯:每累计 stepVolume 个交易量,倍率线性增减 stepPercent% */
+        /** 线性阶梯:每累计 stepVolume 次交易,倍率线性增减 stepPercent% */
         STEP,
-        /** 平滑指数:每累计 stepVolume 个交易量,倍率按 (1 ± stepPercent%) 指数缩放 */
-        EXPONENTIAL;
+        /** 平滑指数:每累计 stepVolume 次交易,倍率按 (1 ± stepPercent%) 指数缩放 */
+        EXPONENTIAL,
+        /** 随机市场波动:按刷新周期在 [minMultiplier, maxMultiplier] 之间随机涨跌 */
+        RANDOM;
 
         public static CurveMode fromName(String name) {
             if (name == null) return STEP;
@@ -21,6 +26,32 @@ public class DynamicPricing {
                 return valueOf(name.trim().toUpperCase(java.util.Locale.ROOT));
             } catch (Exception e) {
                 return STEP;
+            }
+        }
+    }
+
+    public enum RandomInterval {
+        /** 每 1 个游戏小时(1000 ticks,约现实 50 秒) */
+        MINECRAFT_HOUR,
+        /** 每 1 个游戏日(24000 ticks,跟随主世界重置时刻) */
+        MINECRAFT_DAY,
+        /** 每现实 10 分钟 */
+        REAL_10M,
+        /** 每现实 30 分钟 */
+        REAL_30M,
+        /** 每现实 1 小时 */
+        REAL_1H,
+        /** 每现实 6 小时 */
+        REAL_6H,
+        /** 每现实 24 小时 */
+        REAL_24H;
+
+        public static RandomInterval fromName(String name) {
+            if (name == null) return MINECRAFT_DAY;
+            try {
+                return valueOf(name.trim().toUpperCase(java.util.Locale.ROOT));
+            } catch (Exception e) {
+                return MINECRAFT_DAY;
             }
         }
     }
@@ -42,11 +73,11 @@ public class DynamicPricing {
     }
 
     public enum Direction {
-        /** 自动:玩家付出货币(BUY)随交易量涨价,玩家获得货币(SELL)随交易量降价 */
+        /** 自动:玩家付出货币(BUY)随交易量涨价,玩家获得货币(SELL)随交易量降价;随机模式下为双向均衡波动 */
         AUTO,
-        /** 强制降价(越卖/越买越便宜) */
+        /** 强制降价(随机模式下偏跌波动) */
         DECREASE,
-        /** 强制涨价(越卖/越买越贵) */
+        /** 强制涨价(随机模式下偏涨波动) */
         INCREASE;
 
         public static Direction fromName(String name) {
@@ -60,17 +91,17 @@ public class DynamicPricing {
     }
 
     public enum CountBy {
-        /** 按物品总数累计(例如卖 50,000 个煤炭) */
+        /** 历史字段保留以兼容旧存档(当前统一按交易次数累计) */
         ITEMS,
         /** 按交易次数(单位)累计 */
         UNITS;
 
         public static CountBy fromName(String name) {
-            if (name == null) return ITEMS;
+            if (name == null) return UNITS;
             try {
                 return valueOf(name.trim().toUpperCase(java.util.Locale.ROOT));
             } catch (Exception e) {
-                return ITEMS;
+                return UNITS;
             }
         }
     }
@@ -98,19 +129,31 @@ public class DynamicPricing {
     public Scope scope = Scope.GLOBAL;
     public Direction direction = Direction.AUTO;
     public CountBy countBy = CountBy.UNITS;
-    /** 每变化一个步长所需的累计交易量(物品数或交易次数) */
+    /** 每变化一个步长所需的累计交易次数(仅 STEP / EXPONENTIAL 使用) */
     public long stepVolume = 1000L;
-    /** 每步长变化百分比(如 5.0 表示 5%) */
+    /** 每步长变化百分比 / 随机模式下单次最大涨跌幅百分比(如 15.0 表示 ±15%) */
     public double stepPercent = 5.0D;
-    /** 最低倍率下限(如 0.1 表示最低降到原价 10%) */
+    /** 最低倍率下限(如 0.5 表示最低降到原价 50%) */
     public double minMultiplier = 0.1D;
-    /** 最高倍率上限(如 5.0 表示最高涨到原价 500%) */
+    /** 最高倍率上限(如 2.0 表示最高涨到原价 200%) */
     public double maxMultiplier = 5.0D;
-    /** 交易量重置周期 */
+    /** 交易量重置周期(STEP / EXPONENTIAL) */
     public ResetMode reset = ResetMode.FOLLOW_LIMIT;
+    /** 随机市场行情刷新周期(RANDOM) */
+    public RandomInterval randomInterval = RandomInterval.MINECRAFT_DAY;
+
+    public boolean isRandomMode() {
+        return enabled && mode == CurveMode.RANDOM;
+    }
 
     public boolean isActive() {
-        return enabled && stepVolume > 0L && Double.isFinite(stepPercent) && stepPercent > 0D;
+        if (!enabled || !Double.isFinite(stepPercent) || stepPercent <= 0D) {
+            return false;
+        }
+        if (mode == CurveMode.RANDOM) {
+            return maxMultiplier > minMultiplier + 1e-6D;
+        }
+        return stepVolume > 0L;
     }
 
     /** 校验并钳制所有字段到合法范围。 */
@@ -120,6 +163,7 @@ public class DynamicPricing {
         if (direction == null) direction = Direction.AUTO;
         if (countBy == null) countBy = CountBy.UNITS;
         if (reset == null) reset = ResetMode.FOLLOW_LIMIT;
+        if (randomInterval == null) randomInterval = RandomInterval.MINECRAFT_DAY;
         if (stepVolume < 1L) stepVolume = 1L;
         if (!Double.isFinite(stepPercent) || stepPercent < 0D) stepPercent = 0D;
         if (stepPercent > 1000D) stepPercent = 1000D;
@@ -149,12 +193,13 @@ public class DynamicPricing {
         c.mode = mode == null ? CurveMode.STEP : mode;
         c.scope = scope == null ? Scope.GLOBAL : scope;
         c.direction = direction == null ? Direction.AUTO : direction;
-        c.countBy = countBy == null ? CountBy.ITEMS : countBy;
+        c.countBy = countBy == null ? CountBy.UNITS : countBy;
         c.stepVolume = stepVolume;
         c.stepPercent = stepPercent;
         c.minMultiplier = minMultiplier;
         c.maxMultiplier = maxMultiplier;
         c.reset = reset == null ? ResetMode.FOLLOW_LIMIT : reset;
+        c.randomInterval = randomInterval == null ? RandomInterval.MINECRAFT_DAY : randomInterval;
         c.sanitize();
         return c;
     }

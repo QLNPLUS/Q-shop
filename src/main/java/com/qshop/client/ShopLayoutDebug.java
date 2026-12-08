@@ -40,13 +40,29 @@ public final class ShopLayoutDebug {
     private static final EnumMap<PickerWidget, Position> PICKER_POSITIONS = new EnumMap<>(PickerWidget.class);
     private static final EnumMap<TabWidget, Position> DEFAULT_TAB_POSITIONS = defaultTabPositions();
     private static final EnumMap<TabWidget, Position> TAB_POSITIONS = new EnumMap<>(TabWidget.class);
+    private static final EnumMap<TradePopupWidget, Position> DEFAULT_TRADE_POPUP_POSITIONS = defaultTradePopupPositions();
+    private static final EnumMap<TradePopupWidget, Position> TRADE_POPUP_POSITIONS = new EnumMap<>(TradePopupWidget.class);
+    private static final EnumMap<TradeChartPopupWidget, Position> DEFAULT_TRADE_CHART_POPUP_POSITIONS = defaultTradeChartPopupPositions();
+    private static final EnumMap<TradeChartPopupWidget, Position> TRADE_CHART_POPUP_POSITIONS = new EnumMap<>(TradeChartPopupWidget.class);
     private static Widget selected = Widget.GRID;
     private static TradeWidget selectedTrade = TradeWidget.PANEL;
     private static PickerWidget selectedPicker = PickerWidget.PANEL;
     private static TabWidget selectedTab = TabWidget.PANEL;
+    private static TradePopupWidget selectedTradePopup = TradePopupWidget.PANEL;
+    private static TradeChartPopupWidget selectedTradeChartPopup = TradeChartPopupWidget.PANEL;
     private static Layout activeLayout = Layout.WIDE;
     private static DebugScreen activeScreen = DebugScreen.SHOP;
+    private static final int DEFAULT_CHART_UP = 0xFF4D4F;
+    private static final int DEFAULT_CHART_DOWN = 0x3FD968;
+    private static final int DEFAULT_CHART_FLAT = 0xC8CED8;
+    private static final int DEFAULT_CHART_GRID = 0x343944;
+    private static final int DEFAULT_CHART_BASELINE = 0xE5B84B;
     private static int styleFadeColor = -1;
+    private static int styleChartUpColor = -1;
+    private static int styleChartDownColor = -1;
+    private static int styleChartFlatColor = -1;
+    private static int styleChartGridColor = -1;
+    private static int styleChartBaselineColor = -1;
     private static boolean enabled;
     private static boolean loaded;
 
@@ -57,11 +73,12 @@ public final class ShopLayoutDebug {
     public enum DebugScreen {
         SHOP("Shop"),
         /**
-         * 交易悬浮窗。它是 ShopScreen 内部的浮层而不是独立 Screen,因此不会交给
-         * {@link #beginScreen(DebugScreen)} —— 浮层打开/关闭时改写 activeScreen 会污染宿主
-         * 界面的偏移表。这里登记它只为让名字与 SCREENS.md 对得上。
+         * 普通交易悬浮窗(无走势图)。作为 ShopScreen 内部浮层,打开时通过
+         * {@link #setTradePopupScreen(DebugScreen)} 临时切换 F8 调试目标,关闭后回到主商店。
          */
         TRADE_POPUP("Trade popup"),
+        /** 带价格走势图的交易悬浮窗(左侧走势图 + 右侧交易窗独立偏移)。 */
+        TRADE_POPUP_CHART("Trade popup (chart)"),
         TRADE_SETTINGS("Trade settings"),
         ITEM_PICKER("Item browser"),
         TAB_SETTINGS("Tab settings"),
@@ -199,6 +216,63 @@ public final class ShopLayoutDebug {
         }
     }
 
+    public enum TradePopupWidget {
+        PANEL("Trade panel"),
+        HEADER("Header"),
+        CONTENT("Items & currencies"),
+        LIMIT_INFO("Limit & max info"),
+        QUANTITY_BOX("Quantity input"),
+        SLIDER_ROW("Slider & step/max"),
+        ACTION_BUTTONS("Trade & cancel buttons");
+
+        private final String label;
+
+        TradePopupWidget(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
+    public enum TradeChartPopupWidget {
+        PANEL("Trade panel"),
+        HEADER("Header"),
+        CONTENT("Items & currencies"),
+        LIMIT_INFO("Limit & max info"),
+        QUANTITY_BOX("Quantity input"),
+        SLIDER_ROW("Slider & step/max"),
+        ACTION_BUTTONS("Trade & cancel buttons"),
+        CHART_PANEL("Chart panel"),
+        CHART_HEADER("Chart header"),
+        CHART_PLOT("Chart plot area"),
+        CHART_STATS("Chart stats box"),
+        CHART_FOOTER("Chart footer");
+
+        private final String label;
+
+        TradeChartPopupWidget(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public static TradeChartPopupWidget fromBase(TradePopupWidget base) {
+            return switch (base) {
+                case PANEL -> PANEL;
+                case HEADER -> HEADER;
+                case CONTENT -> CONTENT;
+                case LIMIT_INFO -> LIMIT_INFO;
+                case QUANTITY_BOX -> QUANTITY_BOX;
+                case SLIDER_ROW -> SLIDER_ROW;
+                case ACTION_BUTTONS -> ACTION_BUTTONS;
+            };
+        }
+    }
+
     private ShopLayoutDebug() {
     }
 
@@ -220,6 +294,19 @@ public final class ShopLayoutDebug {
         activeScreen = DebugScreen.SHOP;
         activeLayout = Layout.from(wideLayout);
         load();
+    }
+
+    /**
+     * 在 ShopScreen 内打开/关闭交易浮层时切换 F8 调试上下文(普通交易 / 带走势图交易 / 返回主商店)。
+     * 不清空已加载缓存,也不影响主商店的 activeLayout。
+     */
+    public static void setTradePopupScreen(DebugScreen popupScreen) {
+        load();
+        if (popupScreen == DebugScreen.TRADE_POPUP || popupScreen == DebugScreen.TRADE_POPUP_CHART) {
+            activeScreen = popupScreen;
+        } else {
+            activeScreen = DebugScreen.SHOP;
+        }
     }
 
     public static boolean isEnabled() {
@@ -255,9 +342,27 @@ public final class ShopLayoutDebug {
         return selectedTab;
     }
 
+    public static TradePopupWidget selectedTradePopup() {
+        return selectedTradePopup;
+    }
+
+    public static TradeChartPopupWidget selectedTradeChartPopup() {
+        return selectedTradeChartPopup;
+    }
+
     public static void selectNext(boolean reverse) {
         int direction = reverse ? -1 : 1;
         switch (activeScreen) {
+            case TRADE_POPUP -> {
+                TradePopupWidget[] widgets = TradePopupWidget.values();
+                int index = selectedTradePopup.ordinal();
+                selectedTradePopup = widgets[Math.floorMod(index + direction, widgets.length)];
+            }
+            case TRADE_POPUP_CHART -> {
+                TradeChartPopupWidget[] widgets = TradeChartPopupWidget.values();
+                int index = selectedTradeChartPopup.ordinal();
+                selectedTradeChartPopup = widgets[Math.floorMod(index + direction, widgets.length)];
+            }
             case TRADE_SETTINGS -> {
                 TradeWidget[] widgets = TradeWidget.values();
                 int index = selectedTrade.ordinal();
@@ -316,10 +421,64 @@ public final class ShopLayoutDebug {
         return normalY + position(widget).y();
     }
 
+    public static int x(TradePopupWidget widget, int normalX) {
+        return normalX + position(widget).x();
+    }
+
+    public static int y(TradePopupWidget widget, int normalY) {
+        return normalY + position(widget).y();
+    }
+
+    public static int x(TradeChartPopupWidget widget, int normalX) {
+        return normalX + position(widget).x();
+    }
+
+    public static int y(TradeChartPopupWidget widget, int normalY) {
+        return normalY + position(widget).y();
+    }
+
+    public static int tradePopupX(boolean withChart, TradePopupWidget widget, int normalX) {
+        return withChart ? x(TradeChartPopupWidget.fromBase(widget), normalX) : x(widget, normalX);
+    }
+
+    public static int tradePopupY(boolean withChart, TradePopupWidget widget, int normalY) {
+        return withChart ? y(TradeChartPopupWidget.fromBase(widget), normalY) : y(widget, normalY);
+    }
+
     /** Resource-pack theme color for the tab fade masks, with the client config as fallback. */
     public static int fadeColor() {
         load();
         return styleFadeColor >= 0 ? styleFadeColor : QShopCommonConfig.fadeColor();
+    }
+
+    /** 价格走势图上涨线条颜色(默认红色 #FF4D4F,可在材质包 assets/qshop/style.json colors.chart_up 覆盖)。 */
+    public static int chartUpColor() {
+        load();
+        return styleChartUpColor >= 0 ? styleChartUpColor : DEFAULT_CHART_UP;
+    }
+
+    /** 价格走势图下跌线条颜色(默认绿色 #3FD968,可在材质包 assets/qshop/style.json colors.chart_down 覆盖)。 */
+    public static int chartDownColor() {
+        load();
+        return styleChartDownColor >= 0 ? styleChartDownColor : DEFAULT_CHART_DOWN;
+    }
+
+    /** 价格走势图持平线条颜色(默认灰白 #C8CED8,可在 colors.chart_flat 覆盖)。 */
+    public static int chartFlatColor() {
+        load();
+        return styleChartFlatColor >= 0 ? styleChartFlatColor : DEFAULT_CHART_FLAT;
+    }
+
+    /** 价格走势图辅助网格颜色(默认 #343944,可在 colors.chart_grid 覆盖)。 */
+    public static int chartGridColor() {
+        load();
+        return styleChartGridColor >= 0 ? styleChartGridColor : DEFAULT_CHART_GRID;
+    }
+
+    /** 价格走势图 100% 基准线颜色(默认 #E5B84B,可在 colors.chart_baseline 覆盖)。 */
+    public static int chartBaselineColor() {
+        load();
+        return styleChartBaselineColor >= 0 ? styleChartBaselineColor : DEFAULT_CHART_BASELINE;
     }
 
     public static void moveSelected(int dx, int dy) {
@@ -327,6 +486,16 @@ public final class ShopLayoutDebug {
             return;
         }
         switch (activeScreen) {
+            case TRADE_POPUP -> {
+                Position current = position(selectedTradePopup);
+                TRADE_POPUP_POSITIONS.put(selectedTradePopup,
+                        new Position(clamp(current.x() + dx), clamp(current.y() + dy)));
+            }
+            case TRADE_POPUP_CHART -> {
+                Position current = position(selectedTradeChartPopup);
+                TRADE_CHART_POPUP_POSITIONS.put(selectedTradeChartPopup,
+                        new Position(clamp(current.x() + dx), clamp(current.y() + dy)));
+            }
             case TRADE_SETTINGS -> {
                 Position current = position(selectedTrade);
                 TRADE_POSITIONS.put(selectedTrade,
@@ -399,8 +568,20 @@ public final class ShopLayoutDebug {
                 DEFAULT_TAB_POSITIONS.getOrDefault(widget, new Position(0, 0)));
     }
 
+    private static Position position(TradePopupWidget widget) {
+        return TRADE_POPUP_POSITIONS.getOrDefault(widget,
+                DEFAULT_TRADE_POPUP_POSITIONS.getOrDefault(widget, new Position(0, 0)));
+    }
+
+    private static Position position(TradeChartPopupWidget widget) {
+        return TRADE_CHART_POPUP_POSITIONS.getOrDefault(widget,
+                DEFAULT_TRADE_CHART_POPUP_POSITIONS.getOrDefault(widget, new Position(0, 0)));
+    }
+
     private static Position selectedPosition() {
         return switch (activeScreen) {
+            case TRADE_POPUP -> position(selectedTradePopup);
+            case TRADE_POPUP_CHART -> position(selectedTradeChartPopup);
             case TRADE_SETTINGS -> position(selectedTrade);
             case ITEM_PICKER -> position(selectedPicker);
             case TAB_SETTINGS -> position(selectedTab);
@@ -410,6 +591,8 @@ public final class ShopLayoutDebug {
 
     private static String selectedLabel() {
         return switch (activeScreen) {
+            case TRADE_POPUP -> selectedTradePopup.label();
+            case TRADE_POPUP_CHART -> selectedTradeChartPopup.label();
             case TRADE_SETTINGS -> selectedTrade.label();
             case ITEM_PICKER -> selectedPicker.label();
             case TAB_SETTINGS -> selectedTab.label();
@@ -490,6 +673,24 @@ public final class ShopLayoutDebug {
         return positions;
     }
 
+    private static EnumMap<TradePopupWidget, Position> defaultTradePopupPositions() {
+        EnumMap<TradePopupWidget, Position> positions = new EnumMap<>(TradePopupWidget.class);
+        for (TradePopupWidget widget : TradePopupWidget.values()) {
+            positions.put(widget, new Position(0, 0));
+        }
+        return positions;
+    }
+
+    private static EnumMap<TradeChartPopupWidget, Position> defaultTradeChartPopupPositions() {
+        EnumMap<TradeChartPopupWidget, Position> positions = new EnumMap<>(TradeChartPopupWidget.class);
+        for (TradeChartPopupWidget widget : TradeChartPopupWidget.values()) {
+            positions.put(widget, new Position(0, 0));
+        }
+        positions.put(TradeChartPopupWidget.PANEL, new Position(4, 0));
+        positions.put(TradeChartPopupWidget.CHART_PANEL, new Position(2, 0));
+        return positions;
+    }
+
     private static int clamp(int value) {
         return Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, value));
     }
@@ -509,7 +710,14 @@ public final class ShopLayoutDebug {
         TRADE_POSITIONS.clear();
         PICKER_POSITIONS.clear();
         TAB_POSITIONS.clear();
+        TRADE_POPUP_POSITIONS.clear();
+        TRADE_CHART_POPUP_POSITIONS.clear();
         styleFadeColor = -1;
+        styleChartUpColor = -1;
+        styleChartDownColor = -1;
+        styleChartFlatColor = -1;
+        styleChartGridColor = -1;
+        styleChartBaselineColor = -1;
         loadResourcePackStyle();
         loadLocalLayout();
     }
@@ -582,6 +790,14 @@ public final class ShopLayoutDebug {
             JsonElement tab = screens.get("tab_settings");
             if (tab != null && tab.isJsonObject()) {
                 readTabWidgets(tab.getAsJsonObject().getAsJsonObject("widgets"));
+            }
+            JsonElement tradePopup = screens.get("trade_popup");
+            if (tradePopup != null && tradePopup.isJsonObject()) {
+                readTradePopupWidgets(tradePopup.getAsJsonObject().getAsJsonObject("widgets"));
+            }
+            JsonElement tradePopupChart = screens.get("trade_popup_chart");
+            if (tradePopupChart != null && tradePopupChart.isJsonObject()) {
+                readTradeChartPopupWidgets(tradePopupChart.getAsJsonObject().getAsJsonObject("widgets"));
             }
         }
     }
@@ -656,6 +872,26 @@ public final class ShopLayoutDebug {
         if (parsed != null) {
             styleFadeColor = parsed;
         }
+        Integer chartUp = readColor(colors.get("chart_up"));
+        if (chartUp != null) {
+            styleChartUpColor = chartUp;
+        }
+        Integer chartDown = readColor(colors.get("chart_down"));
+        if (chartDown != null) {
+            styleChartDownColor = chartDown;
+        }
+        Integer chartFlat = readColor(colors.get("chart_flat"));
+        if (chartFlat != null) {
+            styleChartFlatColor = chartFlat;
+        }
+        Integer chartGrid = readColor(colors.get("chart_grid"));
+        if (chartGrid != null) {
+            styleChartGridColor = chartGrid;
+        }
+        Integer chartBaseline = readColor(colors.get("chart_baseline"));
+        if (chartBaseline != null) {
+            styleChartBaselineColor = chartBaseline;
+        }
     }
 
     private static Integer readColor(JsonElement value) {
@@ -698,6 +934,34 @@ public final class ShopLayoutDebug {
         }
     }
 
+    private static void readTradePopupWidgets(JsonObject widgets) {
+        if (widgets == null) {
+            return;
+        }
+        for (TradePopupWidget widget : TradePopupWidget.values()) {
+            JsonElement raw = widgets.get(widget.name().toLowerCase(Locale.ROOT));
+            if (raw != null && raw.isJsonObject()) {
+                JsonObject value = raw.getAsJsonObject();
+                TRADE_POPUP_POSITIONS.put(widget,
+                        new Position(clamp(readInt(value, "x")), clamp(readInt(value, "y"))));
+            }
+        }
+    }
+
+    private static void readTradeChartPopupWidgets(JsonObject widgets) {
+        if (widgets == null) {
+            return;
+        }
+        for (TradeChartPopupWidget widget : TradeChartPopupWidget.values()) {
+            JsonElement raw = widgets.get(widget.name().toLowerCase(Locale.ROOT));
+            if (raw != null && raw.isJsonObject()) {
+                JsonObject value = raw.getAsJsonObject();
+                TRADE_CHART_POPUP_POSITIONS.put(widget,
+                        new Position(clamp(readInt(value, "x")), clamp(readInt(value, "y"))));
+            }
+        }
+    }
+
     private static void save() {
         JsonObject root = new JsonObject();
         root.addProperty("version", 3);
@@ -723,6 +987,9 @@ public final class ShopLayoutDebug {
         screens.add("trade_settings", saveTradeWidgets("Trade settings", TRADE_POSITIONS, DEFAULT_TRADE_POSITIONS));
         screens.add("item_picker", savePickerWidgets("Item browser", PICKER_POSITIONS, DEFAULT_PICKER_POSITIONS));
         screens.add("tab_settings", saveTabWidgets("Tab settings", TAB_POSITIONS, DEFAULT_TAB_POSITIONS));
+        screens.add("trade_popup", saveTradePopupWidgets("Trade popup", TRADE_POPUP_POSITIONS, DEFAULT_TRADE_POPUP_POSITIONS));
+        screens.add("trade_popup_chart", saveTradeChartPopupWidgets("Trade popup (chart)",
+                TRADE_CHART_POPUP_POSITIONS, DEFAULT_TRADE_CHART_POPUP_POSITIONS));
         root.add("screens", screens);
         Path file = file();
         try {
@@ -770,6 +1037,34 @@ public final class ShopLayoutDebug {
         screen.addProperty("label", label);
         JsonObject widgets = new JsonObject();
         for (TabWidget widget : TabWidget.values()) {
+            Position position = positions.getOrDefault(widget, defaults.getOrDefault(widget, new Position(0, 0)));
+            widgets.add(widget.name().toLowerCase(Locale.ROOT), positionJson(position));
+        }
+        screen.add("widgets", widgets);
+        return screen;
+    }
+
+    private static JsonObject saveTradePopupWidgets(String label,
+                                                    EnumMap<TradePopupWidget, Position> positions,
+                                                    EnumMap<TradePopupWidget, Position> defaults) {
+        JsonObject screen = new JsonObject();
+        screen.addProperty("label", label);
+        JsonObject widgets = new JsonObject();
+        for (TradePopupWidget widget : TradePopupWidget.values()) {
+            Position position = positions.getOrDefault(widget, defaults.getOrDefault(widget, new Position(0, 0)));
+            widgets.add(widget.name().toLowerCase(Locale.ROOT), positionJson(position));
+        }
+        screen.add("widgets", widgets);
+        return screen;
+    }
+
+    private static JsonObject saveTradeChartPopupWidgets(String label,
+                                                         EnumMap<TradeChartPopupWidget, Position> positions,
+                                                         EnumMap<TradeChartPopupWidget, Position> defaults) {
+        JsonObject screen = new JsonObject();
+        screen.addProperty("label", label);
+        JsonObject widgets = new JsonObject();
+        for (TradeChartPopupWidget widget : TradeChartPopupWidget.values()) {
             Position position = positions.getOrDefault(widget, defaults.getOrDefault(widget, new Position(0, 0)));
             widgets.add(widget.name().toLowerCase(Locale.ROOT), positionJson(position));
         }

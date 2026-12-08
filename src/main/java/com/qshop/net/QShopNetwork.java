@@ -15,8 +15,8 @@ import java.util.Optional;
  */
 public final class QShopNetwork {
 
-    // Payloads changed with fractional currency, dynamic pricing, and dynamic volume reset packet.
-    private static final String PROTOCOL_VERSION = "3";
+    // Payloads changed with random market fluctuation and price history chart sync.
+    private static final String PROTOCOL_VERSION = "4";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(QShopMod.MODID, "main"),

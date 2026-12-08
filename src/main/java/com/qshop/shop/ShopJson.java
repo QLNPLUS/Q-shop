@@ -193,6 +193,7 @@ public final class ShopJson {
             dp.addProperty("minMultiplier", e.dynamicPricing.minMultiplier);
             dp.addProperty("maxMultiplier", e.dynamicPricing.maxMultiplier);
             dp.addProperty("reset", e.dynamicPricing.reset.name());
+            dp.addProperty("randomInterval", e.dynamicPricing.randomInterval.name());
             o.add("dynamicPricing", dp);
         }
         if (!e.commands.isEmpty()) {
@@ -324,6 +325,7 @@ public final class ShopJson {
             if (dp.has("minMultiplier")) cfg.minMultiplier = dp.get("minMultiplier").getAsDouble();
             if (dp.has("maxMultiplier")) cfg.maxMultiplier = dp.get("maxMultiplier").getAsDouble();
             if (dp.has("reset")) cfg.reset = DynamicPricing.ResetMode.fromName(dp.get("reset").getAsString());
+            if (dp.has("randomInterval")) cfg.randomInterval = DynamicPricing.RandomInterval.fromName(dp.get("randomInterval").getAsString());
             cfg.sanitize();
             e.dynamicPricing = cfg;
         }
