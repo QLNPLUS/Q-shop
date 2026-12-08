@@ -158,6 +158,8 @@ public class ShopScreen extends QShopScreen {
     // ---- 交易悬浮窗(统一 200×174 面板,全部单物品/多物品/指令交易共用一套界面) ----
     private static final int TRADE_W = 200;
     private static final int TRADE_H = 174;
+    private static final int CHART_W = 124;
+    private static final int CHART_GAP = 2;
     private static final int TRADE_STEP_BUTTON_W = 32;
     private static final int TRADE_MAX_BUTTON_W = 28;
     private static final int TRADE_STEP_BUTTON_GAP = 4;
@@ -171,11 +173,13 @@ public class ShopScreen extends QShopScreen {
     private int tradeStep = 1;
     private boolean tradeSyncing = false;
     private boolean overlayPointerCapture = false;
+    private List<Component> chartHoverTooltip = null;
     private EditBox tradeUnitsBox;
     private QSlider tradeSlider;
     private QButton tradeStepButton;
     private QButton tradeMaxButton;
     private QButton tradeConfirmButton;
+    private QButton tradeCancelButton;
     private final List<AbstractWidget> tradeWidgets = new ArrayList<>();
 
     // ---- 商店搜索 ----
@@ -390,7 +394,8 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int searchButtonX() {
-        return ShopLayoutDebug.x(ShopLayoutDebug.Widget.SEARCH_BUTTON, left + panelWidth() - 56);
+        // 布局切换按钮已移除,搜索/编辑/添加按钮整体右移 12px 补齐空位
+        return ShopLayoutDebug.x(ShopLayoutDebug.Widget.SEARCH_BUTTON, left + panelWidth() - 44);
     }
 
     private int searchButtonY() {
@@ -418,7 +423,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int addButtonX() {
-        return ShopLayoutDebug.x(ShopLayoutDebug.Widget.ADD_BUTTON, left + panelWidth() - 92);
+        return ShopLayoutDebug.x(ShopLayoutDebug.Widget.ADD_BUTTON, left + panelWidth() - 80);
     }
 
     private int addButtonY() {
@@ -426,7 +431,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int editButtonX() {
-        return ShopLayoutDebug.x(ShopLayoutDebug.Widget.EDIT_BUTTON, left + panelWidth() - 74);
+        return ShopLayoutDebug.x(ShopLayoutDebug.Widget.EDIT_BUTTON, left + panelWidth() - 62);
     }
 
     private int editButtonY() {
@@ -650,12 +655,17 @@ public class ShopScreen extends QShopScreen {
             drawTradePanel(g, mouseX, mouseY);
             extractWidgetRenderStates(g, mouseX, mouseY, partialTick, true);
             if (menuIndex < 0 && tabMenuIndex < 0) {
+                boolean showedIconTip = false;
                 for (PopupIconHit hit : popupIconHits) {
                     if (mouseX >= hit.x && mouseX <= hit.x + hit.w
                             && mouseY >= hit.y && mouseY <= hit.y + hit.h) {
                         renderQShopTooltip(g, hit.stack);
+                        showedIconTip = true;
                         break;
                     }
+                }
+                if (!showedIconTip && chartHoverTooltip != null && !chartHoverTooltip.isEmpty()) {
+                    renderQShopTooltip(g, chartHoverTooltip);
                 }
             }
             g.pose().popMatrix();
@@ -682,80 +692,214 @@ public class ShopScreen extends QShopScreen {
         if (!ShopLayoutDebug.isEnabled()) {
             return;
         }
-        ShopLayoutDebug.Widget widget = ShopLayoutDebug.selected();
+        syncTradeDebugScreen();
         int x;
         int y;
         int w;
         int h;
-        switch (widget) {
-            case PANEL -> {
-                x = panelX();
-                y = panelY();
-                w = panelWidth();
-                h = GUI_H;
+        if (tradeIndex >= 0) {
+            boolean withChart = hasTradePriceChart();
+            if (withChart) {
+                ShopLayoutDebug.TradeChartPopupWidget cw = ShopLayoutDebug.selectedTradeChartPopup();
+                switch (cw) {
+                    case PANEL -> {
+                        x = tradePanelX();
+                        y = tradePanelY();
+                        w = tradePanelW();
+                        h = tradePanelH();
+                    }
+                    case HEADER -> {
+                        x = tradeHeaderX();
+                        y = tradeHeaderY();
+                        w = tradePanelW() - 12;
+                        h = 16;
+                    }
+                    case CONTENT -> {
+                        x = tradeContentX();
+                        y = tradeContentY();
+                        w = tradePanelW() - 20;
+                        h = 62;
+                    }
+                    case LIMIT_INFO -> {
+                        x = tradeLimitX();
+                        y = tradeLimitY();
+                        w = tradePanelW() - 16;
+                        h = 20;
+                    }
+                    case QUANTITY_BOX -> {
+                        x = tradeQtyBoxX();
+                        y = tradeQtyBoxY();
+                        w = 60;
+                        h = 12;
+                    }
+                    case SLIDER_ROW -> {
+                        x = tradeSliderRowX();
+                        y = tradeSliderRowY();
+                        w = tradePanelW() - 16;
+                        h = 14;
+                    }
+                    case ACTION_BUTTONS -> {
+                        x = tradeActionRowX();
+                        y = tradeActionRowY();
+                        w = tradePanelW() - 20;
+                        h = 16;
+                    }
+                    case CHART_PANEL -> {
+                        x = tradeChartX();
+                        y = tradeChartY();
+                        w = CHART_W;
+                        h = tradePanelH();
+                    }
+                    case CHART_HEADER -> {
+                        x = tradeChartHeaderX();
+                        y = tradeChartHeaderY();
+                        w = CHART_W - 14;
+                        h = 10;
+                    }
+                    case CHART_PLOT -> {
+                        x = tradeChartPlotX();
+                        y = tradeChartPlotY();
+                        w = 110;
+                        h = 95;
+                    }
+                    case CHART_STATS -> {
+                        x = tradeChartStatsX();
+                        y = tradeChartStatsY();
+                        w = CHART_W - 18;
+                        h = 20;
+                    }
+                    case CHART_FOOTER -> {
+                        x = tradeChartFooterX();
+                        y = tradeChartFooterY();
+                        w = CHART_W - 12;
+                        h = 16;
+                    }
+                    default -> {
+                        return;
+                    }
+                }
+            } else {
+                ShopLayoutDebug.TradePopupWidget tw = ShopLayoutDebug.selectedTradePopup();
+                switch (tw) {
+                    case PANEL -> {
+                        x = tradePanelX();
+                        y = tradePanelY();
+                        w = tradePanelW();
+                        h = tradePanelH();
+                    }
+                    case HEADER -> {
+                        x = tradeHeaderX();
+                        y = tradeHeaderY();
+                        w = tradePanelW() - 12;
+                        h = 16;
+                    }
+                    case CONTENT -> {
+                        x = tradeContentX();
+                        y = tradeContentY();
+                        w = tradePanelW() - 20;
+                        h = 62;
+                    }
+                    case LIMIT_INFO -> {
+                        x = tradeLimitX();
+                        y = tradeLimitY();
+                        w = tradePanelW() - 16;
+                        h = 20;
+                    }
+                    case QUANTITY_BOX -> {
+                        x = tradeQtyBoxX();
+                        y = tradeQtyBoxY();
+                        w = 60;
+                        h = 12;
+                    }
+                    case SLIDER_ROW -> {
+                        x = tradeSliderRowX();
+                        y = tradeSliderRowY();
+                        w = tradePanelW() - 16;
+                        h = 14;
+                    }
+                    case ACTION_BUTTONS -> {
+                        x = tradeActionRowX();
+                        y = tradeActionRowY();
+                        w = tradePanelW() - 20;
+                        h = 16;
+                    }
+                    default -> {
+                        return;
+                    }
+                }
             }
-            case TAB_BAR -> {
-                x = tabBarX();
-                y = tabBarY();
-                w = TAB_BAR_W;
-                h = GUI_H;
-            }
-            case TAB_SCROLLBAR -> {
-                x = tabScrollbarX() - 1;
-                y = tabScrollbarY();
-                w = 5;
-                h = TAB_LIST_H;
-            }
-            case GRID -> {
-                x = gridX();
-                y = gridY();
-                w = cols * stepX;
-                h = gridViewportHeight();
-            }
-            case GRID_SCROLLBAR -> {
-                x = gridScrollbarX() - 1;
-                y = gridScrollbarY();
-                w = 5;
-                h = gridViewportHeight();
-            }
-            case ADD_BUTTON -> {
-                x = addButtonX();
-                y = addButtonY();
-                w = 16;
-                h = 16;
-            }
-            case EDIT_BUTTON -> {
-                x = editButtonX();
-                y = editButtonY();
-                w = 16;
-                h = 16;
-            }
-            case SEARCH_BOX -> {
-                x = searchBoxX();
-                y = searchBoxY();
-                w = searchBoxWidth();
-                h = SEARCH_BOX_H;
-            }
-            case SEARCH_BUTTON -> {
-                x = searchButtonX();
-                y = searchButtonY();
-                w = SEARCH_BUTTON_SIZE;
-                h = SEARCH_BUTTON_SIZE;
-            }
-            case LAYOUT_BUTTON -> {
-                x = layoutButtonX();
-                y = layoutButtonY();
-                w = 16;
-                h = 16;
-            }
-            case CLOSE_BUTTON -> {
-                x = closeButtonX();
-                y = closeButtonY();
-                w = 12;
-                h = 12;
-            }
-            default -> {
-                return;
+        } else {
+            ShopLayoutDebug.Widget widget = ShopLayoutDebug.selected();
+            switch (widget) {
+                case PANEL -> {
+                    x = panelX();
+                    y = panelY();
+                    w = panelWidth();
+                    h = GUI_H;
+                }
+                case TAB_BAR -> {
+                    x = tabBarX();
+                    y = tabBarY();
+                    w = TAB_BAR_W;
+                    h = GUI_H;
+                }
+                case TAB_SCROLLBAR -> {
+                    x = tabScrollbarX() - 1;
+                    y = tabScrollbarY();
+                    w = 5;
+                    h = TAB_LIST_H;
+                }
+                case GRID -> {
+                    x = gridX();
+                    y = gridY();
+                    w = cols * stepX;
+                    h = gridViewportHeight();
+                }
+                case GRID_SCROLLBAR -> {
+                    x = gridScrollbarX() - 1;
+                    y = gridScrollbarY();
+                    w = 5;
+                    h = gridViewportHeight();
+                }
+                case ADD_BUTTON -> {
+                    x = addButtonX();
+                    y = addButtonY();
+                    w = 16;
+                    h = 16;
+                }
+                case EDIT_BUTTON -> {
+                    x = editButtonX();
+                    y = editButtonY();
+                    w = 16;
+                    h = 16;
+                }
+                case SEARCH_BOX -> {
+                    x = searchBoxX();
+                    y = searchBoxY();
+                    w = searchBoxWidth();
+                    h = SEARCH_BOX_H;
+                }
+                case SEARCH_BUTTON -> {
+                    x = searchButtonX();
+                    y = searchButtonY();
+                    w = SEARCH_BUTTON_SIZE;
+                    h = SEARCH_BUTTON_SIZE;
+                }
+                case LAYOUT_BUTTON -> {
+                    x = layoutButtonX();
+                    y = layoutButtonY();
+                    w = 16;
+                    h = 16;
+                }
+                case CLOSE_BUTTON -> {
+                    x = closeButtonX();
+                    y = closeButtonY();
+                    w = 12;
+                    h = 12;
+                }
+                default -> {
+                    return;
+                }
             }
         }
         g.pose().pushMatrix();
@@ -1714,7 +1858,7 @@ public class ShopScreen extends QShopScreen {
             return 0;
         }
         int sign = e.dynamicPricing.effectiveSign(isPaySide);
-        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume);
+        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume, e.dynamicMarketMultiplier);
         if (Math.abs(mult - 1.0D) <= 0.0005D) {
             return 0;
         }
@@ -1748,10 +1892,11 @@ public class ShopScreen extends QShopScreen {
         }
         int sign = e.dynamicPricing.effectiveSign(isPaySide);
         if (units <= 1) {
-            return DynamicPricingMath.currentUnitPrice(ca.amount(), dec, e.dynamicPricing, sign, e.dynamicVolume);
+            return DynamicPricingMath.currentUnitPrice(ca.amount(), dec, e.dynamicPricing, sign,
+                    e.dynamicVolume, e.dynamicMarketMultiplier);
         }
         return DynamicPricingMath.totalAmount(ca.amount(), dec, e.dynamicPricing, sign,
-                e.dynamicVolume, units, entryVolumePerUnit(e));
+                e.dynamicVolume, units, entryVolumePerUnit(e), e.dynamicMarketMultiplier);
     }
 
     private Component dynamicMultiplierBadge(ClientShopEntry e, boolean isPaySide) {
@@ -1759,14 +1904,13 @@ public class ShopScreen extends QShopScreen {
             return null;
         }
         int sign = e.dynamicPricing.effectiveSign(isPaySide);
-        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume);
+        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume, e.dynamicMarketMultiplier);
         String pct = CurrencyMath.formatNumber(mult * 100.0D, 1) + "%";
         if (Math.abs(mult - 1.0D) <= 0.0005D) {
             return Component.literal(" (" + pct + ")").withStyle(s -> s.withColor(0xAAAAAA));
         }
         boolean up = mult > 1.0D;
-        boolean favorable = isPaySide ? !up : up;
-        int color = favorable ? 0x55FF77 : 0xFF7755;
+        int color = up ? ShopLayoutDebug.chartUpColor() : ShopLayoutDebug.chartDownColor();
         return Component.literal(" " + (up ? "▲" : "▼") + pct).withStyle(s -> s.withColor(color));
     }
 
@@ -1802,11 +1946,17 @@ public class ShopScreen extends QShopScreen {
         }
         boolean isPaySide = hasPayCur;
         int sign = e.dynamicPricing.effectiveSign(isPaySide);
-        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume);
+        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume, e.dynamicMarketMultiplier);
         String pct = CurrencyMath.formatNumber(mult * 100.0D, 1) + "%";
         boolean up = mult > 1.0D;
         boolean changed = Math.abs(mult - 1.0D) > 0.0005D;
-        int color = !changed ? 0xFFAAAAAA : ((isPaySide ? !up : up) ? 0x55FF77 : 0xFF7755);
+        int color = !changed ? 0xAAAAAA : (up ? ShopLayoutDebug.chartUpColor() : ShopLayoutDebug.chartDownColor());
+        if (e.dynamicPricing.isRandomMode()) {
+            Component intervalText = Component.translatable("qshop.dynamic.interval." + e.dynamicPricing.randomInterval.name());
+            lines.add(Component.translatable("qshop.gui.dynamic_tip_random", pct, intervalText)
+                    .withStyle(s -> s.withColor(color)));
+            return;
+        }
         Component scopeText = Component.translatable("qshop.dynamic.scope." + e.dynamicPricing.scope.name());
         lines.add(Component.translatable("qshop.gui.dynamic_tip",
                         pct, scopeText, e.dynamicVolume)
@@ -1915,7 +2065,11 @@ public class ShopScreen extends QShopScreen {
             int py = tradePanelY();
             int pw = tradePanelW();
             int ph = tradePanelH();
-            boolean inside = mouseX >= px && mouseX <= px + pw && mouseY >= py && mouseY <= py + ph;
+            boolean insideTrade = mouseX >= px && mouseX <= px + pw && mouseY >= py && mouseY <= py + ph;
+            boolean insideChart = hasTradePriceChart()
+                    && mouseX >= tradeChartX() && mouseX <= tradeChartX() + CHART_W
+                    && mouseY >= tradeChartY() && mouseY <= tradeChartY() + ph;
+            boolean inside = insideTrade || insideChart;
             // 输入框优先(显式聚焦)
             if (button == 0 && tradeUnitsBox != null
                     && mouseX >= tradeUnitsBox.getX() && mouseX <= tradeUnitsBox.getX() + tradeUnitsBox.getWidth()
@@ -1923,6 +2077,9 @@ public class ShopScreen extends QShopScreen {
                 tradeUnitsBox.setFocused(true);
                 tradeUnitsBox.mouseClicked(mouseEvent(mouseX, mouseY, button), false);
                 return true;
+            }
+            if (tradeUnitsBox != null) {
+                tradeUnitsBox.setFocused(false);
             }
             for (var w : tradeWidgets) {
                 if (w != tradeUnitsBox && w.mouseClicked(mouseEvent(mouseX, mouseY, button), false)) {
@@ -2185,12 +2342,18 @@ public class ShopScreen extends QShopScreen {
     protected boolean keyPressedContent(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_F8 && ShopLayoutDebug.isConfiguredEnabled()) {
             ShopLayoutDebug.toggle();
-            layout();
+            syncTradeDebugScreen();
+            if (tradeIndex >= 0) {
+                repositionTradeWidgets();
+            } else {
+                layout();
+            }
             return true;
         }
         if (ShopLayoutDebug.isEnabled()
                 && !(tradeUnitsBox != null && tradeUnitsBox.isFocused())
                 && !(searchBox != null && searchBox.isFocused())) {
+            syncTradeDebugScreen();
             if (keyCode == GLFW.GLFW_KEY_TAB) {
                 ShopLayoutDebug.selectNext((modifiers & GLFW.GLFW_MOD_SHIFT) != 0);
                 return true;
@@ -2204,9 +2367,13 @@ public class ShopScreen extends QShopScreen {
             if (keyCode == GLFW.GLFW_KEY_DOWN) dy = step;
             if (dx != 0 || dy != 0) {
                 ShopLayoutDebug.moveSelected(dx, dy);
-                // Widgets hold their bounds, so rebuild them immediately after
-                // changing an offset instead of waiting for the next screen init.
-                layout();
+                if (tradeIndex >= 0) {
+                    repositionTradeWidgets();
+                } else {
+                    // Widgets hold their bounds, so rebuild them immediately after
+                    // changing an offset instead of waiting for the next screen init.
+                    layout();
+                }
                 return true;
             }
         }
@@ -2296,6 +2463,29 @@ public class ShopScreen extends QShopScreen {
         return false;
     }
 
+    private boolean hasTradePriceChart() {
+        if (tradeIndex < 0 || tradeIndex >= data.entries.size()) {
+            return false;
+        }
+        return hasTradePriceChart(data.entries.get(tradeIndex));
+    }
+
+    private static boolean hasTradePriceChart(ClientShopEntry e) {
+        return e != null && e.dynamicPricing != null && e.dynamicPricing.isActive()
+                && e.dynamicPricing.isRandomMode()
+                && (!e.payCurrencies.isEmpty() || !e.rewardCurrencies.isEmpty());
+    }
+
+    private void syncTradeDebugScreen() {
+        if (tradeIndex < 0) {
+            ShopLayoutDebug.setTradePopupScreen(null);
+        } else if (hasTradePriceChart()) {
+            ShopLayoutDebug.setTradePopupScreen(ShopLayoutDebug.DebugScreen.TRADE_POPUP_CHART);
+        } else {
+            ShopLayoutDebug.setTradePopupScreen(ShopLayoutDebug.DebugScreen.TRADE_POPUP);
+        }
+    }
+
     private int tradePanelW() {
         return TRADE_W;
     }
@@ -2304,12 +2494,163 @@ public class ShopScreen extends QShopScreen {
         return TRADE_H;
     }
 
-    private int tradePanelX() {
+    private int tradeBasePanelY() {
+        return top + Math.max(4, (GUI_H - tradePanelH()) / 2);
+    }
+
+    private int tradeChartBaseX() {
+        int groupLeft = left - TAB_BAR_W - 6;
+        int groupW = TAB_BAR_W + 6 + panelWidth();
+        int totalW = CHART_W + CHART_GAP + TRADE_W;
+        int desired = groupLeft + (groupW - totalW) / 2;
+        return Math.max(4, Math.min(Math.max(4, this.width - totalW - 4), desired));
+    }
+
+    private int tradeChartX() {
+        return ShopLayoutDebug.x(ShopLayoutDebug.TradeChartPopupWidget.CHART_PANEL, tradeChartBaseX());
+    }
+
+    private int tradeChartY() {
+        return ShopLayoutDebug.y(ShopLayoutDebug.TradeChartPopupWidget.CHART_PANEL, tradeBasePanelY());
+    }
+
+    private int tradePanelBaseX() {
+        if (hasTradePriceChart()) {
+            return tradeChartBaseX() + CHART_W + CHART_GAP;
+        }
         return left + (panelWidth() - tradePanelW()) / 2;
     }
 
+    private int tradePanelX() {
+        return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.PANEL, tradePanelBaseX());
+    }
+
     private int tradePanelY() {
-        return top + Math.max(4, (GUI_H - tradePanelH()) / 2);
+        return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.PANEL, tradeBasePanelY());
+    }
+
+    private int tradeHeaderX() {
+        return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.HEADER, tradePanelX() + 6);
+    }
+
+    private int tradeHeaderY() {
+        return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.HEADER, tradePanelY() + 4);
+    }
+
+    private int tradeContentX() {
+        return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.CONTENT, tradePanelX() + 10);
+    }
+
+    private int tradeContentY() {
+        return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.CONTENT, tradePanelY() + 24);
+    }
+
+    private int tradeLimitX() {
+        return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.LIMIT_INFO, tradePanelX() + 8);
+    }
+
+    private int tradeLimitY() {
+        return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.LIMIT_INFO, tradePanelY() + 89);
+    }
+
+    private int tradeQtyBoxX() {
+        return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.QUANTITY_BOX,
+                tradePanelX() + (tradePanelW() - 60) / 2);
+    }
+
+    private int tradeQtyBoxY() {
+        return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.QUANTITY_BOX, tradePanelY() + 112);
+    }
+
+    private int tradeSliderRowX() {
+        return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.SLIDER_ROW, tradePanelX() + 8);
+    }
+
+    private int tradeSliderRowY() {
+        return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.SLIDER_ROW, tradePanelY() + 128);
+    }
+
+    private int tradeActionRowX() {
+        return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.ACTION_BUTTONS, tradePanelX() + 10);
+    }
+
+    private int tradeActionRowY() {
+        return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.ACTION_BUTTONS,
+                tradePanelY() + tradePanelH() - 21);
+    }
+
+    private int tradeChartHeaderX() {
+        return ShopLayoutDebug.x(ShopLayoutDebug.TradeChartPopupWidget.CHART_HEADER, tradeChartX() + 7);
+    }
+
+    private int tradeChartHeaderY() {
+        return ShopLayoutDebug.y(ShopLayoutDebug.TradeChartPopupWidget.CHART_HEADER, tradeChartY() + 7);
+    }
+
+    private int tradeChartPlotX() {
+        return ShopLayoutDebug.x(ShopLayoutDebug.TradeChartPopupWidget.CHART_PLOT, tradeChartX() + 7);
+    }
+
+    private int tradeChartPlotY() {
+        return ShopLayoutDebug.y(ShopLayoutDebug.TradeChartPopupWidget.CHART_PLOT, tradeChartY() + 23);
+    }
+
+    private int tradeChartStatsX() {
+        return ShopLayoutDebug.x(ShopLayoutDebug.TradeChartPopupWidget.CHART_STATS, tradeChartX() + 9);
+    }
+
+    private int tradeChartStatsY() {
+        return ShopLayoutDebug.y(ShopLayoutDebug.TradeChartPopupWidget.CHART_STATS, tradeChartY() + 128);
+    }
+
+    private int tradeChartFooterX() {
+        return ShopLayoutDebug.x(ShopLayoutDebug.TradeChartPopupWidget.CHART_FOOTER, tradeChartX() + 6);
+    }
+
+    private int tradeChartFooterY() {
+        return ShopLayoutDebug.y(ShopLayoutDebug.TradeChartPopupWidget.CHART_FOOTER, tradeChartY() + 154);
+    }
+
+    /** F8 调试调整交易悬浮窗偏移后,原地刷新全部交易控件坐标(不关闭窗口、不丢失已输入数量)。 */
+    private void repositionTradeWidgets() {
+        if (tradeIndex < 0) {
+            return;
+        }
+        int qtyX = tradeQtyBoxX();
+        int qtyY = tradeQtyBoxY();
+        if (tradeUnitsBox != null) {
+            tradeUnitsBox.setX(qtyX + 2);
+            tradeUnitsBox.setY(qtyY + 1);
+        }
+        int rowX = tradeSliderRowX();
+        int rowY = tradeSliderRowY();
+        if (tradeSlider != null) {
+            tradeSlider.setX(rowX);
+            tradeSlider.setY(rowY + 1);
+        }
+        if (tradeStepButton != null) {
+            tradeStepButton.setX(rowX + tradeSliderWidth() + TRADE_STEP_BUTTON_GAP);
+            tradeStepButton.setY(rowY);
+        }
+        if (tradeMaxButton != null) {
+            int maxX = rowX + tradeSliderWidth() + TRADE_STEP_BUTTON_GAP;
+            if (showTradeStepButton()) {
+                maxX += TRADE_STEP_BUTTON_W + TRADE_STEP_BUTTON_GAP;
+            }
+            tradeMaxButton.setX(maxX);
+            tradeMaxButton.setY(rowY);
+        }
+        int actionW = 84;
+        int actX = tradeActionRowX();
+        int actY = tradeActionRowY();
+        if (tradeConfirmButton != null) {
+            tradeConfirmButton.setX(actX);
+            tradeConfirmButton.setY(actY);
+        }
+        if (tradeCancelButton != null) {
+            tradeCancelButton.setX(actX + (tradePanelW() - 20) - actionW);
+            tradeCancelButton.setY(actY);
+        }
     }
 
     /** 打开交易悬浮窗(统一 200×174 悬浮窗,不替换主商店界面) */
@@ -2329,17 +2670,15 @@ public class ShopScreen extends QShopScreen {
         pressedIndex = -1;
         dragActive = false;
         tradeIndex = entryIndex;
+        syncTradeDebugScreen();
         tradeMaxUnits = computeTradeMaxUnits(e);
         tradeStep = 1;
-        int pw = tradePanelW();
-        int ph = tradePanelH();
-        int px = tradePanelX();
-        int py = tradePanelY();
-        int inputY = py + 113;
-        int sliderY = py + 129;
-        int btnRowY = py + 128;
+        int qtyX = tradeQtyBoxX();
+        int qtyY = tradeQtyBoxY();
+        int rowX = tradeSliderRowX();
+        int rowY = tradeSliderRowY();
 
-        tradeUnitsBox = new EditBox(this.font, px + (pw - 56) / 2, inputY, 56, 14, Component.literal(""));
+        tradeUnitsBox = new EditBox(this.font, qtyX + 2, qtyY + 1, 56, 14, Component.literal(""));
         tradeUnitsBox.setMaxLength(10);
         tradeUnitsBox.setFilter(s -> s.matches("\\d{0,10}"));
         tradeUnitsBox.setBordered(false);
@@ -2348,16 +2687,20 @@ public class ShopScreen extends QShopScreen {
         tradeUnitsBox.setResponder(s -> onTradeBoxChanged());
         addTradeWidget(tradeUnitsBox);
 
-        tradeSlider = new QSlider(tradeSliderX(px), sliderY, tradeSliderWidth(), 12, this::onTradeSliderChanged);
+        tradeSlider = new QSlider(rowX, rowY + 1, tradeSliderWidth(), 12, this::onTradeSliderChanged);
         tradeSlider.setValueInt(tradeSliderValueForUnits(1), tradeSliderMax());
         addTradeWidget(tradeSlider);
         if (showTradeStepButton()) {
-            tradeStepButton = new QButton(tradeStepButtonX(px), btnRowY, TRADE_STEP_BUTTON_W, 14,
-                    Component.literal(tradeStepLabel()), b -> cycleTradeStep());
+            tradeStepButton = new QButton(rowX + tradeSliderWidth() + TRADE_STEP_BUTTON_GAP, rowY,
+                    TRADE_STEP_BUTTON_W, 14, Component.literal(tradeStepLabel()), b -> cycleTradeStep());
             addTradeWidget(tradeStepButton);
         }
         if (showTradeMaxButton()) {
-            tradeMaxButton = new QButton(tradeMaxButtonX(px), btnRowY, TRADE_MAX_BUTTON_W, 14,
+            int maxX = rowX + tradeSliderWidth() + TRADE_STEP_BUTTON_GAP;
+            if (showTradeStepButton()) {
+                maxX += TRADE_STEP_BUTTON_W + TRADE_STEP_BUTTON_GAP;
+            }
+            tradeMaxButton = new QButton(maxX, rowY, TRADE_MAX_BUTTON_W, 14,
                     Component.translatable("qshop.gui.max"), b -> applyTradeUnits(tradeMaxUnits));
             addTradeWidget(tradeMaxButton);
         }
@@ -2369,14 +2712,15 @@ public class ShopScreen extends QShopScreen {
         }
 
         int actionW = 84;
-        int actionPad = 10;
-        int actionY = py + ph - 21;
-        tradeConfirmButton = new QButton(px + actionPad, actionY, actionW, 16,
+        int actX = tradeActionRowX();
+        int actY = tradeActionRowY();
+        tradeConfirmButton = new QButton(actX, actY, actionW, 16,
                 Component.translatable("qshop.gui.trade"), b -> confirmTrade());
         tradeConfirmButton.active = tradeMaxUnits > 0;
         addTradeWidget(tradeConfirmButton);
-        addTradeWidget(new QButton(px + pw - actionPad - actionW, actionY, actionW, 16,
-                Component.translatable("qshop.gui.cancel"), b -> closeTrade()));
+        tradeCancelButton = new QButton(actX + (tradePanelW() - 20) - actionW, actY, actionW, 16,
+                Component.translatable("qshop.gui.cancel"), b -> closeTrade());
+        addTradeWidget(tradeCancelButton);
     }
 
     private void addTradeWidget(AbstractWidget w) {
@@ -2386,7 +2730,9 @@ public class ShopScreen extends QShopScreen {
 
     private void closeTrade() {
         tradeIndex = -1;
+        syncTradeDebugScreen();
         popupIconHits.clear();
+        chartHoverTooltip = null;
         for (var w : tradeWidgets) {
             removeWidget(w);
         }
@@ -2396,6 +2742,7 @@ public class ShopScreen extends QShopScreen {
         tradeStepButton = null;
         tradeMaxButton = null;
         tradeConfirmButton = null;
+        tradeCancelButton = null;
         tradeStep = 1;
     }
 
@@ -2630,7 +2977,7 @@ public class ShopScreen extends QShopScreen {
             if (e.dynamicPricing != null && e.dynamicPricing.isActive()) {
                 int sign = e.dynamicPricing.effectiveSign(true);
                 byBalance = DynamicPricingMath.maxAffordableUnits(balance, ce.getValue(), dec,
-                        e.dynamicPricing, sign, e.dynamicVolume, entryVolumePerUnit(e), max);
+                        e.dynamicPricing, sign, e.dynamicVolume, entryVolumePerUnit(e), max, e.dynamicMarketMultiplier);
             } else {
                 long plain = CurrencyMath.maxAffordableUnits(balance, ce.getValue());
                 byBalance = (int) Math.min(max, Math.min(plain, Integer.MAX_VALUE));
@@ -2724,25 +3071,31 @@ public class ShopScreen extends QShopScreen {
      */
     private void drawTradePanel(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         popupIconHits.clear();
+        chartHoverTooltip = null;
         ClientShopEntry e = data.entries.get(tradeIndex);
         int pw = TRADE_W;
         int px = tradePanelX();
         int py = tradePanelY();
-        int cx = px + pw / 2;
+        if (hasTradePriceChart(e)) {
+            drawTradePriceChart(g, e, tradeChartX(), tradeChartY(), mouseX, mouseY);
+        }
         ShopTextures.tradePanelComplex(g, px, py);
 
         // 标题行:左侧图标+名称,右侧金色类型
+        int hdrX = tradeHeaderX();
+        int hdrY = tradeHeaderY();
+        int hdrW = pw - 12;
         ShopEntryType entryType = e.effectiveType();
         Component typeLabel = Component.translatable("qshop.type." + entryType.name());
-        int typeX = px + pw - this.font.width(typeLabel) - 6;
+        int typeX = hdrX + hdrW - this.font.width(typeLabel);
         ItemStack headIcon = cellIcon(e);
-        int titleX = px + 8;
+        int titleX = hdrX + 2;
         if (!headIcon.isEmpty()) {
-            g.item(headIcon, px + 6, py + 4);
-            titleX = px + 24;
+            g.item(headIcon, hdrX, hdrY);
+            titleX = hdrX + 18;
         } else if (!e.payCurrencies.isEmpty() && !e.rewardCurrencies.isEmpty()) {
-            ShopTextures.currencyExchangeIcon(g, px + 6, py + 4);
-            titleX = px + 24;
+            ShopTextures.currencyExchangeIcon(g, hdrX, hdrY);
+            titleX = hdrX + 18;
         }
         String fallbackTitle = !headIcon.isEmpty()
                 && !(entryType == ShopEntryType.COMMAND && e.displayItem.isEmpty() && e.rewardItems.isEmpty())
@@ -2750,53 +3103,300 @@ public class ShopScreen extends QShopScreen {
                 : typeLabel.getString();
         Component titleC = QText.name(e.displayName, null, fallbackTitle);
         int titleMaxW = Math.max(0, typeX - titleX - 4);
-        g.text(this.font, QText.clip(titleC, this.font, titleMaxW), titleX, py + 7, 0xFFFFFFFF);
-        g.text(this.font, typeLabel, typeX, py + 7, 0xFFFFAA00);
+        g.text(this.font, QText.clip(titleC, this.font, titleMaxW), titleX, hdrY + 3, 0xFFFFFFFF);
+        g.text(this.font, typeLabel, typeX, hdrY + 3, 0xFFFFAA00);
 
         int units = currentTradeUnits();
         boolean hasCommands = !e.commands.isEmpty() || entryType == ShopEntryType.COMMAND;
         boolean pureCommandReward = hasCommands && e.rewardItems.isEmpty() && e.rewardCurrencies.isEmpty();
 
-        // 计算"获得"+"支付"总高度并在 py+24..py+86(62px) 区域内垂直居中
+        // 计算"获得"+"支付"总高度并在 62px 区域内垂直居中
+        int contentX = tradeContentX();
+        int contentY = tradeContentY();
         int rewH = measurePopupSideHeight(e.rewardItems, e.rewardCurrencies, hasCommands, pureCommandReward);
         int payH = measurePopupSideHeight(e.payItems, e.payCurrencies, false, false);
         int gap = (rewH + payH <= 54) ? 6 : 4;
-        int startY = py + 24 + Math.max(0, (62 - (rewH + gap + payH)) / 2);
+        int startY = contentY + Math.max(0, (62 - (rewH + gap + payH)) / 2);
 
         // 上方:玩家获得(Receive) —— 与 2×1 格子"上得下付"一致
-        drawPopupSideSection(g, e, false, px + 10, startY, pw - 20,
+        drawPopupSideSection(g, e, false, contentX, startY, pw - 20,
                 Component.translatable("qshop.gui.receive_section"),
                 e.rewardItems, e.rewardCurrencies, hasCommands, e.commands.size(), pureCommandReward,
                 units, mouseX, mouseY);
 
         // 下方:玩家提供(Pay)
-        drawPopupSideSection(g, e, true, px + 10, startY + rewH + gap, pw - 20,
+        drawPopupSideSection(g, e, true, contentX, startY + rewH + gap, pw - 20,
                 Component.translatable("qshop.gui.pay_section"),
                 e.payItems, e.payCurrencies, false, 0, false,
                 units, mouseX, mouseY);
 
         // 限购 + 动态价格倍率徽标 + 最大可交易次数
+        int limitCx = tradeLimitX() + (pw - 16) / 2;
+        int limitY = tradeLimitY();
         MutableComponent limitLine = buildLimitComponent(e).copy();
         Component dynBadge = dynamicMultiplierBadge(e, !e.payCurrencies.isEmpty());
         if (dynBadge != null) {
             limitLine.append(dynBadge);
         }
-        drawCenteredClipped(g, limitLine, cx, py + 89, pw - 16, 0xFFFFFFFF);
+        drawCenteredClipped(g, limitLine, limitCx, limitY, pw - 16, 0xFFFFFFFF);
         if (tradeMaxUnits <= 0) {
-            drawCenteredClipped(g, tradeBlockReason(e), cx, py + 100, pw - 16, 0xFFFFFFFF);
+            drawCenteredClipped(g, tradeBlockReason(e), limitCx, limitY + 11, pw - 16, 0xFFFFFFFF);
         } else {
             drawCenteredClipped(g,
                     Component.translatable("qshop.gui.max_trade_times").append(": " + tradeMaxUnits),
-                    cx, py + 100, pw - 16, 0xFFFFFFFF);
+                    limitCx, limitY + 11, pw - 16, 0xFFFFFFFF);
         }
 
         // 数量输入框
-        int inputX = px + (pw - 60) / 2;
-        ShopTextures.input(g, inputX, py + 112, 60, 12, tradeUnitsBox.isFocused());
+        int inputX = tradeQtyBoxX();
+        int inputY = tradeQtyBoxY();
+        ShopTextures.input(g, inputX, inputY, 60, 12, tradeUnitsBox.isFocused());
         String boxVal = tradeUnitsBox.getValue();
         if (boxVal == null || boxVal.isEmpty()) {
             drawCenteredClipped(g, Component.translatable("qshop.gui.units_hint"),
-                    cx, py + 113, 60, 0xFF808080);
+                    inputX + 30, inputY + 1, 60, 0xFF808080);
+        }
+    }
+
+    /**
+     * 在交易悬浮窗左侧绘制股票风格价格波动走势图(124×174 独立材质 price_chart_panel.png)。
+     * 线条颜色可由材质包 assets/qshop/style.json 的 colors.chart_up / chart_down / chart_flat 定义(默认红涨绿跌)。
+     */
+    private void drawTradePriceChart(GuiGraphicsExtractor g, ClientShopEntry e, int cx, int cy, int mouseX, int mouseY) {
+        ShopTextures.priceChartPanel(g, cx, cy);
+
+        boolean isPaySide = !e.payCurrencies.isEmpty();
+        int sign = e.dynamicPricing.effectiveSign(isPaySide);
+        double curMult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign,
+                e.dynamicVolume, e.dynamicMarketMultiplier);
+
+        int upRgb = ShopLayoutDebug.chartUpColor();
+        int downRgb = ShopLayoutDebug.chartDownColor();
+        int flatRgb = ShopLayoutDebug.chartFlatColor();
+        int gridRgb = ShopLayoutDebug.chartGridColor();
+        int baseRgb = ShopLayoutDebug.chartBaselineColor();
+
+        // 标题行:左侧"价格走势",右侧相对 100% 基准价的涨跌幅(默认红涨绿跌)
+        int hdrX = tradeChartHeaderX();
+        int hdrY = tradeChartHeaderY();
+        int hdrW = CHART_W - 14;
+        double deltaPct = (curMult - 1.0D) * 100.0D;
+        String deltaText = Math.abs(deltaPct) < 0.05D
+                ? "0.0%"
+                : (deltaPct > 0D ? "+" : "") + CurrencyMath.formatNumber(deltaPct, 1) + "%";
+        int deltaColor = Math.abs(deltaPct) < 0.05D ? flatRgb : (deltaPct > 0D ? upRgb : downRgb);
+        int deltaW = this.font.width(deltaText);
+        Component chartTitle = Component.translatable("qshop.gui.price_chart_title");
+        g.text(this.font, QText.clip(chartTitle, this.font, Math.max(20, hdrW - 4 - deltaW)),
+                hdrX, hdrY, 0xFFFFFFFF);
+        g.text(this.font, deltaText, hdrX + hdrW - deltaW, hdrY, 0xFF000000 | deltaColor);
+
+        // 整理随机市场历史行情序列
+        List<Double> pts = new ArrayList<>();
+        if (e.dynamicPriceHistory != null && !e.dynamicPriceHistory.isEmpty()) {
+            pts.addAll(e.dynamicPriceHistory);
+        }
+        if (pts.isEmpty()) {
+            pts.add(curMult);
+        }
+        if (pts.size() == 1) {
+            pts.add(pts.get(0));
+        }
+
+        double minVal = Double.POSITIVE_INFINITY;
+        double maxVal = Double.NEGATIVE_INFINITY;
+        for (double v : pts) {
+            if (v < minVal) minVal = v;
+            if (v > maxVal) maxVal = v;
+        }
+        double hiData = maxVal;
+        double loData = minVal;
+        double axisMin = Math.min(minVal, 1.0D);
+        double axisMax = Math.max(maxVal, 1.0D);
+        double span = Math.max(0.10D, axisMax - axisMin);
+        double yMin = Math.max(0.01D, axisMin - span * 0.14D);
+        double yMax = axisMax + span * 0.14D;
+
+        int plotBoxX = tradeChartPlotX();
+        int plotBoxY = tradeChartPlotY();
+        int plotX = plotBoxX + 4;
+        int plotY = plotBoxY + 8;
+        int plotW = 100;
+        int plotH = 77;
+
+        // 3 条辅助水平网格线
+        int gridArgb = 0xFF000000 | gridRgb;
+        for (int gi = 1; gi <= 3; gi++) {
+            int gy = plotY + (plotH * gi) / 4;
+            g.fill(plotBoxX + 1, gy, plotBoxX + 109, gy + 1, gridArgb);
+        }
+
+        // 100% 基准参考虚线
+        if (1.0D >= yMin && 1.0D <= yMax) {
+            int baseY = plotY + plotH - (int) Math.round((1.0D - yMin) / (yMax - yMin) * plotH);
+            int baseArgb = 0xCC000000 | baseRgb;
+            for (int dx = plotBoxX + 1; dx < plotBoxX + 108; dx += 4) {
+                g.fill(dx, baseY, Math.min(plotBoxX + 109, dx + 2), baseY + 1, baseArgb);
+            }
+            drawScaledString(g, Component.literal("100%"), plotBoxX + 92, Math.max(plotBoxY + 1, baseY - 6),
+                    0.55f, 0xFF000000 | baseRgb);
+        }
+
+        // Y 轴上下限刻度标签
+        drawScaledString(g, Component.literal(CurrencyMath.formatNumber(yMax * 100.0D, 0) + "%"),
+                plotBoxX + 2, plotBoxY + 1, 0.55f, 0xFF99A3B2);
+        drawScaledString(g, Component.literal(CurrencyMath.formatNumber(yMin * 100.0D, 0) + "%"),
+                plotBoxX + 2, plotBoxY + 88, 0.55f, 0xFF99A3B2);
+
+        int n = pts.size();
+        int[] sx = new int[n];
+        int[] sy = new int[n];
+        for (int i = 0; i < n; i++) {
+            sx[i] = plotX + (int) Math.round(i * (double) plotW / (double) Math.max(1, n - 1));
+            double norm = (pts.get(i) - yMin) / Math.max(1e-6D, yMax - yMin);
+            sy[i] = plotY + plotH - (int) Math.round(Mth.clamp((float) norm, 0f, 1f) * plotH);
+        }
+
+        // 逐段绘制:涨段用 chart_up(默认红),跌段用 chart_down(默认绿),持平用 chart_flat
+        int plotBottom = plotY + plotH + 2;
+        for (int i = 1; i < n; i++) {
+            double prev = pts.get(i - 1);
+            double next = pts.get(i);
+            int segRgb = Math.abs(next - prev) <= 1e-4D ? flatRgb : (next > prev ? upRgb : downRgb);
+            drawChartAreaFill(g, sx[i - 1], sy[i - 1], sx[i], sy[i], plotBottom, 0x26000000 | segRgb);
+            drawChartLine(g, sx[i - 1], sy[i - 1], sx[i], sy[i], 0xFF000000 | segRgb);
+        }
+
+        // 节点小圆点与最新价格高亮点
+        for (int i = 0; i < n; i++) {
+            int dotRgb;
+            if (i == 0) {
+                dotRgb = Math.abs(pts.get(0) - 1.0D) <= 1e-4D ? flatRgb : (pts.get(0) > 1.0D ? upRgb : downRgb);
+            } else {
+                double d = pts.get(i) - pts.get(i - 1);
+                dotRgb = Math.abs(d) <= 1e-4D ? flatRgb : (d > 0D ? upRgb : downRgb);
+            }
+            if (i == n - 1) {
+                g.fill(sx[i] - 1, sy[i] - 1, sx[i] + 3, sy[i] + 3, 0xFF000000 | dotRgb);
+                g.fill(sx[i], sy[i], sx[i] + 2, sy[i] + 2, 0xFFFFFFFF);
+            } else if (n <= 18) {
+                g.fill(sx[i], sy[i], sx[i] + 2, sy[i] + 2, 0xFF000000 | dotRgb);
+            }
+        }
+
+        // 主货币信息(用于悬停与现价展示)
+        CurrencyAmount primaryCur = !e.payCurrencies.isEmpty() ? e.payCurrencies.get(0)
+                : (!e.rewardCurrencies.isEmpty() ? e.rewardCurrencies.get(0) : null);
+
+        // 悬停十字准星与历史/走势价格 tooltip
+        if (mouseX >= plotBoxX && mouseX <= plotBoxX + 109 && mouseY >= plotBoxY && mouseY <= plotBoxY + 94) {
+            int hoverIdx = 0;
+            int bestDist = Integer.MAX_VALUE;
+            for (int i = 0; i < n; i++) {
+                int dist = Math.abs(mouseX - sx[i]);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    hoverIdx = i;
+                }
+            }
+            int hx = sx[hoverIdx];
+            int hy = sy[hoverIdx];
+            g.fill(hx, plotBoxY + 1, hx + 1, plotBoxY + 93, 0x66FFFFFF);
+            g.fill(hx - 2, hy - 2, hx + 3, hy + 3, 0xFFFFFFFF);
+            double hv = pts.get(hoverIdx);
+            int hColor = Math.abs(hv - 1.0D) <= 1e-4D ? flatRgb : (hv > 1.0D ? upRgb : downRgb);
+            g.fill(hx - 1, hy - 1, hx + 2, hy + 2, 0xFF000000 | hColor);
+
+            List<Component> tip = new ArrayList<>();
+            if (hoverIdx == n - 1) {
+                tip.add(Component.translatable("qshop.gui.chart_now").withStyle(s -> s.withColor(0xFFD54F)));
+            } else {
+                tip.add(Component.translatable("qshop.gui.chart_ago", (n - 1 - hoverIdx))
+                        .withStyle(s -> s.withColor(0xFFD54F)));
+            }
+            double hDelta = (hv - 1.0D) * 100.0D;
+            String hPctStr = CurrencyMath.formatNumber(hv * 100.0D, 1) + "% ("
+                    + (hDelta > 0.05D ? "+" : "") + CurrencyMath.formatNumber(hDelta, 1) + "%)";
+            tip.add(Component.literal(hPctStr).withStyle(s -> s.withColor(hColor)));
+            if (primaryCur != null) {
+                Currency curObj = findCurrency(primaryCur.currencyId());
+                int dec = curObj == null ? (QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.MAX_DECIMALS : 0) : curObj.decimals;
+                double histPrice = dec == 0
+                        ? CurrencyMath.ceilInteger(primaryCur.amount() * hv)
+                        : CurrencyMath.round(primaryCur.amount() * hv, dec);
+                tip.add(Component.translatable("qshop.gui.chart_unit_price").append(": ")
+                        .append(CurrencyDisplays.format(curObj, primaryCur.currencyId(), histPrice, false, 0,
+                                currencyName(primaryCur.currencyId())))
+                        .withStyle(s -> s.withColor(0xFFFFFF)));
+            }
+            chartHoverTooltip = tip;
+        }
+
+        // 下方凹槽统计区:最高/最低倍率 + 当前单价
+        int statsX = tradeChartStatsX();
+        int statsY = tradeChartStatsY();
+        int statsW = CHART_W - 18;
+        float statScale = 0.70f;
+        Component hiComp = Component.translatable("qshop.gui.chart_high")
+                .append(" " + CurrencyMath.formatNumber(hiData * 100.0D, 1) + "%");
+        Component loComp = Component.translatable("qshop.gui.chart_low")
+                .append(" " + CurrencyMath.formatNumber(loData * 100.0D, 1) + "%");
+        drawScaledString(g, hiComp, statsX, statsY, statScale, 0xFF000000 | upRgb);
+        int loW = Math.round(this.font.width(loComp) * statScale);
+        drawScaledString(g, loComp, statsX + statsW - loW, statsY, statScale, 0xFF000000 | downRgb);
+
+        if (primaryCur != null) {
+            Component curLine = Component.translatable("qshop.gui.chart_current").append(": ")
+                    .append(formatSingleCurrency(e, primaryCur, isPaySide, false, 0, 1));
+            int maxW = (int) (statsW / statScale);
+            drawScaledString(g, QText.clip(curLine, this.font, maxW), statsX, statsY + 11, statScale, 0xFFFFFFFF);
+        }
+
+        // 底部页脚:模式/刷新周期 + 波动上下限区间
+        int footCx = tradeChartFooterX() + (CHART_W - 12) / 2;
+        int footY = tradeChartFooterY();
+        float footScale = 0.66f;
+        Component modeLine = e.dynamicPricing.isRandomMode()
+                ? Component.translatable("qshop.dynamic.mode.RANDOM")
+                        .append(" · ")
+                        .append(Component.translatable("qshop.dynamic.interval." + e.dynamicPricing.randomInterval.name()))
+                : Component.translatable("qshop.dynamic.mode." + e.dynamicPricing.mode.name())
+                        .append(" · ")
+                        .append(Component.translatable("qshop.gui.chart_trades", e.dynamicVolume));
+        int modeW = Math.round(this.font.width(QText.clip(modeLine, this.font, (int) (110 / footScale))) * footScale);
+        drawScaledString(g, QText.clip(modeLine, this.font, (int) (110 / footScale)),
+                footCx - modeW / 2, footY, footScale, 0xFFE0E0E0);
+
+        String rangeStr = CurrencyMath.formatNumber(e.dynamicPricing.minMultiplier * 100.0D, 0) + "% ~ "
+                + CurrencyMath.formatNumber(e.dynamicPricing.maxMultiplier * 100.0D, 0) + "%";
+        Component rangeLine = Component.translatable("qshop.gui.chart_range", rangeStr);
+        int rangeW = Math.round(this.font.width(rangeLine) * 0.62f);
+        drawScaledString(g, rangeLine, footCx - rangeW / 2, footY + 8, 0.62f, 0xFFA8A8A8);
+    }
+
+    /** 绘制走势图线段下方柔和半透明填充 */
+    private static void drawChartAreaFill(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int bottomY, int argb) {
+        if (x1 <= x0) {
+            return;
+        }
+        int dx = x1 - x0;
+        for (int x = x0; x < x1; x++) {
+            float t = (x - x0) / (float) dx;
+            int y = Math.round(y0 + (y1 - y0) * t) + 1;
+            if (y < bottomY) {
+                g.fill(x, y, x + 1, bottomY, argb);
+            }
+        }
+    }
+
+    /** 绘制 2px 清晰像素折线段(全平台通用,无 OpenGL 线宽限制) */
+    private static void drawChartLine(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int argb) {
+        int steps = Math.max(1, Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
+        for (int i = 0; i <= steps; i++) {
+            float t = i / (float) steps;
+            int px = Math.round(x0 + (x1 - x0) * t);
+            int py = Math.round(y0 + (y1 - y0) * t);
+            g.fill(px, py, px + 2, py + 2, argb);
         }
     }
 

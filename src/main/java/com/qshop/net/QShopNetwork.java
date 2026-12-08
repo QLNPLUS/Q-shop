@@ -9,8 +9,8 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** NeoForge play payload registration and dispatch helpers. */
 public final class QShopNetwork {
-    // Payloads changed with fractional currency, dynamic pricing, and dynamic volume reset packet.
-    private static final String PROTOCOL_VERSION = "3";
+    // Payloads changed with random market fluctuation and price history chart sync.
+    private static final String PROTOCOL_VERSION = "4";
 
     private QShopNetwork() {
     }

@@ -31,13 +31,27 @@ public final class DynamicPricingMath {
 
     /** 计算在当前累计交易量 {@code currentVolume} 下的瞬时价格倍率(已钳制在 [min, max])。 */
     public static double unitMultiplier(DynamicPricing cfg, int sign, long currentVolume) {
-        if (cfg == null || !cfg.isActive() || sign == 0) {
+        return unitMultiplier(cfg, sign, currentVolume, 1.0D);
+    }
+
+    /**
+     * 计算瞬时价格倍率(同时支持交易量曲线与 {@link DynamicPricing.CurveMode#RANDOM} 随机市场行情)。
+     */
+    public static double unitMultiplier(DynamicPricing cfg, int sign, long currentVolume, double marketMultiplier) {
+        if (cfg == null || !cfg.isActive()) {
+            return 1.0D;
+        }
+        double minM = Math.max(0.0001D, cfg.minMultiplier);
+        double maxM = Math.max(minM, cfg.maxMultiplier);
+        if (cfg.mode == DynamicPricing.CurveMode.RANDOM) {
+            double m = Double.isFinite(marketMultiplier) && marketMultiplier > 0D ? marketMultiplier : 1.0D;
+            return clamp(m, minM, maxM);
+        }
+        if (sign == 0) {
             return 1.0D;
         }
         long vol = Math.max(0L, currentVolume);
         double rate = cfg.stepPercent / 100.0D;
-        double minM = Math.max(0.0001D, cfg.minMultiplier);
-        double maxM = Math.max(minM, cfg.maxMultiplier);
         double raw;
         if (cfg.mode == DynamicPricing.CurveMode.EXPONENTIAL) {
             double base = expBase(rate, sign);
@@ -49,16 +63,56 @@ public final class DynamicPricingMath {
         return clamp(raw, minM, maxM);
     }
 
+    /**
+     * 随机市场波动单步演进(带温和均值回归的几何随机漫步,确定性由 {@code seed} 决定)。
+     */
+    public static double nextRandomMultiplier(DynamicPricing cfg, double prevMultiplier, long seed) {
+        if (cfg == null || !cfg.isActive()) {
+            return 1.0D;
+        }
+        double minM = Math.max(0.0001D, cfg.minMultiplier);
+        double maxM = Math.max(minM, cfg.maxMultiplier);
+        double prev = clamp(Double.isFinite(prevMultiplier) && prevMultiplier > 0D ? prevMultiplier : 1.0D, minM, maxM);
+        double maxDelta = Math.max(0.005D, Math.min(2.0D, cfg.stepPercent / 100.0D));
+        long z = seed + 0x9E3779B97F4A7C15L;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        z = z ^ (z >>> 31);
+        double u = (z >>> 11) * 0x1.0p-53;
+        double anchor = clamp(1.0D, minM, maxM);
+        double delta;
+        DynamicPricing.Direction dir = cfg.direction == null ? DynamicPricing.Direction.AUTO : cfg.direction;
+        if (dir == DynamicPricing.Direction.INCREASE) {
+            // 偏涨:约 74% 概率上涨,26% 概率小幅回调
+            delta = (u * 1.35D - 0.35D) * maxDelta + (anchor - prev) * 0.05D;
+        } else if (dir == DynamicPricing.Direction.DECREASE) {
+            // 偏跌:约 74% 概率下跌,26% 概率小幅反弹
+            delta = (u * 1.35D - 1.0D) * maxDelta + (anchor - prev) * 0.05D;
+        } else {
+            // 双向均衡随机漫步 + 温和均值回归,呈现自然股票波浪
+            delta = (u * 2.0D - 1.0D) * maxDelta + (anchor - prev) * 0.12D;
+        }
+        double raw = prev * Math.max(0.05D, 1.0D + delta);
+        double rounded = Math.round(raw * 10000.0D) / 10000.0D;
+        return clamp(rounded, minM, maxM);
+    }
+
     /** 计算在当前累计交易量下的瞬时单价(按货币小数位舍入)。 */
     public static double currentUnitPrice(double baseUnitPrice, int decimals,
                                           DynamicPricing cfg, int sign, long currentVolume) {
+        return currentUnitPrice(baseUnitPrice, decimals, cfg, sign, currentVolume, 1.0D);
+    }
+
+    /** 计算瞬时单价(同时支持随机市场行情倍率)。 */
+    public static double currentUnitPrice(double baseUnitPrice, int decimals,
+                                          DynamicPricing cfg, int sign, long currentVolume, double marketMultiplier) {
         if (!Double.isFinite(baseUnitPrice) || baseUnitPrice <= CurrencyMath.EPSILON) {
             return 0D;
         }
         if (cfg == null || !cfg.isActive()) {
             return CurrencyMath.round(baseUnitPrice, decimals);
         }
-        double mult = unitMultiplier(cfg, sign, currentVolume);
+        double mult = unitMultiplier(cfg, sign, currentVolume, marketMultiplier);
         return roundDynamicPrice(baseUnitPrice * mult, decimals);
     }
 
@@ -68,10 +122,22 @@ public final class DynamicPricingMath {
      */
     public static double totalMultiplierSum(DynamicPricing cfg, int sign,
                                             long startVolume, int units, int volumePerUnit) {
+        return totalMultiplierSum(cfg, sign, startVolume, units, volumePerUnit, 1.0D);
+    }
+
+    /** 计算连续交易 {@code units} 个单位的倍率总和(随机模式下全额按当前市场倍率结算)。 */
+    public static double totalMultiplierSum(DynamicPricing cfg, int sign,
+                                            long startVolume, int units, int volumePerUnit, double marketMultiplier) {
         if (units <= 0) {
             return 0D;
         }
-        if (cfg == null || !cfg.isActive() || sign == 0) {
+        if (cfg == null || !cfg.isActive()) {
+            return units;
+        }
+        if (cfg.mode == DynamicPricing.CurveMode.RANDOM) {
+            return units * unitMultiplier(cfg, sign, startVolume, marketMultiplier);
+        }
+        if (sign == 0) {
             return units;
         }
         long vol = Math.max(0L, startVolume);
@@ -90,23 +156,36 @@ public final class DynamicPricingMath {
     public static double totalAmount(double baseUnitPrice, int decimals,
                                      DynamicPricing cfg, int sign,
                                      long startVolume, int units, int volumePerUnit) {
+        return totalAmount(baseUnitPrice, decimals, cfg, sign, startVolume, units, volumePerUnit, 1.0D);
+    }
+
+    /** 计算连续交易 {@code units} 个单位后的精确总金额(同时支持随机市场行情倍率)。 */
+    public static double totalAmount(double baseUnitPrice, int decimals,
+                                     DynamicPricing cfg, int sign,
+                                     long startVolume, int units, int volumePerUnit, double marketMultiplier) {
         if (units <= 0 || !Double.isFinite(baseUnitPrice) || baseUnitPrice <= CurrencyMath.EPSILON) {
             return 0D;
         }
         if (cfg == null || !cfg.isActive()) {
             return CurrencyMath.multiply(baseUnitPrice, units, decimals);
         }
-        double multSum = totalMultiplierSum(cfg, sign, startVolume, units, volumePerUnit);
+        double multSum = totalMultiplierSum(cfg, sign, startVolume, units, volumePerUnit, marketMultiplier);
         return roundDynamicPrice(baseUnitPrice * multSum, decimals);
     }
 
     /**
      * 在给定余额 {@code balance} 下,结合动态价格计算最多可负担的交易单位数(上限 {@code maxCap})。
-     * 通过二分查找精确求解,同时兼容涨价与降价曲线。
+     * 通过二分查找精确求解,同时兼容涨价、降价与随机行情曲线。
      */
     public static int maxAffordableUnits(double balance, double baseUnitPrice, int decimals,
                                          DynamicPricing cfg, int sign,
                                          long startVolume, int volumePerUnit, int maxCap) {
+        return maxAffordableUnits(balance, baseUnitPrice, decimals, cfg, sign, startVolume, volumePerUnit, maxCap, 1.0D);
+    }
+
+    public static int maxAffordableUnits(double balance, double baseUnitPrice, int decimals,
+                                         DynamicPricing cfg, int sign,
+                                         long startVolume, int volumePerUnit, int maxCap, double marketMultiplier) {
         if (maxCap <= 0 || !Double.isFinite(balance) || balance <= CurrencyMath.EPSILON) {
             return 0;
         }
@@ -117,7 +196,7 @@ public final class DynamicPricingMath {
             long plain = CurrencyMath.maxAffordableUnits(balance, baseUnitPrice);
             return (int) Math.min(maxCap, Math.min(plain, Integer.MAX_VALUE));
         }
-        double firstCost = totalAmount(baseUnitPrice, decimals, cfg, sign, startVolume, 1, volumePerUnit);
+        double firstCost = totalAmount(baseUnitPrice, decimals, cfg, sign, startVolume, 1, volumePerUnit, marketMultiplier);
         if (!CurrencyMath.hasAtLeast(balance, firstCost)) {
             return 0;
         }
@@ -127,7 +206,7 @@ public final class DynamicPricingMath {
         int lo = 1;
         while (lo < hi) {
             int mid = lo + (hi - lo + 1) / 2;
-            double cost = totalAmount(baseUnitPrice, decimals, cfg, sign, startVolume, mid, volumePerUnit);
+            double cost = totalAmount(baseUnitPrice, decimals, cfg, sign, startVolume, mid, volumePerUnit, marketMultiplier);
             if (CurrencyMath.hasAtLeast(balance, cost)) {
                 lo = mid;
             } else {

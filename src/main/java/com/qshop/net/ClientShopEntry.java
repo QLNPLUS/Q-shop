@@ -47,9 +47,11 @@ public class ClientShopEntry {
     public boolean showWhenRequirementsNotMet = false;
     public int usedGlobal = 0;
     public int usedPlayer = 0;
-    /** 动态定价配置与当前周期累计交易量 */
+    /** 动态定价配置、当前周期累计交易量、随机行情倍率及历史走势点 */
     public DynamicPricing dynamicPricing = new DynamicPricing();
     public long dynamicVolume = 0L;
+    public double dynamicMarketMultiplier = 1.0D;
+    public final List<Double> dynamicPriceHistory = new ArrayList<>();
 
     public boolean isMultiOrMixed() {
         return payItems.size() > 1 || rewardItems.size() > 1
@@ -89,6 +91,12 @@ public class ClientShopEntry {
 
     public static ClientShopEntry from(ShopEntry e, int serverIndex, boolean requirementsMet,
                                        int usedGlobal, int usedPlayer, long dynamicVolume) {
+        return from(e, serverIndex, requirementsMet, usedGlobal, usedPlayer, dynamicVolume, 1.0D, null);
+    }
+
+    public static ClientShopEntry from(ShopEntry e, int serverIndex, boolean requirementsMet,
+                                       int usedGlobal, int usedPlayer, long dynamicVolume,
+                                       double dynamicMarketMultiplier, List<Double> priceHistory) {
         ClientShopEntry c = new ClientShopEntry();
         c.serverIndex = serverIndex;
         c.uuid = e.uuid == null ? "" : e.uuid;
@@ -129,6 +137,11 @@ public class ClientShopEntry {
         c.usedPlayer = usedPlayer;
         c.dynamicPricing = e.dynamicPricing == null ? new DynamicPricing() : e.dynamicPricing.copy();
         c.dynamicVolume = Math.max(0L, dynamicVolume);
+        c.dynamicMarketMultiplier = Double.isFinite(dynamicMarketMultiplier) && dynamicMarketMultiplier > 0D
+                ? dynamicMarketMultiplier : 1.0D;
+        if (priceHistory != null) {
+            c.dynamicPriceHistory.addAll(priceHistory);
+        }
         return c;
     }
 
@@ -187,7 +200,15 @@ public class ClientShopEntry {
             buf.writeDouble(dp.minMultiplier);
             buf.writeDouble(dp.maxMultiplier);
             buf.writeByte(dp.reset.ordinal());
+            buf.writeByte(dp.randomInterval.ordinal());
             buf.writeLong(Math.max(0L, e.dynamicVolume));
+            buf.writeDouble(e.dynamicMarketMultiplier);
+            int histN = Math.min(24, e.dynamicPriceHistory.size());
+            buf.writeByte(histN);
+            int start = e.dynamicPriceHistory.size() - histN;
+            for (int i = start; i < e.dynamicPriceHistory.size(); i++) {
+                buf.writeDouble(e.dynamicPriceHistory.get(i));
+            }
         }
     }
 
@@ -256,9 +277,21 @@ public class ClientShopEntry {
             dp.maxMultiplier = buf.readDouble();
             int rs = buf.readByte() & 0xFF;
             dp.reset = rs < resets.length ? resets[rs] : DynamicPricing.ResetMode.FOLLOW_LIMIT;
+            DynamicPricing.RandomInterval[] intervals = DynamicPricing.RandomInterval.values();
+            int ri = buf.readByte() & 0xFF;
+            dp.randomInterval = ri < intervals.length ? intervals[ri] : DynamicPricing.RandomInterval.MINECRAFT_DAY;
             dp.sanitize();
             c.dynamicPricing = dp;
             c.dynamicVolume = Math.max(0L, buf.readLong());
+            double mm = buf.readDouble();
+            c.dynamicMarketMultiplier = Double.isFinite(mm) && mm > 0D ? mm : 1.0D;
+            int histN = buf.readByte() & 0xFF;
+            for (int i = 0; i < histN; i++) {
+                double hv = buf.readDouble();
+                if (Double.isFinite(hv) && hv > 0D) {
+                    c.dynamicPriceHistory.add(hv);
+                }
+            }
         }
         return c;
     }

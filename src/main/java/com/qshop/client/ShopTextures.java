@@ -80,6 +80,7 @@ public final class ShopTextures {
     private static final Identifier MENU_PANEL = rl("menu_panel");
     private static final Identifier TRADE_PANEL = rl("trade_panel");
     private static final Identifier TRADE_PANEL_COMPLEX = rl("trade_panel_complex");
+    private static final Identifier PRICE_CHART_PANEL = rl("price_chart_panel");
     private static final Identifier DIVIDER = rl("divider");
     private static final Identifier EDIT_TAB = rl("edit_tab");
     private static final Identifier EDIT_TAB_HOVER = rl("edit_tab_hover");
@@ -127,7 +128,12 @@ public final class ShopTextures {
 
     /** 编辑界面高面板(250x300),使用九宫格扩展底部空间。 */
     public static void panelEdit(GuiGraphicsExtractor g, int x, int y) {
-        blit9(g, PANEL_EDIT, x, y, 250, 300, 250, 280, 4);
+        panelEdit(g, x, y, 250, 300);
+    }
+
+    /** 可调尺寸编辑面板(基于 panel_edit.png 九宫格绘制,用于宽版 NBT 树编辑窗等)。 */
+    public static void panelEdit(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        blit9(g, PANEL_EDIT, x, y, w, h, 250, 280, 4);
     }
 
     /** 添加条目窗口面板(250x200,绿色调描边) */
@@ -191,6 +197,11 @@ public final class ShopTextures {
     /** 组合交易悬浮窗面板(200x174 独立 1:1 材质,避免棋盘格拉伸;材质包可单独替换 trade_panel_complex.png) */
     public static void tradePanelComplex(GuiGraphicsExtractor g, int x, int y) {
         g.blit(RenderPipelines.GUI_TEXTURED, TRADE_PANEL_COMPLEX, x, y, 0, 0, 200, 174, 200, 174);
+    }
+
+    /** 交易悬浮窗左侧价格走势图面板(124x174 独立 1:1 材质;材质包可单独替换 price_chart_panel.png) */
+    public static void priceChartPanel(GuiGraphicsExtractor g, int x, int y) {
+        g.blit(RenderPipelines.GUI_TEXTURED, PRICE_CHART_PANEL, x, y, 0, 0, 124, 174, 124, 174);
     }
 
     /** 水平分隔线(32x2,左右 1px 保护边拉伸;材质包可替换 divider.png) */

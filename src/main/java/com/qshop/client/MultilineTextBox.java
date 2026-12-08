@@ -307,7 +307,7 @@ public class MultilineTextBox extends AbstractWidget {
         }
         int codePoint = event.codepoint();
         if (codePoint >= 32) {
-            insertText(String.valueOf(codePoint));
+            insertText(Character.toString(codePoint));
             return true;
         }
         return false;

@@ -135,6 +135,8 @@ public final class TradeService {
         // ---- 按物品库存与货币余额(含动态价格)折算最大单位数 ----
         long startDynamicVol = DynamicPricingService.getVolume(player.level().getServer(), player.getUUID(),
                 shop, tabIndex, entryIndex, e);
+        double marketMult = DynamicPricingService.getMarketMultiplier(player.level().getServer(),
+                shop, tabIndex, entryIndex, e);
         for (ItemStack pi : payItems) {
             int byStock = ItemHelper.countItems(player, pi) / pi.getCount();
             units = Math.min(units, byStock);
@@ -145,7 +147,7 @@ public final class TradeService {
         }
         for (CurrencyAmount pc : payCurrencies) {
             int byBalance = DynamicPricingService.maxAffordableUnits(
-                    e, pc.currencyId(), wallet.getBalance(pc.currencyId()), pc.amount(), startDynamicVol, units);
+                    e, pc.currencyId(), wallet.getBalance(pc.currencyId()), pc.amount(), startDynamicVol, units, marketMult);
             units = Math.min(units, byBalance);
             if (units <= 0) {
                 tell(player, Component.translatable("qshop.msg.not_enough_currency"));
@@ -177,7 +179,7 @@ public final class TradeService {
         for (CurrencyAmount pc : payCurrencies) {
             oldPayBalances.put(pc.currencyId(), wallet.getBalance(pc.currencyId()));
             double cost = DynamicPricingService.totalCurrencyAmount(
-                    e, pc.currencyId(), pc.amount(), true, startDynamicVol, units);
+                    e, pc.currencyId(), pc.amount(), true, startDynamicVol, units, marketMult);
             if (actualPrimaryTotal == 0D) {
                 actualPrimaryTotal = cost;
             }
@@ -213,7 +215,7 @@ public final class TradeService {
         }
         for (CurrencyAmount rc : rewardCurrencies) {
             double gain = DynamicPricingService.totalCurrencyAmount(
-                    e, rc.currencyId(), rc.amount(), false, startDynamicVol, units);
+                    e, rc.currencyId(), rc.amount(), false, startDynamicVol, units, marketMult);
             if (actualPrimaryTotal == 0D) {
                 actualPrimaryTotal = gain;
             }
@@ -247,7 +249,7 @@ public final class TradeService {
         double primaryPrice = primaryUnitPrice(e, payCurrencies, rewardCurrencies);
         String primaryCurrency = primaryCurrencyId(e, payCurrencies, rewardCurrencies);
         double cmdPriceVal = e.type == ShopEntryType.COMMAND
-                ? DynamicPricingService.totalCurrencyAmount(e, primaryCurrency, primaryPrice, true, startDynamicVol, 1)
+                ? DynamicPricingService.totalCurrencyAmount(e, primaryCurrency, primaryPrice, true, startDynamicVol, 1, marketMult)
                 : actualPrimaryTotal;
         String commandPrice = CurrencyRegistry.format(primaryCurrency, cmdPriceVal);
         for (int run = 0; run < commandRuns; run++) {
@@ -494,6 +496,8 @@ public final class TradeService {
 
         long startDynamicVol = DynamicPricingService.getVolume(player.level().getServer(), player.getUUID(),
                 shop, tabIndex, entryIndex, e);
+        double marketMult = DynamicPricingService.getMarketMultiplier(player.level().getServer(),
+                shop, tabIndex, entryIndex, e);
         for (ItemStack pi : payItems) {
             units = Math.min(units, countHandlerItems(input, pi) / pi.getCount());
         }
@@ -503,7 +507,7 @@ public final class TradeService {
         }
         for (CurrencyAmount pc : payCurrencies) {
             int byBalance = DynamicPricingService.maxAffordableUnits(
-                    e, pc.currencyId(), wallet.getBalance(pc.currencyId()), pc.amount(), startDynamicVol, units);
+                    e, pc.currencyId(), wallet.getBalance(pc.currencyId()), pc.amount(), startDynamicVol, units, marketMult);
             units = Math.min(units, byBalance);
         }
         if (units <= 0) {
@@ -526,7 +530,7 @@ public final class TradeService {
         for (CurrencyAmount pc : payCurrencies) {
             oldBalances.put(pc.currencyId(), wallet.getBalance(pc.currencyId()));
             double cost = DynamicPricingService.totalCurrencyAmount(
-                    e, pc.currencyId(), pc.amount(), true, startDynamicVol, units);
+                    e, pc.currencyId(), pc.amount(), true, startDynamicVol, units, marketMult);
             if (primaryTotalPrice == 0D) primaryTotalPrice = cost;
             if (cost > 0D && !CurrencyService.INSTANCE.withdraw(player, pc.currencyId(), cost, source, sourcePos)) {
                 restoreAddonBalances(player, oldBalances, source, sourcePos);
@@ -580,7 +584,7 @@ public final class TradeService {
 
         for (CurrencyAmount rc : rewardCurrencies) {
             double gain = DynamicPricingService.totalCurrencyAmount(
-                    e, rc.currencyId(), rc.amount(), false, startDynamicVol, units);
+                    e, rc.currencyId(), rc.amount(), false, startDynamicVol, units, marketMult);
             if (primaryTotalPrice == 0D) primaryTotalPrice = gain;
             if (gain > 0D) {
                 CurrencyService.INSTANCE.deposit(player, rc.currencyId(), gain, source, sourcePos);

@@ -2,7 +2,12 @@
   "version": 3,
   "description": "Component offsets relative to each QShop layout.",
   "colors": {
-    "fade_mask": "#636363"
+    "fade_mask": "#636363",
+    "chart_up": "#FF4D4F",
+    "chart_down": "#3FD968",
+    "chart_flat": "#C8CED8",
+    "chart_grid": "#343944",
+    "chart_baseline": "#E5B84B"
   },
   "layouts": {
     "standard": {
@@ -87,6 +92,33 @@
         "delete_button": { "x": 0, "y": -15 },
         "save_button": { "x": 0, "y": -15 },
         "cancel_button": { "x": 0, "y": -20 }
+      }
+    },
+    "trade_popup": {
+      "widgets": {
+        "panel": { "x": 0, "y": 0 },
+        "header": { "x": 0, "y": 0 },
+        "content": { "x": 0, "y": 0 },
+        "limit_info": { "x": 0, "y": 0 },
+        "quantity_box": { "x": 0, "y": 0 },
+        "slider_row": { "x": 0, "y": 0 },
+        "action_buttons": { "x": 0, "y": 0 }
+      }
+    },
+    "trade_popup_chart": {
+      "widgets": {
+        "panel": { "x": 4, "y": 0 },
+        "header": { "x": 0, "y": 0 },
+        "content": { "x": 0, "y": 0 },
+        "limit_info": { "x": 0, "y": 0 },
+        "quantity_box": { "x": 0, "y": 0 },
+        "slider_row": { "x": 0, "y": 0 },
+        "action_buttons": { "x": 0, "y": 0 },
+        "chart_panel": { "x": 2, "y": 0 },
+        "chart_header": { "x": 0, "y": 0 },
+        "chart_plot": { "x": 0, "y": 0 },
+        "chart_stats": { "x": 0, "y": 0 },
+        "chart_footer": { "x": 0, "y": 0 }
       }
     }
   }
