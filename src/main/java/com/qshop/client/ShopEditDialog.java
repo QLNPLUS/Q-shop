@@ -102,6 +102,7 @@ public class ShopEditDialog extends QShopScreen {
     private String dynMinMultStr = "0.1";
     private String dynMaxMultStr = "5";
     private DynamicPricing.ResetMode dynReset = DynamicPricing.ResetMode.FOLLOW_LIMIT;
+    private DynamicPricing.RandomInterval dynRandomInterval = DynamicPricing.RandomInterval.MINECRAFT_DAY;
     private String questsStr = "";
     private String stagesStr = "";
     private String stageDescriptionsStr = "";
@@ -195,6 +196,8 @@ public class ShopEditDialog extends QShopScreen {
                 this.dynMinMultStr = CurrencyMath.formatNumber(dp.minMultiplier, 4);
                 this.dynMaxMultStr = CurrencyMath.formatNumber(dp.maxMultiplier, 4);
                 this.dynReset = dp.reset == null ? DynamicPricing.ResetMode.FOLLOW_LIMIT : dp.reset;
+                this.dynRandomInterval = dp.randomInterval == null
+                        ? DynamicPricing.RandomInterval.MINECRAFT_DAY : dp.randomInterval;
             }
             for (ShopCommand sc : entry.commands) {
                 CommandData cd = new CommandData();
@@ -579,14 +582,26 @@ public class ShopEditDialog extends QShopScreen {
                 Component.translatable("qshop.dynamic.mode." + dynMode.name()), b -> {
             DynamicPricing.CurveMode[] vals = DynamicPricing.CurveMode.values();
             dynMode = vals[(dynMode.ordinal() + 1) % vals.length];
-            b.setMessage(Component.translatable("qshop.dynamic.mode." + dynMode.name()));
+            if (dynMode == DynamicPricing.CurveMode.RANDOM && "5".equals(dynStepPercentStr)) {
+                dynStepPercentStr = "15";
+            }
+            rebuild();
         }));
-        addFixedWidget(new QButton(left + 174, top + 114, 64, 14,
-                Component.translatable("qshop.dynamic.scope." + dynScope.name()), b -> {
-            DynamicPricing.Scope[] vals = DynamicPricing.Scope.values();
-            dynScope = vals[(dynScope.ordinal() + 1) % vals.length];
-            b.setMessage(Component.translatable("qshop.dynamic.scope." + dynScope.name()));
-        }));
+        if (dynMode == DynamicPricing.CurveMode.RANDOM) {
+            addFixedWidget(new QButton(left + 174, top + 114, 64, 14,
+                    Component.translatable("qshop.dynamic.interval." + dynRandomInterval.name()), b -> {
+                DynamicPricing.RandomInterval[] vals = DynamicPricing.RandomInterval.values();
+                dynRandomInterval = vals[(dynRandomInterval.ordinal() + 1) % vals.length];
+                b.setMessage(Component.translatable("qshop.dynamic.interval." + dynRandomInterval.name()));
+            }));
+        } else {
+            addFixedWidget(new QButton(left + 174, top + 114, 64, 14,
+                    Component.translatable("qshop.dynamic.scope." + dynScope.name()), b -> {
+                DynamicPricing.Scope[] vals = DynamicPricing.Scope.values();
+                dynScope = vals[(dynScope.ordinal() + 1) % vals.length];
+                b.setMessage(Component.translatable("qshop.dynamic.scope." + dynScope.name()));
+            }));
+        }
         addFixedWidget(new QButton(left + CONTROL_X, top + 134, 166, 14,
                 Component.translatable("qshop.dynamic.dir." + dynDirection.name()), b -> {
             DynamicPricing.Direction[] vals = DynamicPricing.Direction.values();
@@ -594,27 +609,38 @@ public class ShopEditDialog extends QShopScreen {
             b.setMessage(Component.translatable("qshop.dynamic.dir." + dynDirection.name()));
         }));
 
-        addFixedWidget(stateBox(left + 58, top + 156, 62, 12, "\\d{0,12}",
-                dynStepVolumeStr, s -> dynStepVolumeStr = s));
-        addFixedWidget(stateBox(left + 174, top + 156, 64, 8, "\\d{0,4}(\\.\\d{0,2})?",
-                dynStepPercentStr, s -> dynStepPercentStr = s));
+        if (dynMode == DynamicPricing.CurveMode.RANDOM) {
+            addFixedWidget(stateBox(left + CONTROL_X, top + 156, 166, 8, "\\d{0,4}(\\.\\d{0,2})?",
+                    dynStepPercentStr, s -> dynStepPercentStr = s));
+        } else {
+            addFixedWidget(stateBox(left + 58, top + 156, 62, 12, "\\d{0,12}",
+                    dynStepVolumeStr, s -> dynStepVolumeStr = s));
+            addFixedWidget(stateBox(left + 174, top + 156, 64, 8, "\\d{0,4}(\\.\\d{0,2})?",
+                    dynStepPercentStr, s -> dynStepPercentStr = s));
+        }
         addFixedWidget(stateBox(left + 58, top + 178, 62, 8, "\\d{0,3}(\\.\\d{0,4})?",
                 dynMinMultStr, s -> dynMinMultStr = s));
         addFixedWidget(stateBox(left + 174, top + 178, 64, 9, "\\d{0,4}(\\.\\d{0,4})?",
                 dynMaxMultStr, s -> dynMaxMultStr = s));
 
-        addFixedWidget(new QButton(left + CONTROL_X, top + 200, 166, 14,
-                Component.translatable("qshop.dynamic.reset." + dynReset.name()), b -> {
-            DynamicPricing.ResetMode[] vals = DynamicPricing.ResetMode.values();
-            dynReset = vals[(dynReset.ordinal() + 1) % vals.length];
-            b.setMessage(Component.translatable("qshop.dynamic.reset." + dynReset.name()));
-        }));
+        if (dynMode != DynamicPricing.CurveMode.RANDOM) {
+            addFixedWidget(new QButton(left + CONTROL_X, top + 200, 166, 14,
+                    Component.translatable("qshop.dynamic.reset." + dynReset.name()), b -> {
+                DynamicPricing.ResetMode[] vals = DynamicPricing.ResetMode.values();
+                dynReset = vals[(dynReset.ordinal() + 1) % vals.length];
+                b.setMessage(Component.translatable("qshop.dynamic.reset." + dynReset.name()));
+            }));
+        }
 
+        String resetBtnKey = dynMode == DynamicPricing.CurveMode.RANDOM
+                ? "qshop.gui.dynamic_reset_market_btn" : "qshop.gui.dynamic_reset_btn";
         QButton resetVolBtn = new QButton(left + 178, top + 218, 60, 14,
-                Component.translatable("qshop.gui.dynamic_reset_btn"), b -> {
+                Component.translatable(resetBtnKey), b -> {
             if (entryIndex >= 0) {
                 QShopNetwork.sendToServer(new ResetDynamicVolumePacket(data.shopId, data.activeTab, entryIndex));
                 entry.dynamicVolume = 0L;
+                entry.dynamicMarketMultiplier = 1.0D;
+                entry.dynamicPriceHistory.clear();
             }
         });
         resetVolBtn.active = entryIndex >= 0;
@@ -639,6 +665,7 @@ public class ShopEditDialog extends QShopScreen {
         double maxM = parseDoubleSafe(dynMaxMultStr);
         dp.maxMultiplier = maxM > 0D ? maxM : 5.0D;
         dp.reset = dynReset;
+        dp.randomInterval = dynRandomInterval;
         dp.sanitize();
         return dp;
     }
@@ -1079,21 +1106,34 @@ public class ShopEditDialog extends QShopScreen {
                     left + LABEL_X, top + 114, GUI_W - 24, 0.78f, 0xFFBBBBBB);
             return;
         }
+        boolean randomMode = dynMode == DynamicPricing.CurveMode.RANDOM;
         g.drawString(this.font, Component.translatable("qshop.gui.dynamic_mode"), left + LABEL_X, top + 117, 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.dynamic_scope"), left + 126, top + 117, 0xFFFFFF);
+        g.drawString(this.font, Component.translatable(randomMode ? "qshop.gui.dynamic_interval" : "qshop.gui.dynamic_scope"),
+                left + 126, top + 117, 0xFFFFFF);
         g.drawString(this.font, Component.translatable("qshop.gui.dynamic_direction"), left + LABEL_X, top + 137, 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.dynamic_step_vol"), left + LABEL_X, top + 158, 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.dynamic_step_pct"), left + 126, top + 158, 0xFFFFFF);
+        if (randomMode) {
+            g.drawString(this.font, Component.translatable("qshop.gui.dynamic_max_swing"), left + LABEL_X, top + 158, 0xFFFFFF);
+        } else {
+            g.drawString(this.font, Component.translatable("qshop.gui.dynamic_step_vol"), left + LABEL_X, top + 158, 0xFFFFFF);
+            g.drawString(this.font, Component.translatable("qshop.gui.dynamic_step_pct"), left + 126, top + 158, 0xFFFFFF);
+        }
         g.drawString(this.font, Component.translatable("qshop.gui.dynamic_min"), left + LABEL_X, top + 180, 0xFFFFFF);
         g.drawString(this.font, Component.translatable("qshop.gui.dynamic_max"), left + 126, top + 180, 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.dynamic_reset"), left + LABEL_X, top + 203, 0xFFFFFF);
+        if (randomMode) {
+            drawScaledHint(g, Component.translatable("qshop.gui.dynamic_random_note"),
+                    left + LABEL_X, top + 203, GUI_W - 24, 0.76f, 0xFFAAD4FF);
+        } else {
+            g.drawString(this.font, Component.translatable("qshop.gui.dynamic_reset"), left + LABEL_X, top + 203, 0xFFFFFF);
+        }
 
         DynamicPricing preview = buildDynamicPricing();
         boolean isPaySide = hasValidCurrency(payCurrencies) || !hasValidCurrency(rewardCurrencies);
-        double curMult = DynamicPricingMath.unitMultiplier(preview, preview.effectiveSign(isPaySide), entry.dynamicVolume);
+        double curMult = DynamicPricingMath.unitMultiplier(preview, preview.effectiveSign(isPaySide),
+                entry.dynamicVolume, entry.dynamicMarketMultiplier);
         String pctStr = CurrencyMath.formatNumber(curMult * 100.0D, 1) + "%";
-        Component info = Component.translatable("qshop.gui.dynamic_status_preview",
-                entry.dynamicVolume, pctStr);
+        Component info = randomMode
+                ? Component.translatable("qshop.gui.dynamic_random_status", pctStr)
+                : Component.translatable("qshop.gui.dynamic_status_preview", entry.dynamicVolume, pctStr);
         drawScaledHint(g, info, left + LABEL_X, top + 221, 162, 0.80f, 0xFFFFD54F);
 
         // 下方模式与参数说明(随当前选择实时更新,悬停各项可查看完整公式与详解)
@@ -1102,16 +1142,26 @@ public class ShopEditDialog extends QShopScreen {
         float helpScale = 0.72f;
         drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_mode." + dynMode.name()),
                 left + LABEL_X, top + 239, helpW, helpScale, 0xFFCCCCCC);
-        drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_pair",
-                        Component.translatable("qshop.gui.dynamic_help_dir." + dynDirection.name()),
-                        Component.translatable("qshop.gui.dynamic_help_scope." + dynScope.name())),
-                left + LABEL_X, top + 248, helpW, helpScale, 0xFFCCCCCC);
-        drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_pair",
-                        Component.translatable("qshop.gui.dynamic_help_count.UNITS"),
-                        Component.translatable("qshop.gui.dynamic_help_reset")),
-                left + LABEL_X, top + 257, helpW, helpScale, 0xFFCCCCCC);
-        drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_params"),
-                left + LABEL_X, top + 266, helpW, helpScale, 0xFFAAAAAA);
+        if (randomMode) {
+            drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_random_dir." + dynDirection.name()),
+                    left + LABEL_X, top + 248, helpW, helpScale, 0xFFCCCCCC);
+            drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_random_interval",
+                            Component.translatable("qshop.dynamic.interval." + dynRandomInterval.name())),
+                    left + LABEL_X, top + 257, helpW, helpScale, 0xFFCCCCCC);
+            drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_random_params"),
+                    left + LABEL_X, top + 266, helpW, helpScale, 0xFFAAAAAA);
+        } else {
+            drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_pair",
+                            Component.translatable("qshop.gui.dynamic_help_dir." + dynDirection.name()),
+                            Component.translatable("qshop.gui.dynamic_help_scope." + dynScope.name())),
+                    left + LABEL_X, top + 248, helpW, helpScale, 0xFFCCCCCC);
+            drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_pair",
+                            Component.translatable("qshop.gui.dynamic_help_count.UNITS"),
+                            Component.translatable("qshop.gui.dynamic_help_reset")),
+                    left + LABEL_X, top + 257, helpW, helpScale, 0xFFCCCCCC);
+            drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_params"),
+                    left + LABEL_X, top + 266, helpW, helpScale, 0xFFAAAAAA);
+        }
     }
 
     private void drawScaledHint(GuiGraphics g, Component text, int x, int y, int maxPx, float scale, int color) {
@@ -1126,30 +1176,39 @@ public class ShopEditDialog extends QShopScreen {
         if (!dynEnabled) {
             return;
         }
+        boolean randomMode = dynMode == DynamicPricing.CurveMode.RANDOM;
         List<Component> tip = null;
         if (inBox(mouseX, mouseY, left + 10, top + 113, 112, 16)) {
             tip = dynamicTip("qshop.gui.dynamic_tip_mode_title",
-                    "qshop.gui.dynamic_tip_mode_step", "qshop.gui.dynamic_tip_mode_exp");
+                    "qshop.gui.dynamic_tip_mode_step", "qshop.gui.dynamic_tip_mode_exp",
+                    "qshop.gui.dynamic_tip_mode_random");
         } else if (inBox(mouseX, mouseY, left + 124, top + 113, 116, 16)) {
-            tip = dynamicTip("qshop.gui.dynamic_tip_scope_title",
-                    "qshop.gui.dynamic_tip_scope_global", "qshop.gui.dynamic_tip_scope_player");
+            tip = randomMode
+                    ? dynamicTip("qshop.gui.dynamic_tip_interval_title", "qshop.gui.dynamic_tip_interval_desc")
+                    : dynamicTip("qshop.gui.dynamic_tip_scope_title",
+                            "qshop.gui.dynamic_tip_scope_global", "qshop.gui.dynamic_tip_scope_player");
         } else if (inBox(mouseX, mouseY, left + 10, top + 133, 230, 16)) {
             tip = dynamicTip("qshop.gui.dynamic_tip_dir_title",
                     "qshop.gui.dynamic_tip_dir_auto", "qshop.gui.dynamic_tip_dir_dec", "qshop.gui.dynamic_tip_dir_inc");
-        } else if (inBox(mouseX, mouseY, left + 10, top + 155, 112, 16)) {
+        } else if (randomMode && inBox(mouseX, mouseY, left + 10, top + 155, 230, 16)) {
+            tip = dynamicTip("qshop.gui.dynamic_tip_max_swing_title", "qshop.gui.dynamic_tip_max_swing_desc");
+        } else if (!randomMode && inBox(mouseX, mouseY, left + 10, top + 155, 112, 16)) {
             tip = dynamicTip("qshop.gui.dynamic_tip_step_vol_title", "qshop.gui.dynamic_tip_step_vol_desc");
-        } else if (inBox(mouseX, mouseY, left + 124, top + 155, 116, 16)) {
+        } else if (!randomMode && inBox(mouseX, mouseY, left + 124, top + 155, 116, 16)) {
             tip = dynamicTip("qshop.gui.dynamic_tip_step_pct_title", "qshop.gui.dynamic_tip_step_pct_desc");
         } else if (inBox(mouseX, mouseY, left + 10, top + 177, 112, 16)) {
             tip = dynamicTip("qshop.gui.dynamic_tip_min_title", "qshop.gui.dynamic_tip_min_desc");
         } else if (inBox(mouseX, mouseY, left + 124, top + 177, 116, 16)) {
             tip = dynamicTip("qshop.gui.dynamic_tip_max_title", "qshop.gui.dynamic_tip_max_desc");
-        } else if (inBox(mouseX, mouseY, left + 10, top + 199, 230, 16)) {
+        } else if (!randomMode && inBox(mouseX, mouseY, left + 10, top + 199, 230, 16)) {
             tip = dynamicTip("qshop.gui.dynamic_tip_reset_title",
                     "qshop.gui.dynamic_tip_reset_desc1", "qshop.gui.dynamic_tip_reset_desc2");
         } else if (inBox(mouseX, mouseY, left + 178, top + 218, 60, 14)) {
-            tip = dynamicTip("qshop.gui.dynamic_tip_reset_btn_title",
-                    entryIndex >= 0 ? "qshop.gui.dynamic_tip_reset_btn_desc" : "qshop.gui.dynamic_tip_reset_btn_unsaved");
+            tip = randomMode
+                    ? dynamicTip("qshop.gui.dynamic_tip_reset_market_title",
+                            entryIndex >= 0 ? "qshop.gui.dynamic_tip_reset_market_desc" : "qshop.gui.dynamic_tip_reset_btn_unsaved")
+                    : dynamicTip("qshop.gui.dynamic_tip_reset_btn_title",
+                            entryIndex >= 0 ? "qshop.gui.dynamic_tip_reset_btn_desc" : "qshop.gui.dynamic_tip_reset_btn_unsaved");
         }
         if (tip != null) {
             renderQShopTooltip(g, tip);

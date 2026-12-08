@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.1.0 - 2026-12-08
+
+### Added
+
+- **Random market fluctuation (`RANDOM` dynamic pricing)**: Added periodic server-wide random market pricing with 7 configurable refresh intervals (Minecraft hour/day, real-time 10m/30m/1h/6h/24h), mean-reverting random walk, persistent 24-point price history, live client updates, and KubeJS `.randomMarket(...)` helper.
+- **Stock-style price trend chart**: Added a left-docked price trend chart panel (`price_chart_panel.png`) for random-market trade popups with hover crosshair tooltips, high/low/current stats, and resource-pack customizable line colors in `assets/qshop/style.json` (`colors.chart_up` / `chart_down` / `chart_flat` / `chart_grid` / `chart_baseline`, defaulting to red rising / green falling).
+- **NBTEdit-style tree NBT editor**: Rebuilt `ItemNbtScreen` with an expandable/collapsible hierarchical NBT tree, all 12 NBT data types with a quick-add type bar and type-selectable add/edit modal, keyboard shortcuts (`Ctrl+C/X/V/D`, `Delete`, `Enter`, arrow navigation), list element reordering, and one-click toggle to raw SNBT view.
+- **Trade popup F8 layout debug**: Added independent F8 layout debugging for both plain trade popups (`trade_popup`) and chart trade popups (`trade_popup_chart`), repositioning widgets live without closing the popup.
+
+### Changed
+
+- Shifted top-right shop buttons (Search / Edit / Add) +12px right to close the gap left by removing the 7×3 layout toggle.
+- Updated default GUI textures and default `style.json` / layout offsets.
+
+### 中文
+
+- **随机市场波动模式**：动态价格新增「随机市场」模式，支持 7 种刷新周期（游戏每小时/每日及现实 10 分~24 小时）、带温和均值回归的随机涨跌、持久化 24 期历史行情、在线实时推送及 KubeJS `.randomMarket(...)`。
+- **股票风格价格走势图**：随机市场交易弹窗左侧默认展开独立走势图面板（`price_chart_panel.png`），支持悬停十字准星查看历史倍率与单价，并支持在材质包 `assets/qshop/style.json` 中自定义涨跌线条配色（默认红涨绿跌）。
+- **NBTEdit 风格树形 NBT 编辑器**：重做物品 NBT 编辑界面，支持全部 12 种 NBT 数据类型选择与转换、节点逐级展开/收起、12 色类型快捷栏、列表元素排序、快捷键（`Ctrl+C/X/V/D`、方向键、双击编辑）以及一键切换原始 SNBT 文本视图。
+- **交易弹窗 F8 布局调试**：普通交易弹窗与带走势图交易弹窗均纳入 F8 布局调试，支持原地实时微调各区块偏移。
+- **界面与默认材质更新**：搜索/编辑/添加按钮整体右移补齐原布局切换按钮空位，并更新默认材质包与默认布局偏移。
+
 ## 2.0.0 - 2026-12-08
 
 ### Added

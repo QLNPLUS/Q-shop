@@ -9,8 +9,8 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** NeoForge play payload registration and dispatch helpers. */
 public final class QShopNetwork {
-    // OpenShopPacket, ClientShopEntry, EditShopPacket, and ResetDynamicVolumePacket changed.
-    private static final String PROTOCOL_VERSION = "3";
+    // Payloads changed with random market fluctuation and price history chart sync.
+    private static final String PROTOCOL_VERSION = "4";
 
     private QShopNetwork() {
     }

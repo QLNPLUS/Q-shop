@@ -13,6 +13,8 @@ public class QShopSavedData extends SavedData {
     public final PurchaseCounts globalCounts = new PurchaseCounts();
     /** 全服动态价格累计交易量(long) */
     public final VolumeCounts dynamicVolumes = new VolumeCounts();
+    /** 随机市场波动当前倍率与历史走势点 */
+    public final MarketPriceHistory marketPrices = new MarketPriceHistory();
     private static final Factory<QShopSavedData> FACTORY = new Factory<>(
             QShopSavedData::new, (tag, provider) -> load(tag));
 
@@ -29,6 +31,9 @@ public class QShopSavedData extends SavedData {
         if (tag.contains("dynamic_volumes")) {
             data.dynamicVolumes.deserialize(tag.getCompound("dynamic_volumes"));
         }
+        if (tag.contains("market_prices")) {
+            data.marketPrices.deserialize(tag.getCompound("market_prices"));
+        }
         return data;
     }
 
@@ -36,6 +41,7 @@ public class QShopSavedData extends SavedData {
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         tag.put("global", globalCounts.serialize());
         tag.put("dynamic_volumes", dynamicVolumes.serialize());
+        tag.put("market_prices", marketPrices.serialize());
         return tag;
     }
 }

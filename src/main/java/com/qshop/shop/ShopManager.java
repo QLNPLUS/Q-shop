@@ -457,7 +457,12 @@ public final class ShopManager {
                 }
                 long dynamicVol = DynamicPricingService.getVolume(player.getServer(), player.getUUID(),
                         shop, ti, i, e);
-                ct.entries.add(ClientShopEntry.from(e, i, requirementsMet, usedGlobal, usedPlayer, dynamicVol));
+                double marketMult = DynamicPricingService.getMarketMultiplier(player.getServer(),
+                        shop, ti, i, e);
+                List<Double> priceHistory = DynamicPricingService.getPriceHistory(player.getServer(),
+                        player.getUUID(), shop, ti, i, e);
+                ct.entries.add(ClientShopEntry.from(e, i, requirementsMet, usedGlobal, usedPlayer,
+                        dynamicVol, marketMult, priceHistory));
             }
             tabs.add(ct);
         }

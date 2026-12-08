@@ -199,6 +199,7 @@ public class EntryBuilder {
         if (obj.has("minMultiplier")) dp.minMultiplier = obj.get("minMultiplier").getAsDouble();
         if (obj.has("maxMultiplier")) dp.maxMultiplier = obj.get("maxMultiplier").getAsDouble();
         if (obj.has("reset")) dp.reset = DynamicPricing.ResetMode.fromName(obj.get("reset").getAsString());
+        if (obj.has("randomInterval")) dp.randomInterval = DynamicPricing.RandomInterval.fromName(obj.get("randomInterval").getAsString());
         dp.sanitize();
         entry.dynamicPricing = dp;
         return this;
@@ -219,6 +220,21 @@ public class EntryBuilder {
         dp.minMultiplier = minMultiplier;
         dp.maxMultiplier = maxMultiplier;
         dp.reset = DynamicPricing.ResetMode.fromName(resetMode);
+        dp.sanitize();
+        entry.dynamicPricing = dp;
+        return this;
+    }
+
+    /** 快捷开启随机市场波动(例如 .randomMarket(15, 0.5, 2.0, "MINECRAFT_DAY")) */
+    public EntryBuilder randomMarket(double maxSwingPercent, double minMultiplier, double maxMultiplier, String interval) {
+        DynamicPricing dp = new DynamicPricing();
+        dp.enabled = true;
+        dp.mode = DynamicPricing.CurveMode.RANDOM;
+        dp.direction = DynamicPricing.Direction.AUTO;
+        dp.stepPercent = maxSwingPercent;
+        dp.minMultiplier = minMultiplier;
+        dp.maxMultiplier = maxMultiplier;
+        dp.randomInterval = DynamicPricing.RandomInterval.fromName(interval);
         dp.sanitize();
         entry.dynamicPricing = dp;
         return this;

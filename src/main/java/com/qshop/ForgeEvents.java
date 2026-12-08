@@ -6,6 +6,7 @@ import com.qshop.config.QShopCommonConfig;
 import com.qshop.net.QShopNetwork;
 import com.qshop.net.SyncWalletPacket;
 import com.qshop.shop.ShopManager;
+import com.qshop.trade.DynamicPricingService;
 import com.qshop.wallet.IWallet;
 import com.qshop.wallet.WalletCapability;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -13,6 +14,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /** NeoForge game-bus events for QShop. */
 @EventBusSubscriber(modid = QShopMod.MODID)
@@ -67,8 +69,19 @@ public final class ForgeEvents {
         }
     }
 
+    private static int marketTickCounter = 0;
+
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
+        marketTickCounter = 0;
         ShopManager.load(event.getServer());
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (++marketTickCounter >= 100) {
+            marketTickCounter = 0;
+            DynamicPricingService.tickRandomMarkets(event.getServer());
+        }
     }
 }

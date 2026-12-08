@@ -1,44 +1,124 @@
 package com.qshop.client;
 
+import com.qshop.client.NbtTreeModel.NbtType;
+import com.qshop.client.NbtTreeModel.Node;
 import com.qshop.util.ItemStackData;
-
 import com.qshop.util.QText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.SnbtPrinterTagVisitor;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * 物品详情编辑子窗口:数量 + NBT(多行编辑,支持 Ctrl+A/X/C/V 等快捷键)。
- * 保存后通过回调把新物品写回父界面(展示物品 / 交易物品均可编辑)。
+ * 物品详情与 NBTEdit 风格树形 NBT 编辑器(参考 qyl27/NBTEdit)。
+ *
+ * <p>功能特性:
+ * <ul>
+ *   <li>支持全部 12 种 NBT 数据类型(Byte/Short/Int/Long/Float/Double/Byte[]/String/List/Compound/Int[]/Long[])；</li>
+ *   <li>每个 Compound / List 节点均可单独展开/收起(点击 [-]/[+]、双击或左右方向键)；</li>
+ *   <li>顶部 12 色类型快捷栏与新增/编辑弹窗支持自由选择或转换数据类型，并对 List 同类型约束及数值范围做实时校验；</li>
+ *   <li>支持 Ctrl+C/X/V/D、Delete、Enter、方向键导航、List 元素上下排序，以及一键切换原始 SNBT 文本编辑。</li>
+ * </ul></p>
  */
 public class ItemNbtScreen extends QShopScreen {
 
-    private static final int GUI_W = 250;
-    private static final int GUI_H = 280;
-    private static final int LABEL_X = 12;
-    private static final int CONTROL_X = 72;
+    private static final int GUI_W = 332;
+    private static final int GUI_H = 248;
+
+    private static final int TREE_REL_X = 8;
+    private static final int TREE_REL_Y = 56;
+    private static final int TREE_W = 316;
+    private static final int TREE_H = 152;
+    private static final int ROW_H = 14;
+    private static final int INDENT_PX = 12;
+
+    private static final int TYPE_BAR_REL_X = 10;
+    private static final int TYPE_BAR_REL_Y = 40;
+    private static final int TYPE_CHIP_W = 25;
+    private static final int TYPE_CHIP_H = 13;
+    private static final int TYPE_CHIP_GAP = 1;
+
+    private static final int MODAL_W = 256;
+    private static final int MODAL_H = 152;
+    private static final float MODAL_Z = 220.0f;
+
+    /** 跨页面打开保留的客户端 NBT 节点剪贴板(方便在不同物品间复制粘贴子标签)。 */
+    private static Node sharedClipboard = null;
 
     private final Screen parent;
     private final ItemStack stack;
     private final Consumer<ItemStack> onSave;
+
     private int left;
     private int top;
+
+    private NbtTreeModel model;
+    private Node selectedNode;
+    private boolean snbtMode = false;
+    private int treeScroll = 0;
+    private float treeScrollAnim = 0f;
+    private boolean draggingScrollbar = false;
+
+    private long lastClickMs = 0L;
+    private Node lastClickNode = null;
+
+    private Component statusFeedback = null;
+    private int statusFeedbackColor = 0x99CC99;
+    private long statusFeedbackExpireMs = 0L;
+
+    // ---- 主界面控件 ----
     private EditBox countBox;
-    private MultilineTextBox nbtBox;
+    private String countValue;
+    private QButton modeToggleBtn;
+    private QButton editBtn;
+    private QButton addBtn;
+    private QButton copyBtn;
+    private QButton cutBtn;
+    private QButton pasteBtn;
+    private QButton deleteBtn;
+    private QButton expandAllBtn;
+    private QButton collapseAllBtn;
+    private QButton moveUpBtn;
+    private QButton moveDownBtn;
+    private MultilineTextBox snbtBox;
+    private String snbtBuffer = "";
+
+    // ---- 新增 / 编辑标签弹窗状态 ----
+    private boolean modalOpen = false;
+    private boolean modalEditing = false;
+    private Node modalTargetContainer = null;
+    private Node modalEditingNode = null;
+    private NbtType modalType = NbtType.STRING;
+    private Component modalError = null;
+    private EditBox modalKeyBox;
+    private EditBox modalValueBox;
+    private QButton modalConfirmBtn;
+    private QButton modalCancelBtn;
+    private final List<AbstractWidget> modalWidgets = new ArrayList<>();
 
     public ItemNbtScreen(Screen parent, ItemStack stack, Consumer<ItemStack> onSave) {
         super(Component.literal(""));
         this.parent = parent;
         this.stack = stack;
         this.onSave = onSave;
+        this.countValue = String.valueOf(Math.max(1, stack.getCount()));
+        CompoundTag initialTag = ItemStackData.getCustomTag(stack);
+        this.model = NbtTreeModel.fromCompound(initialTag);
+        this.selectedNode = model.root();
+        this.snbtBuffer = initialTag == null ? "" : new SnbtPrinterTagVisitor().visit(initialTag);
     }
 
     @Override
@@ -56,23 +136,468 @@ public class ItemNbtScreen extends QShopScreen {
         ShopLayoutDebug.beginScreen(ShopLayoutDebug.DebugScreen.ITEM_NBT);
         this.left = (this.width - GUI_W) / 2;
         this.top = (this.height - GUI_H) / 2;
+        rebuildLayout();
+    }
 
-        countBox = new EditBox(this.font, left + CONTROL_X + 2, top + 28, 66, 14, Component.literal(""));
+    private void rebuildLayout() {
+        if (countBox != null) {
+            countValue = countBox.getValue();
+        }
+        if (snbtBox != null) {
+            snbtBuffer = snbtBox.getValue();
+        }
+        this.clearWidgets();
+        modalWidgets.clear();
+        modalKeyBox = null;
+        modalValueBox = null;
+        modalConfirmBtn = null;
+        modalCancelBtn = null;
+
+        // 顶部数量输入框 & 树形/SNBT 模式切换
+        countBox = new EditBox(this.font, left + 190, top + 7, 44, 12, Component.literal(""));
         countBox.setMaxLength(7);
         countBox.setFilter(s -> s.matches("\\d{0,7}"));
-        countBox.setValue(String.valueOf(stack.getCount()));
+        countBox.setValue(countValue == null ? "1" : countValue);
+        countBox.setResponder(s -> countValue = s);
         countBox.setBordered(false);
         addRenderableWidget(countBox);
 
-        // NBT 框下移,避免与"NBT"标签重叠
-        nbtBox = new MultilineTextBox(left + LABEL_X + 2, top + 58, 222, 180, this.font);
-        nbtBox.setValue(ItemStackData.getCustomTag(stack) == null ? "" : new SnbtPrinterTagVisitor().visit(ItemStackData.getCustomTag(stack)));
-        addRenderableWidget(nbtBox);
+        modeToggleBtn = new QButton(left + 242, top + 5, 82, 14,
+                Component.translatable(snbtMode ? "qshop.nbt.mode_tree" : "qshop.nbt.mode_snbt"),
+                b -> toggleSnbtMode());
+        addRenderableWidget(modeToggleBtn);
 
-        addRenderableWidget(new QButton(left + 12, top + 261, 110, 16,
+        if (snbtMode) {
+            snbtBox = new MultilineTextBox(left + 10, top + 25, 312, 182, this.font);
+            snbtBox.setValue(snbtBuffer);
+            addRenderableWidget(snbtBox);
+            editBtn = addBtn = copyBtn = cutBtn = pasteBtn = deleteBtn = null;
+            expandAllBtn = collapseAllBtn = moveUpBtn = moveDownBtn = null;
+        } else {
+            snbtBox = null;
+            int ty = top + 23;
+            editBtn = addRenderableWidget(new QButton(left + 8, ty, 34, 14,
+                    Component.translatable("qshop.nbt.btn_edit"), b -> openEditSelected()));
+            addBtn = addRenderableWidget(new QButton(left + 44, ty, 34, 14,
+                    Component.translatable("qshop.nbt.btn_add"), b -> openAddModal(null)));
+            copyBtn = addRenderableWidget(new QButton(left + 80, ty, 34, 14,
+                    Component.translatable("qshop.nbt.btn_copy"), b -> copySelected()));
+            cutBtn = addRenderableWidget(new QButton(left + 116, ty, 34, 14,
+                    Component.translatable("qshop.nbt.btn_cut"), b -> cutSelected()));
+            pasteBtn = addRenderableWidget(new QButton(left + 152, ty, 34, 14,
+                    Component.translatable("qshop.nbt.btn_paste"), b -> pasteClipboard()));
+            deleteBtn = addRenderableWidget(new QButton(left + 188, ty, 34, 14,
+                    Component.translatable("qshop.nbt.btn_delete"), b -> deleteSelected()));
+            expandAllBtn = addRenderableWidget(new QButton(left + 224, ty, 34, 14,
+                    Component.translatable("qshop.nbt.btn_expand"), b -> {
+                model.expandAll();
+                clampScroll();
+            }));
+            collapseAllBtn = addRenderableWidget(new QButton(left + 260, ty, 34, 14,
+                    Component.translatable("qshop.nbt.btn_collapse"), b -> {
+                model.collapseAll();
+                ensureValidSelection();
+                clampScroll();
+            }));
+            moveUpBtn = addRenderableWidget(new QButton(left + 296, ty, 13, 14,
+                    Component.literal("▲"), b -> moveSelectedListElement(-1)));
+            moveDownBtn = addRenderableWidget(new QButton(left + 311, ty, 13, 14,
+                    Component.literal("▼"), b -> moveSelectedListElement(1)));
+            refreshToolbarState();
+        }
+
+        // 底部保存 / 取消 / 清空
+        addRenderableWidget(new QButton(left + 8, top + 225, 68, 16,
+                Component.translatable("qshop.nbt.btn_clear"), b -> clearAllNbt()));
+        addRenderableWidget(new QButton(left + 104, top + 225, 108, 16,
                 Component.translatable("qshop.gui.save"), b -> save()));
-        addRenderableWidget(new QButton(left + 128, top + 261, 110, 16,
+        addRenderableWidget(new QButton(left + 216, top + 225, 108, 16,
                 Component.translatable("qshop.gui.cancel"), b -> back()));
+
+        if (modalOpen) {
+            buildModalWidgets();
+        }
+    }
+
+    private void buildModalWidgets() {
+        for (AbstractWidget w : modalWidgets) {
+            removeWidget(w);
+        }
+        modalWidgets.clear();
+        int mx = modalX();
+        int my = modalY();
+        boolean needsKey = modalParentIsCompound();
+
+        modalKeyBox = new EditBox(this.font, mx + 62, my + 60, 180, 12, Component.literal(""));
+        modalKeyBox.setMaxLength(128);
+        modalKeyBox.setBordered(false);
+        modalKeyBox.setVisible(needsKey);
+        modalKeyBox.setEditable(needsKey);
+        modalKeyBox.setValue(modalEditing && modalEditingNode != null && modalEditingNode.key != null
+                ? modalEditingNode.key : "");
+        addModalWidget(modalKeyBox);
+
+        modalValueBox = new EditBox(this.font, mx + 62, my + 83, 180, 12, Component.literal(""));
+        modalValueBox.setMaxLength(8192);
+        modalValueBox.setBordered(false);
+        boolean hasValue = !modalType.isContainer();
+        modalValueBox.setVisible(hasValue);
+        modalValueBox.setEditable(hasValue);
+        if (modalEditing && modalEditingNode != null && !modalEditingNode.isContainer()) {
+            modalValueBox.setValue(NbtType.formatEditableValue(modalEditingNode.value));
+        } else {
+            modalValueBox.setValue(modalType.defaultEditableText());
+        }
+        addModalWidget(modalValueBox);
+
+        modalConfirmBtn = new QButton(mx + 12, my + MODAL_H - 24, 112, 16,
+                Component.translatable("qshop.nbt.modal_confirm"), b -> confirmModal());
+        addModalWidget(modalConfirmBtn);
+        modalCancelBtn = new QButton(mx + MODAL_W - 124, my + MODAL_H - 24, 112, 16,
+                Component.translatable("qshop.gui.cancel"), b -> closeModal());
+        addModalWidget(modalCancelBtn);
+
+        if (needsKey) {
+            modalKeyBox.setFocused(true);
+            modalValueBox.setFocused(false);
+        } else if (hasValue) {
+            modalKeyBox.setFocused(false);
+            modalValueBox.setFocused(true);
+        }
+    }
+
+    private void addModalWidget(AbstractWidget w) {
+        modalWidgets.add(w);
+        addRenderableWidget(w);
+    }
+
+    private int modalX() {
+        return left + (GUI_W - MODAL_W) / 2;
+    }
+
+    private int modalY() {
+        return top + (GUI_H - MODAL_H) / 2;
+    }
+
+    private boolean modalParentIsCompound() {
+        if (modalEditing) {
+            return modalEditingNode != null && modalEditingNode.parent != null
+                    && modalEditingNode.parent.type == NbtType.COMPOUND;
+        }
+        return modalTargetContainer != null && modalTargetContainer.type == NbtType.COMPOUND;
+    }
+
+    private NbtType modalLockedListType() {
+        if (modalEditing) {
+            if (modalEditingNode != null && modalEditingNode.parent != null
+                    && modalEditingNode.parent.type == NbtType.LIST
+                    && modalEditingNode.parent.children.size() > 1) {
+                Node first = modalEditingNode.parent.children.get(0);
+                Node other = first == modalEditingNode ? modalEditingNode.parent.children.get(1) : first;
+                return other.type;
+            }
+            return null;
+        }
+        return modalTargetContainer == null ? null : modalTargetContainer.requiredListElementType();
+    }
+
+    private void openAddModal(NbtType preferredType) {
+        if (snbtMode) {
+            return;
+        }
+        Node target = model.resolveAddTarget(selectedNode);
+        NbtType locked = target.requiredListElementType();
+        NbtType initial = preferredType != null ? preferredType : (locked != null ? locked : NbtType.STRING);
+        if (locked != null && initial != locked) {
+            setStatus(Component.translatable("qshop.nbt.err_list_type", Component.translatable(locked.langKey())),
+                    0xFF6B6B);
+            return;
+        }
+        modalOpen = true;
+        modalEditing = false;
+        modalTargetContainer = target;
+        modalEditingNode = null;
+        modalType = initial;
+        modalError = null;
+        buildModalWidgets();
+    }
+
+    private void openEditSelected() {
+        if (snbtMode || selectedNode == null || selectedNode.isRoot()) {
+            return;
+        }
+        modalOpen = true;
+        modalEditing = true;
+        modalTargetContainer = selectedNode.parent;
+        modalEditingNode = selectedNode;
+        modalType = selectedNode.type;
+        modalError = null;
+        buildModalWidgets();
+    }
+
+    private void closeModal() {
+        modalOpen = false;
+        modalEditing = false;
+        modalTargetContainer = null;
+        modalEditingNode = null;
+        modalError = null;
+        for (AbstractWidget w : modalWidgets) {
+            removeWidget(w);
+        }
+        modalWidgets.clear();
+        modalKeyBox = null;
+        modalValueBox = null;
+        modalConfirmBtn = null;
+        modalCancelBtn = null;
+        refreshToolbarState();
+    }
+
+    private void switchModalType(NbtType nextType) {
+        if (nextType == null || nextType == modalType) {
+            return;
+        }
+        NbtType locked = modalLockedListType();
+        if (locked != null && nextType != locked) {
+            return;
+        }
+        boolean wasContainer = modalType.isContainer();
+        modalType = nextType;
+        modalError = null;
+        if (modalValueBox != null) {
+            boolean hasValue = !modalType.isContainer();
+            modalValueBox.setVisible(hasValue);
+            modalValueBox.setEditable(hasValue);
+            if (hasValue && (wasContainer || modalValueBox.getValue().isEmpty())) {
+                modalValueBox.setValue(modalType.defaultEditableText());
+            }
+            if (!hasValue) {
+                modalValueBox.setFocused(false);
+            }
+        }
+    }
+
+    private void confirmModal() {
+        modalError = null;
+        boolean needsKey = modalParentIsCompound();
+        String key = needsKey && modalKeyBox != null ? modalKeyBox.getValue().trim() : null;
+        if (needsKey) {
+            if (key == null || key.isEmpty()) {
+                modalError = Component.translatable("qshop.nbt.err_key_empty");
+                return;
+            }
+            Node parentContainer = modalEditing ? modalEditingNode.parent : modalTargetContainer;
+            if (parentContainer != null && parentContainer.hasChildKey(key, modalEditing ? modalEditingNode : null)) {
+                modalError = Component.translatable("qshop.nbt.err_key_dup", key);
+                return;
+            }
+        }
+
+        Tag parsedLeaf = null;
+        if (!modalType.isContainer()) {
+            String rawVal = modalValueBox == null ? "" : modalValueBox.getValue();
+            try {
+                parsedLeaf = modalType.parseValue(rawVal);
+            } catch (Exception ex) {
+                modalError = Component.translatable("qshop.nbt.err_value_invalid",
+                        Component.translatable(modalType.langKey()));
+                return;
+            }
+        }
+
+        try {
+            if (modalEditing && modalEditingNode != null) {
+                model.updateNode(modalEditingNode, key, modalType, parsedLeaf);
+                selectedNode = modalEditingNode;
+                setStatus(Component.translatable("qshop.nbt.msg_updated"), 0x99CC99);
+            } else if (modalTargetContainer != null) {
+                selectedNode = model.addChild(modalTargetContainer, key, modalType, parsedLeaf);
+                setStatus(Component.translatable("qshop.nbt.msg_added"), 0x99CC99);
+            }
+            closeModal();
+            scrollSelectedIntoView();
+            refreshToolbarState();
+        } catch (Exception ex) {
+            modalError = Component.literal(ex.getMessage() == null ? "Invalid NBT" : ex.getMessage());
+        }
+    }
+
+    private void toggleSnbtMode() {
+        if (modalOpen) {
+            closeModal();
+        }
+        if (!snbtMode) {
+            CompoundTag cur = model.toCompoundTag();
+            snbtBuffer = cur == null ? "" : new SnbtPrinterTagVisitor().visit(cur);
+            snbtMode = true;
+            rebuildLayout();
+            return;
+        }
+        String raw = snbtBox == null ? snbtBuffer : snbtBox.getValue();
+        String trimmed = raw == null ? "" : raw.trim();
+        if (trimmed.isEmpty()) {
+            model = NbtTreeModel.fromCompound(null);
+            selectedNode = model.root();
+            snbtBuffer = "";
+            snbtMode = false;
+            treeScroll = 0;
+            treeScrollAnim = 0f;
+            setStatus(Component.translatable("qshop.nbt.msg_parsed"), 0x99CC99);
+            rebuildLayout();
+            return;
+        }
+        try {
+            CompoundTag parsed = TagParser.parseTag(trimmed);
+            model = NbtTreeModel.fromCompound(parsed);
+            selectedNode = model.root();
+            snbtBuffer = trimmed;
+            snbtMode = false;
+            treeScroll = 0;
+            treeScrollAnim = 0f;
+            setStatus(Component.translatable("qshop.nbt.msg_parsed"), 0x99CC99);
+            rebuildLayout();
+        } catch (Exception ex) {
+            setStatus(Component.translatable("qshop.nbt.err_snbt",
+                    ex.getMessage() == null ? "syntax error" : ex.getMessage()), 0xFF6B6B);
+        }
+    }
+
+    private void copySelected() {
+        if (selectedNode == null) {
+            return;
+        }
+        sharedClipboard = selectedNode.deepCopy();
+        setStatus(Component.translatable("qshop.nbt.msg_copied"), 0x99CC99);
+        refreshToolbarState();
+    }
+
+    private void cutSelected() {
+        if (selectedNode == null || selectedNode.isRoot()) {
+            return;
+        }
+        sharedClipboard = selectedNode.deepCopy();
+        selectedNode = model.deleteNode(selectedNode);
+        setStatus(Component.translatable("qshop.nbt.msg_cut"), 0x99CC99);
+        clampScroll();
+        refreshToolbarState();
+    }
+
+    private void pasteClipboard() {
+        if (sharedClipboard == null) {
+            return;
+        }
+        Node target = model.resolveAddTarget(selectedNode);
+        if (!target.canAcceptChildType(sharedClipboard.type)) {
+            NbtType locked = target.requiredListElementType();
+            if (locked != null) {
+                setStatus(Component.translatable("qshop.nbt.err_list_type",
+                        Component.translatable(locked.langKey())), 0xFF6B6B);
+            }
+            return;
+        }
+        Node pasted = model.pasteInto(selectedNode, sharedClipboard);
+        if (pasted != null) {
+            selectedNode = pasted;
+            scrollSelectedIntoView();
+            setStatus(Component.translatable("qshop.nbt.msg_pasted"), 0x99CC99);
+            refreshToolbarState();
+        }
+    }
+
+    private void deleteSelected() {
+        if (selectedNode == null || selectedNode.isRoot()) {
+            return;
+        }
+        selectedNode = model.deleteNode(selectedNode);
+        setStatus(Component.translatable("qshop.nbt.msg_deleted"), 0x99CC99);
+        clampScroll();
+        refreshToolbarState();
+    }
+
+    private void moveSelectedListElement(int delta) {
+        if (selectedNode == null || !selectedNode.isListElement()) {
+            return;
+        }
+        if (model.moveListElement(selectedNode, delta)) {
+            scrollSelectedIntoView();
+            refreshToolbarState();
+        }
+    }
+
+    private void clearAllNbt() {
+        if (modalOpen) {
+            closeModal();
+        }
+        model.clear();
+        selectedNode = model.root();
+        snbtBuffer = "";
+        if (snbtBox != null) {
+            snbtBox.setValue("");
+        }
+        treeScroll = 0;
+        treeScrollAnim = 0f;
+        setStatus(Component.translatable("qshop.nbt.msg_cleared"), 0xFFCC66);
+        refreshToolbarState();
+    }
+
+    private void refreshToolbarState() {
+        if (snbtMode || editBtn == null) {
+            return;
+        }
+        ensureValidSelection();
+        boolean nonRoot = selectedNode != null && !selectedNode.isRoot();
+        editBtn.active = nonRoot;
+        addBtn.active = true;
+        copyBtn.active = selectedNode != null;
+        cutBtn.active = nonRoot;
+        deleteBtn.active = nonRoot;
+        Node pasteTarget = model.resolveAddTarget(selectedNode);
+        pasteBtn.active = sharedClipboard != null && pasteTarget.canAcceptChildType(sharedClipboard.type);
+        boolean listElem = selectedNode != null && selectedNode.isListElement();
+        int idx = listElem ? selectedNode.listIndex() : -1;
+        int siblingCount = listElem ? selectedNode.parent.children.size() : 0;
+        moveUpBtn.active = listElem && idx > 0;
+        moveDownBtn.active = listElem && idx >= 0 && idx < siblingCount - 1;
+    }
+
+    private void ensureValidSelection() {
+        List<Node> vis = model.visibleNodes();
+        if (selectedNode == null || !vis.contains(selectedNode)) {
+            selectedNode = model.root();
+        }
+    }
+
+    private void setStatus(Component msg, int color) {
+        statusFeedback = msg;
+        statusFeedbackColor = color;
+        statusFeedbackExpireMs = System.currentTimeMillis() + 3500L;
+    }
+
+    private int maxTreeScroll() {
+        int contentH = model.visibleNodes().size() * ROW_H + 4;
+        return Math.max(0, contentH - (TREE_H - 2));
+    }
+
+    private void clampScroll() {
+        int max = maxTreeScroll();
+        treeScroll = Mth.clamp(treeScroll, 0, max);
+        treeScrollAnim = Mth.clamp(treeScrollAnim, 0f, (float) max);
+    }
+
+    private void scrollSelectedIntoView() {
+        List<Node> vis = model.visibleNodes();
+        int idx = vis.indexOf(selectedNode);
+        if (idx < 0) {
+            return;
+        }
+        int itemTop = idx * ROW_H;
+        int itemBottom = itemTop + ROW_H;
+        int viewH = TREE_H - 4;
+        if (itemTop < treeScroll) {
+            treeScroll = itemTop;
+        } else if (itemBottom > treeScroll + viewH) {
+            treeScroll = itemBottom - viewH;
+        }
+        clampScroll();
     }
 
     private void back() {
@@ -81,6 +606,10 @@ public class ItemNbtScreen extends QShopScreen {
 
     @Override
     public void onClose() {
+        if (modalOpen) {
+            closeModal();
+            return;
+        }
         back();
     }
 
@@ -88,56 +617,369 @@ public class ItemNbtScreen extends QShopScreen {
         ItemStack out = stack.copy();
         int c = 1;
         try {
-            c = Integer.parseInt(countBox.getValue().trim());
+            String rawCount = countBox == null ? countValue : countBox.getValue();
+            c = Integer.parseInt(rawCount.trim());
         } catch (Exception ignored) {
         }
         out.setCount(Mth.clamp(c, 1, 1000));
-        String nbt = nbtBox.getValue().trim();
-        if (nbt.isEmpty()) {
-            ItemStackData.setCustomTag(out, null);
-        } else {
-            try {
-                ItemStackData.setCustomTag(out, TagParser.parseTag(nbt));
-            } catch (Exception ignored) {
-                // 非法 SNBT 保留原 NBT
+
+        if (snbtMode) {
+            String raw = snbtBox == null ? snbtBuffer : snbtBox.getValue();
+            String nbt = raw == null ? "" : raw.trim();
+            if (nbt.isEmpty()) {
+                ItemStackData.setCustomTag(out, null);
+            } else {
+                try {
+                    ItemStackData.setCustomTag(out, TagParser.parseTag(nbt));
+                } catch (Exception ex) {
+                    setStatus(Component.translatable("qshop.nbt.err_snbt",
+                            ex.getMessage() == null ? "syntax error" : ex.getMessage()), 0xFF6B6B);
+                    return;
+                }
             }
+        } else {
+            ItemStackData.setCustomTag(out, model.toCompoundTag());
         }
         onSave.accept(out);
         back();
     }
 
+    private boolean isTreeScrollbarVisible() {
+        return maxTreeScroll() > 0;
+    }
+
+    private int scrollbarX() {
+        return left + TREE_REL_X + TREE_W - 6;
+    }
+
+    private int scrollbarY() {
+        return top + TREE_REL_Y + 2;
+    }
+
+    private int scrollbarH() {
+        return TREE_H - 4;
+    }
+
     @Override
     protected boolean mouseClickedContent(double mouseX, double mouseY, int button) {
+        if (modalOpen) {
+            return handleModalClick(mouseX, mouseY, button);
+        }
+
         countBox.setFocused(false);
-        nbtBox.setFocused(false);
+        if (snbtBox != null) {
+            snbtBox.setFocused(false);
+        }
         if (countBox.mouseClicked(mouseX, mouseY, button)) {
             countBox.setFocused(true);
             return true;
         }
-        if (nbtBox.mouseClicked(mouseX, mouseY, button)) {
-            nbtBox.setFocused(true);
+        if (snbtBox != null && snbtBox.mouseClicked(mouseX, mouseY, button)) {
+            snbtBox.setFocused(true);
             return true;
         }
+
+        if (!snbtMode && button == 0) {
+            // 12 种 NBT 数据类型快捷栏点击
+            NbtType[] types = NbtType.values();
+            int barX = left + TYPE_BAR_REL_X;
+            int barY = top + TYPE_BAR_REL_Y;
+            if (mouseY >= barY && mouseY < barY + TYPE_CHIP_H) {
+                for (int i = 0; i < types.length; i++) {
+                    int cx = barX + i * (TYPE_CHIP_W + TYPE_CHIP_GAP);
+                    if (mouseX >= cx && mouseX < cx + TYPE_CHIP_W) {
+                        Node target = model.resolveAddTarget(selectedNode);
+                        if (target.canAcceptChildType(types[i])) {
+                            QShopSoundEffects.playButtonClick();
+                            openAddModal(types[i]);
+                        }
+                        return true;
+                    }
+                }
+            }
+
+            // 滚动条拖动/点击
+            int treeX = left + TREE_REL_X;
+            int treeY = top + TREE_REL_Y;
+            if (isTreeScrollbarVisible()
+                    && mouseX >= scrollbarX() - 2 && mouseX <= treeX + TREE_W
+                    && mouseY >= scrollbarY() && mouseY <= scrollbarY() + scrollbarH()) {
+                draggingScrollbar = true;
+                updateScrollFromMouse(mouseY);
+                return true;
+            }
+
+            // 树形节点区点击(展开/收起按钮 + 选中 + 双击编辑/折叠)
+            int contentRight = isTreeScrollbarVisible() ? scrollbarX() - 2 : treeX + TREE_W - 2;
+            if (mouseX >= treeX + 1 && mouseX <= contentRight
+                    && mouseY >= treeY + 1 && mouseY <= treeY + TREE_H - 1) {
+                List<Node> vis = model.visibleNodes();
+                int relY = (int) Math.floor(mouseY - (treeY + 2) + treeScrollAnim);
+                int rowIdx = relY / ROW_H;
+                if (rowIdx >= 0 && rowIdx < vis.size()) {
+                    Node clicked = vis.get(rowIdx);
+                    int indentX = treeX + 4 + clicked.depth() * INDENT_PX;
+                    // 点击展开/收起方块 [-] / [+]
+                    if (clicked.isContainer() && mouseX >= indentX - 1 && mouseX <= indentX + 10) {
+                        clicked.expanded = !clicked.expanded;
+                        selectedNode = clicked;
+                        QShopSoundEffects.playButtonClick();
+                        clampScroll();
+                        refreshToolbarState();
+                        return true;
+                    }
+                    long now = System.currentTimeMillis();
+                    boolean doubleClick = clicked == lastClickNode && (now - lastClickMs) <= 320L;
+                    lastClickNode = clicked;
+                    lastClickMs = now;
+                    selectedNode = clicked;
+                    refreshToolbarState();
+                    if (doubleClick) {
+                        QShopSoundEffects.playButtonClick();
+                        if (clicked.isContainer()) {
+                            clicked.expanded = !clicked.expanded;
+                            clampScroll();
+                        } else {
+                            openEditSelected();
+                        }
+                    }
+                    return true;
+                }
+            }
+        }
+
         return super.mouseClickedContent(mouseX, mouseY, button);
+    }
+
+    private boolean handleModalClick(double mouseX, double mouseY, int button) {
+        int mx = modalX();
+        int my = modalY();
+        if (button == 0) {
+            // 数据类型 2×6 网格选择
+            NbtType[] types = NbtType.values();
+            NbtType locked = modalLockedListType();
+            int gridX = mx + 10;
+            int gridY = my + 20;
+            int cellW = 38;
+            int cellH = 14;
+            int gap = 2;
+            for (int i = 0; i < types.length; i++) {
+                int col = i % 6;
+                int row = i / 6;
+                int cx = gridX + col * (cellW + gap);
+                int cy = gridY + row * (cellH + gap);
+                if (mouseX >= cx && mouseX < cx + cellW && mouseY >= cy && mouseY < cy + cellH) {
+                    if (locked == null || types[i] == locked) {
+                        QShopSoundEffects.playButtonClick();
+                        switchModalType(types[i]);
+                    }
+                    return true;
+                }
+            }
+
+            if (modalKeyBox != null) modalKeyBox.setFocused(false);
+            if (modalValueBox != null) modalValueBox.setFocused(false);
+            if (modalKeyBox != null && modalKeyBox.visible
+                    && mouseX >= mx + 58 && mouseX <= mx + 244 && mouseY >= my + 57 && mouseY <= my + 73) {
+                modalKeyBox.setFocused(true);
+                modalKeyBox.mouseClicked(mouseX, mouseY, button);
+                return true;
+            }
+            if (modalValueBox != null && modalValueBox.visible
+                    && mouseX >= mx + 58 && mouseX <= mx + 244 && mouseY >= my + 80 && mouseY <= my + 96) {
+                modalValueBox.setFocused(true);
+                modalValueBox.mouseClicked(mouseX, mouseY, button);
+                return true;
+            }
+        }
+        for (AbstractWidget w : modalWidgets) {
+            if (w != modalKeyBox && w != modalValueBox && w.mouseClicked(mouseX, mouseY, button)) {
+                return true;
+            }
+        }
+        boolean inside = mouseX >= mx && mouseX <= mx + MODAL_W && mouseY >= my && mouseY <= my + MODAL_H;
+        if (!inside) {
+            closeModal();
+        }
+        return true;
+    }
+
+    @Override
+    protected boolean mouseDraggedContent(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (modalOpen) {
+            return true;
+        }
+        if (draggingScrollbar && button == 0) {
+            updateScrollFromMouse(mouseY);
+            return true;
+        }
+        return super.mouseDraggedContent(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    protected boolean mouseReleasedContent(double mouseX, double mouseY, int button) {
+        if (draggingScrollbar && button == 0) {
+            draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleasedContent(mouseX, mouseY, button);
+    }
+
+    private void updateScrollFromMouse(double mouseY) {
+        int max = maxTreeScroll();
+        if (max <= 0) {
+            treeScroll = 0;
+            return;
+        }
+        float ratio = (float) ((mouseY - scrollbarY()) / Math.max(1, scrollbarH()));
+        treeScroll = Mth.clamp(Math.round(ratio * max), 0, max);
+        treeScrollAnim = treeScroll;
+    }
+
+    @Override
+    protected boolean mouseScrolledContent(double mouseX, double mouseY, double deltaX, double deltaY) {
+        if (modalOpen) {
+            return true;
+        }
+        if (!snbtMode && deltaY != 0.0D) {
+            int treeX = left + TREE_REL_X;
+            int treeY = top + TREE_REL_Y;
+            if (mouseX >= treeX && mouseX <= treeX + TREE_W
+                    && mouseY >= treeY && mouseY <= treeY + TREE_H) {
+                int step = scrollDeltaPixels(deltaY, ROW_H * 2);
+                treeScroll = Mth.clamp(treeScroll - step, 0, maxTreeScroll());
+                return true;
+            }
+        }
+        return super.mouseScrolledContent(mouseX, mouseY, deltaX, deltaY);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (modalOpen) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                closeModal();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                confirmModal();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_TAB && modalKeyBox != null && modalKeyBox.visible
+                    && modalValueBox != null && modalValueBox.visible) {
+                boolean keyFocused = modalKeyBox.isFocused();
+                modalKeyBox.setFocused(!keyFocused);
+                modalValueBox.setFocused(keyFocused);
+                return true;
+            }
+            if (modalKeyBox != null && modalKeyBox.isFocused()
+                    && modalKeyBox.keyPressed(keyCode, scanCode, modifiers)) {
+                return true;
+            }
+            if (modalValueBox != null && modalValueBox.isFocused()
+                    && modalValueBox.keyPressed(keyCode, scanCode, modifiers)) {
+                return true;
+            }
+            return true;
+        }
+
         if (countBox.isFocused() && countBox.keyPressed(keyCode, scanCode, modifiers)) {
             return true;
         }
-        if (nbtBox.isFocused() && nbtBox.keyPressed(keyCode, scanCode, modifiers)) {
+        if (snbtBox != null && snbtBox.isFocused() && snbtBox.keyPressed(keyCode, scanCode, modifiers)) {
             return true;
+        }
+
+        if (!snbtMode && !countBox.isFocused()) {
+            boolean ctrl = Screen.hasControlDown();
+            if (ctrl && keyCode == GLFW.GLFW_KEY_C) {
+                copySelected();
+                return true;
+            }
+            if (ctrl && keyCode == GLFW.GLFW_KEY_X) {
+                cutSelected();
+                return true;
+            }
+            if (ctrl && keyCode == GLFW.GLFW_KEY_V) {
+                pasteClipboard();
+                return true;
+            }
+            if ((ctrl && keyCode == GLFW.GLFW_KEY_D) || keyCode == GLFW.GLFW_KEY_DELETE) {
+                deleteSelected();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN) {
+                List<Node> vis = model.visibleNodes();
+                int idx = vis.indexOf(selectedNode);
+                if (idx < 0) idx = 0;
+                int next = Mth.clamp(idx + (keyCode == GLFW.GLFW_KEY_DOWN ? 1 : -1), 0, vis.size() - 1);
+                selectedNode = vis.get(next);
+                scrollSelectedIntoView();
+                refreshToolbarState();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_RIGHT && selectedNode != null) {
+                if (selectedNode.isContainer()) {
+                    if (!selectedNode.expanded) {
+                        selectedNode.expanded = true;
+                        clampScroll();
+                    } else if (!selectedNode.children.isEmpty()) {
+                        selectedNode = selectedNode.children.get(0);
+                        scrollSelectedIntoView();
+                    }
+                    refreshToolbarState();
+                }
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_LEFT && selectedNode != null) {
+                if (selectedNode.isContainer() && selectedNode.expanded) {
+                    selectedNode.expanded = false;
+                    clampScroll();
+                } else if (selectedNode.parent != null) {
+                    selectedNode = selectedNode.parent;
+                    scrollSelectedIntoView();
+                }
+                refreshToolbarState();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_SPACE && selectedNode != null && selectedNode.isContainer()) {
+                selectedNode.expanded = !selectedNode.expanded;
+                clampScroll();
+                refreshToolbarState();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                if (selectedNode != null) {
+                    if (selectedNode.isRoot()) {
+                        selectedNode.expanded = !selectedNode.expanded;
+                        clampScroll();
+                    } else {
+                        openEditSelected();
+                    }
+                }
+                return true;
+            }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
+        if (modalOpen) {
+            if (modalKeyBox != null && modalKeyBox.isFocused()
+                    && modalKeyBox.charTyped(codePoint, modifiers)) {
+                return true;
+            }
+            if (modalValueBox != null && modalValueBox.isFocused()
+                    && modalValueBox.charTyped(codePoint, modifiers)) {
+                return true;
+            }
+            return true;
+        }
         if (countBox.isFocused() && countBox.charTyped(codePoint, modifiers)) {
             return true;
         }
-        if (nbtBox.isFocused() && nbtBox.charTyped(codePoint, modifiers)) {
+        if (snbtBox != null && snbtBox.isFocused() && snbtBox.charTyped(codePoint, modifiers)) {
             return true;
         }
         return super.charTyped(codePoint, modifiers);
@@ -145,23 +987,371 @@ public class ItemNbtScreen extends QShopScreen {
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        ShopTextures.panelEdit(g, left, top);
+        ShopTextures.panelEdit(g, left, top, GUI_W, GUI_H);
 
+        // 顶部物品图标、名称、数量
         if (!stack.isEmpty()) {
-            // 顶部图标/名称与交易条目编辑界面保持一致
-            g.renderItem(stack, left + LABEL_X, top + 2);
-            g.drawString(this.font, QText.clip(stack.getHoverName().getString(), this.font, 180),
-                    left + 32, top + 5, 0xFFFFFF);
+            g.renderItem(stack, left + 8, top + 4);
+            g.drawString(this.font, QText.clip(stack.getHoverName().getString(), this.font, 126),
+                    left + 28, top + 8, 0xFFFFFF);
+        }
+        g.drawString(this.font, Component.translatable("qshop.gui.count_field"), left + 158, top + 8, 0xDDDDDD);
+        ShopTextures.input(g, left + 188, top + 6, 48, 12, countBox.isFocused());
+
+        List<Component> hoverTip = null;
+        if (snbtMode) {
+            ShopTextures.input(g, left + 8, top + 24, 316, 184, snbtBox != null && snbtBox.isFocused());
+        } else {
+            hoverTip = renderTypeQuickBar(g, mouseX, mouseY);
+            List<Component> treeTip = renderNbtTree(g, mouseX, mouseY);
+            if (hoverTip == null) {
+                hoverTip = treeTip;
+            }
         }
 
-        g.drawString(this.font, Component.translatable("qshop.gui.count_field"), left + LABEL_X, top + 29, 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.nbt"), left + LABEL_X, top + 47, 0xFFFFFF);
+        // 状态栏 / 选中节点路径
+        renderStatusBar(g);
 
-        // 输入框背景(无边框 EditBox 文字画在左上角,材质向上/左扩展 2px 使其视觉居中)
-        ShopTextures.input(g, left + CONTROL_X, top + 27, 70, 12, countBox.isFocused());
-        ShopTextures.input(g, left + LABEL_X, top + 57, 226, 182, nbtBox.isFocused());
+        // 绘制主界面非弹窗控件
+        for (var child : this.children()) {
+            if (child instanceof AbstractWidget widget && !modalWidgets.contains(widget)) {
+                widget.render(g, modalOpen ? -1000 : mouseX, modalOpen ? -1000 : mouseY, partialTick);
+            }
+        }
 
-        ShopTextures.renderWidgets(this, g, mouseX, mouseY, partialTick);
+        // 弹窗层
+        if (modalOpen) {
+            g.flush();
+            g.pose().pushPose();
+            g.pose().translate(0, 0, MODAL_Z);
+            List<Component> modalTip = renderModal(g, mouseX, mouseY, partialTick);
+            g.flush();
+            if (modalTip != null && !modalTip.isEmpty()) {
+                renderQShopTooltip(g, modalTip);
+                g.flush();
+            }
+            g.pose().popPose();
+        } else if (hoverTip != null && !hoverTip.isEmpty()) {
+            renderQShopTooltip(g, hoverTip);
+        }
+    }
+
+    private List<Component> renderTypeQuickBar(GuiGraphics g, int mouseX, int mouseY) {
+        NbtType[] types = NbtType.values();
+        Node target = model.resolveAddTarget(selectedNode);
+        NbtType locked = target.requiredListElementType();
+        int barX = left + TYPE_BAR_REL_X;
+        int barY = top + TYPE_BAR_REL_Y;
+        List<Component> tip = null;
+
+        for (int i = 0; i < types.length; i++) {
+            NbtType t = types[i];
+            int cx = barX + i * (TYPE_CHIP_W + TYPE_CHIP_GAP);
+            boolean allowed = locked == null || t == locked;
+            boolean hovered = !modalOpen && mouseX >= cx && mouseX < cx + TYPE_CHIP_W
+                    && mouseY >= barY && mouseY < barY + TYPE_CHIP_H;
+
+            int bg = allowed ? (hovered ? 0xFF343B4A : 0xFF222630) : 0xFF1A1C22;
+            int border = allowed ? (hovered ? (0xFF000000 | t.color()) : 0xFF3E4554) : 0xFF2A2D36;
+            g.fill(cx, barY, cx + TYPE_CHIP_W, barY + TYPE_CHIP_H, border);
+            g.fill(cx + 1, barY + 1, cx + TYPE_CHIP_W - 1, barY + TYPE_CHIP_H - 1, bg);
+            // 顶部 1px 类型特征色条
+            g.fill(cx + 1, barY + 1, cx + TYPE_CHIP_W - 1, barY + 2,
+                    allowed ? (0xFF000000 | t.color()) : 0xFF3B3F4A);
+
+            float scale = 0.72f;
+            int tw = Math.round(this.font.width(t.badge()) * scale);
+            drawScaledText(g, t.badge(), cx + (TYPE_CHIP_W - tw) / 2, barY + 4, scale,
+                    allowed ? t.color() : 0x666B75);
+
+            if (hovered) {
+                tip = new ArrayList<>();
+                tip.add(Component.translatable("qshop.nbt.quick_add",
+                        Component.translatable(t.langKey())).withStyle(s -> s.withColor(t.color())));
+                if (allowed) {
+                    tip.add(Component.translatable(t.hintKey()).withStyle(s -> s.withColor(0xCCCCCC)));
+                } else {
+                    tip.add(Component.translatable("qshop.nbt.err_list_type",
+                            Component.translatable(locked.langKey())).withStyle(s -> s.withColor(0xFF6B6B)));
+                }
+            }
+        }
+        return tip;
+    }
+
+    private List<Component> renderNbtTree(GuiGraphics g, int mouseX, int mouseY) {
+        int treeX = left + TREE_REL_X;
+        int treeY = top + TREE_REL_Y;
+        // 深色凹槽外框
+        g.fill(treeX, treeY, treeX + TREE_W, treeY + TREE_H, 0xFF000000);
+        g.fill(treeX + 1, treeY + 1, treeX + TREE_W - 1, treeY + TREE_H - 1, 0xFF161920);
+        g.fill(treeX + 1, treeY + TREE_H - 1, treeX + TREE_W, treeY + TREE_H, 0xFF3E4452);
+        g.fill(treeX + TREE_W - 1, treeY + 1, treeX + TREE_W, treeY + TREE_H, 0xFF3E4452);
+
+        clampScroll();
+        treeScrollAnim = smoothApproach(treeScrollAnim, treeScroll, frameDeltaSeconds(), 18.0f, 0.1f);
+
+        List<Node> vis = model.visibleNodes();
+        boolean hasBar = isTreeScrollbarVisible();
+        int innerW = hasBar ? TREE_W - 8 : TREE_W - 2;
+        List<Component> hoverTip = null;
+
+        ShopTextures.enableScissor(g, treeX + 1, treeY + 1, innerW, TREE_H - 2);
+        for (int i = 0; i < vis.size(); i++) {
+            Node node = vis.get(i);
+            int rowY = Math.round(treeY + 2 + i * ROW_H - treeScrollAnim);
+            if (rowY + ROW_H <= treeY + 1 || rowY >= treeY + TREE_H - 1) {
+                continue;
+            }
+            boolean isSel = node == selectedNode;
+            boolean isHover = !modalOpen
+                    && mouseX >= treeX + 1 && mouseX < treeX + 1 + innerW
+                    && mouseY >= Math.max(treeY + 1, rowY) && mouseY < Math.min(treeY + TREE_H - 1, rowY + ROW_H);
+
+            if (isSel) {
+                g.fill(treeX + 1, rowY, treeX + 1 + innerW, rowY + ROW_H, 0x663A6EA5);
+                g.fill(treeX + 1, rowY, treeX + 3, rowY + ROW_H, 0xFFFFD54F);
+            } else if (isHover) {
+                g.fill(treeX + 1, rowY, treeX + 1 + innerW, rowY + ROW_H, 0x24FFFFFF);
+            }
+
+            // 层级缩进参考线
+            int depth = node.depth();
+            for (int d = 1; d <= depth; d++) {
+                int gx = treeX + 4 + (d - 1) * INDENT_PX + 4;
+                g.fill(gx, rowY, gx + 1, rowY + ROW_H, 0xFF2B3140);
+            }
+            int cursorX = treeX + 4 + depth * INDENT_PX;
+            if (depth > 0) {
+                int px = treeX + 4 + (depth - 1) * INDENT_PX + 4;
+                g.fill(px, rowY + ROW_H / 2, cursorX, rowY + ROW_H / 2 + 1, 0xFF2B3140);
+            }
+
+            // 容器展开/收起按钮 [-] / [+]
+            if (node.isContainer()) {
+                int bx = cursorX;
+                int by = rowY + 2;
+                boolean toggleHover = isHover && mouseX >= bx - 1 && mouseX <= bx + 10;
+                g.fill(bx, by, bx + 9, by + 9, toggleHover ? 0xFFFFD54F : 0xFF566074);
+                g.fill(bx + 1, by + 1, bx + 8, by + 8, 0xFF1F2430);
+                // 横杠 '-'
+                g.fill(bx + 2, by + 4, bx + 7, by + 5, 0xFFE6ECF5);
+                if (!node.expanded) {
+                    // 竖杠 '+'
+                    g.fill(bx + 4, by + 2, bx + 5, by + 7, 0xFFE6ECF5);
+                }
+            }
+            cursorX += 11;
+
+            // 类型彩色徽章 pill
+            int pillW = 18;
+            int pillY = rowY + 2;
+            int tColor = node.type.color();
+            g.fill(cursorX, pillY, cursorX + pillW, pillY + 10, 0xAA000000 | tColor);
+            g.fill(cursorX + 1, pillY + 1, cursorX + pillW - 1, pillY + 9, 0xFF1C202B);
+            float bScale = 0.68f;
+            int bw = Math.round(this.font.width(node.type.badge()) * bScale);
+            drawScaledText(g, node.type.badge(), cursorX + (pillW - bw) / 2, pillY + 2, bScale, tColor);
+            cursorX += pillW + 4;
+
+            // 节点名称与值文本
+            int availW = Math.max(20, (treeX + innerW - 3) - cursorX);
+            if (node.isRoot()) {
+                String label = Component.translatable("qshop.nbt.root_label").getString();
+                String countTxt = " {" + node.children.size() + "}";
+                int lw = this.font.width(label);
+                g.drawString(this.font, label, cursorX, rowY + 3, 0xFFD54F);
+                g.drawString(this.font, countTxt, cursorX + lw, rowY + 3, 0x8C96A8);
+            } else if (node.isContainer()) {
+                String name = node.isListElement() ? "[" + node.listIndex() + "]" : node.key;
+                String suffix = node.type == NbtType.COMPOUND
+                        ? " {" + node.children.size() + "}"
+                        : " [" + node.children.size() + "]";
+                int nameColor = node.isListElement() ? 0xD9B675 : 0xFFFFFF;
+                int sw = this.font.width(suffix);
+                Component clippedName = QText.clip(name, this.font, Math.max(12, availW - sw));
+                g.drawString(this.font, clippedName, cursorX, rowY + 3, nameColor);
+                g.drawString(this.font, suffix, cursorX + this.font.width(clippedName), rowY + 3, 0x8C96A8);
+            } else {
+                String prefix = node.isListElement()
+                        ? "[" + node.listIndex() + "]: "
+                        : node.key + ": ";
+                int prefixColor = node.isListElement() ? 0xD9B675 : 0xDCE3F0;
+                String valStr = NbtType.formatDisplayValue(node.value);
+                int pw = this.font.width(prefix);
+                if (pw >= availW - 14) {
+                    g.drawString(this.font, QText.clip(prefix + valStr, this.font, availW),
+                            cursorX, rowY + 3, prefixColor);
+                } else {
+                    g.drawString(this.font, prefix, cursorX, rowY + 3, prefixColor);
+                    Component clippedVal = QText.clip(valStr, this.font, availW - pw);
+                    g.drawString(this.font, clippedVal, cursorX + pw, rowY + 3, tColor);
+                }
+            }
+
+            if (isHover) {
+                hoverTip = buildNodeTooltip(node);
+            }
+        }
+        ShopTextures.disableScissor(g);
+
+        // 右侧滚动条
+        if (hasBar) {
+            int sbX = scrollbarX();
+            int sbY = scrollbarY();
+            int sbH = scrollbarH();
+            g.fill(sbX, sbY, sbX + 4, sbY + sbH, 0xFF232733);
+            int max = maxTreeScroll();
+            int totalH = vis.size() * ROW_H + 4;
+            int knobH = Math.max(16, Math.round(sbH * ((float) (TREE_H - 2) / Math.max(1, totalH))));
+            int knobY = sbY + Math.round((sbH - knobH) * (treeScrollAnim / Math.max(1, max)));
+            g.fill(sbX, knobY, sbX + 4, knobY + knobH, draggingScrollbar ? 0xFFFFD54F : 0xFF6B768C);
+        }
+
+        // 空树引导提示
+        if (model.root().children.isEmpty()) {
+            drawScaledText(g, Component.translatable("qshop.nbt.empty_hint").getString(),
+                    treeX + 16, treeY + 24, 0.80f, 0x7E8799);
+        }
+
+        return hoverTip;
+    }
+
+    private List<Component> buildNodeTooltip(Node node) {
+        List<Component> tip = new ArrayList<>();
+        tip.add(Component.literal(node.pathString()).withStyle(s -> s.withColor(0xFFD54F)));
+        tip.add(Component.translatable("qshop.nbt.tip_type",
+                Component.translatable(node.type.langKey())).withStyle(s -> s.withColor(node.type.color())));
+        if (node.isContainer()) {
+            tip.add(Component.translatable("qshop.nbt.tip_children", node.children.size())
+                    .withStyle(s -> s.withColor(0xCCCCCC)));
+        } else {
+            String fullVal = NbtType.formatDisplayValue(node.value);
+            if (fullVal.length() > 80) {
+                fullVal = fullVal.substring(0, 77) + "...";
+            }
+            tip.add(Component.literal(fullVal).withStyle(s -> s.withColor(0xFFFFFF)));
+        }
+        return tip;
+    }
+
+    private void renderStatusBar(GuiGraphics g) {
+        int y = top + 212;
+        if (statusFeedback != null && System.currentTimeMillis() < statusFeedbackExpireMs) {
+            drawScaledText(g, QText.clip(statusFeedback, this.font, (int) (314 / 0.78f)).getString(),
+                    left + 10, y, 0.78f, statusFeedbackColor);
+            return;
+        }
+        if (snbtMode) {
+            drawScaledText(g, Component.translatable("qshop.nbt.snbt_hint").getString(),
+                    left + 10, y, 0.76f, 0x9CA7BA);
+            return;
+        }
+        String path = selectedNode == null ? "root" : selectedNode.pathString();
+        String typeName = selectedNode == null ? "" : Component.translatable(selectedNode.type.langKey()).getString();
+        String leftText = path + " (" + typeName + ")";
+        String rightHint = Component.translatable("qshop.nbt.shortcut_hint").getString();
+        int rw = Math.round(this.font.width(rightHint) * 0.72f);
+        drawScaledText(g, rightHint, left + GUI_W - 10 - rw, y, 0.72f, 0x8690A3);
+        int maxLeft = Math.max(40, (int) ((GUI_W - 26 - rw) / 0.76f));
+        drawScaledText(g, QText.clip(leftText, this.font, maxLeft).getString(), left + 10, y, 0.76f, 0xB8C3D6);
+    }
+
+    private List<Component> renderModal(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        // 半透明遮罩
+        g.fill(-this.width, -this.height, this.width * 2, this.height * 2, 0x99000000);
+        int mx = modalX();
+        int my = modalY();
+        ShopTextures.panelEdit(g, mx, my, MODAL_W, MODAL_H);
+
+        // 标题
+        Component title = modalEditing
+                ? Component.translatable("qshop.nbt.modal_edit_title")
+                : Component.translatable("qshop.nbt.modal_add_title",
+                        modalTargetContainer == null ? "root" : modalTargetContainer.pathString());
+        g.drawString(this.font, QText.clip(title, this.font, MODAL_W - 16), mx + 10, my + 7, 0xFFD54F);
+
+        // 数据类型选择网格 (2 行 × 6 列)
+        NbtType[] types = NbtType.values();
+        NbtType locked = modalLockedListType();
+        int gridX = mx + 10;
+        int gridY = my + 20;
+        int cellW = 38;
+        int cellH = 14;
+        int gap = 2;
+        List<Component> tip = null;
+        for (int i = 0; i < types.length; i++) {
+            NbtType t = types[i];
+            int col = i % 6;
+            int row = i / 6;
+            int cx = gridX + col * (cellW + gap);
+            int cy = gridY + row * (cellH + gap);
+            boolean allowed = locked == null || t == locked;
+            boolean selected = t == modalType;
+            boolean hover = mouseX >= cx && mouseX < cx + cellW && mouseY >= cy && mouseY < cy + cellH;
+
+            int border = selected ? 0xFFFFD54F : (allowed ? (hover ? (0xFF000000 | t.color()) : 0xFF424A5C) : 0xFF282C35);
+            int bg = selected ? (0xFF2D3648) : (allowed ? (hover ? 0xFF2B3140 : 0xFF1D212B) : 0xFF16181F);
+            g.fill(cx, cy, cx + cellW, cy + cellH, border);
+            g.fill(cx + 1, cy + 1, cx + cellW - 1, cy + cellH - 1, bg);
+            g.fill(cx + 1, cy + 1, cx + 3, cy + cellH - 1, allowed ? (0xFF000000 | t.color()) : 0xFF3A3E48);
+
+            String label = Component.translatable("qshop.nbt.short." + t.name().toLowerCase(java.util.Locale.ROOT)).getString();
+            float scale = 0.72f;
+            int lw = Math.round(this.font.width(label) * scale);
+            drawScaledText(g, label, cx + 3 + (cellW - 4 - lw) / 2, cy + 4, scale,
+                    selected ? 0xFFFFFF : (allowed ? t.color() : 0x5C626E));
+
+            if (hover) {
+                tip = new ArrayList<>();
+                tip.add(Component.translatable(t.langKey()).withStyle(s -> s.withColor(t.color())));
+                tip.add(Component.translatable(allowed ? t.hintKey() : "qshop.nbt.err_list_type",
+                        locked == null ? "" : Component.translatable(locked.langKey()))
+                        .withStyle(s -> s.withColor(allowed ? 0xCCCCCC : 0xFF6B6B)));
+            }
+        }
+
+        // 键名行
+        if (modalParentIsCompound()) {
+            g.drawString(this.font, Component.translatable("qshop.nbt.field_key"), mx + 12, my + 61, 0xFFFFFF);
+            ShopTextures.input(g, mx + 58, my + 58, 186, 13, modalKeyBox != null && modalKeyBox.isFocused());
+        } else {
+            Component listPos = modalEditing && modalEditingNode != null
+                    ? Component.translatable("qshop.nbt.list_index", modalEditingNode.listIndex())
+                    : Component.translatable("qshop.nbt.list_append",
+                            modalTargetContainer == null ? 0 : modalTargetContainer.children.size());
+            g.drawString(this.font, listPos, mx + 12, my + 61, 0xD9B675);
+        }
+
+        // 数值行 / 容器提示
+        if (!modalType.isContainer()) {
+            g.drawString(this.font, Component.translatable("qshop.nbt.field_value"), mx + 12, my + 84, 0xFFFFFF);
+            ShopTextures.input(g, mx + 58, my + 81, 186, 13, modalValueBox != null && modalValueBox.isFocused());
+            drawScaledText(g, Component.translatable(modalType.hintKey()).getString(),
+                    mx + 12, my + 99, 0.74f, 0x99A5B8);
+        } else {
+            drawScaledText(g, Component.translatable("qshop.nbt.container_note").getString(),
+                    mx + 12, my + 86, 0.78f, 0xAAD4FF);
+        }
+
+        // 校验错误提示
+        if (modalError != null) {
+            drawScaledText(g, QText.clip(modalError, this.font, (int) ((MODAL_W - 24) / 0.78f)).getString(),
+                    mx + 12, my + 111, 0.78f, 0xFF6B6B);
+        }
+
+        for (AbstractWidget w : modalWidgets) {
+            w.render(g, mouseX, mouseY, partialTick);
+        }
+        return tip;
+    }
+
+    private void drawScaledText(GuiGraphics g, String text, int x, int y, float scale, int rgb) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(scale, scale, 1.0f);
+        g.drawString(this.font, text, 0, 0, rgb);
+        g.pose().popPose();
     }
 
     @Override
