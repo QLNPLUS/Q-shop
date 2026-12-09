@@ -97,6 +97,28 @@ public final class DynamicPricingMath {
         return clamp(rounded, minM, maxM);
     }
 
+    /**
+     * 计算随机市场模式下执行 {@code tradedVolume} 次交易后被供需推动的新市场倍率(已钳制在 [min, max])。
+     * {@code sign > 0} 买盘推高价格, {@code sign < 0} 卖盘压低价格。
+     */
+    public static double randomPostTradeMultiplier(DynamicPricing cfg, int sign,
+                                                   double currentMarketMultiplier, long tradedVolume) {
+        if (cfg == null || !cfg.isActive()) {
+            return 1.0D;
+        }
+        double minM = Math.max(0.0001D, cfg.minMultiplier);
+        double maxM = Math.max(minM, cfg.maxMultiplier);
+        double cur = clamp(Double.isFinite(currentMarketMultiplier) && currentMarketMultiplier > 0D
+                ? currentMarketMultiplier : 1.0D, minM, maxM);
+        if (!cfg.hasRandomVolumeImpact() || sign == 0 || tradedVolume <= 0L) {
+            return cur;
+        }
+        double shift = sign * (cfg.randomVolumeImpactPercent / 100.0D)
+                * ((double) tradedVolume / (double) Math.max(1L, cfg.stepVolume));
+        double rounded = Math.round((cur + shift) * 10000.0D) / 10000.0D;
+        return clamp(rounded, minM, maxM);
+    }
+
     /** 计算在当前累计交易量下的瞬时单价(按货币小数位舍入)。 */
     public static double currentUnitPrice(double baseUnitPrice, int decimals,
                                           DynamicPricing cfg, int sign, long currentVolume) {
@@ -135,7 +157,16 @@ public final class DynamicPricingMath {
             return units;
         }
         if (cfg.mode == DynamicPricing.CurveMode.RANDOM) {
-            return units * unitMultiplier(cfg, sign, startVolume, marketMultiplier);
+            double startM = unitMultiplier(cfg, sign, startVolume, marketMultiplier);
+            if (!cfg.hasRandomVolumeImpact() || sign == 0 || units <= 1) {
+                return units * startM;
+            }
+            double minM = Math.max(0.0001D, cfg.minMultiplier);
+            double maxM = Math.max(minM, cfg.maxMultiplier);
+            int vpu = Math.max(1, volumePerUnit);
+            double slope = (cfg.randomVolumeImpactPercent / 100.0D)
+                    * ((double) vpu / (double) Math.max(1L, cfg.stepVolume));
+            return randomVolumeImpactSum(startM, slope, minM, maxM, sign, units);
         }
         if (sign == 0) {
             return units;
@@ -214,6 +245,23 @@ public final class DynamicPricingMath {
             }
         }
         return lo;
+    }
+
+    private static double randomVolumeImpactSum(double startM, double slope,
+                                                double minM, double maxM, int sign, int units) {
+        if (slope <= EXP_EPS || sign == 0) {
+            return units * startM;
+        }
+        double bound = sign > 0 ? maxM : minM;
+        double dist = sign > 0 ? (bound - startM) : (startM - bound);
+        if (dist <= EXP_EPS) {
+            return units * bound;
+        }
+        long fullSteps = (long) Math.floor(dist / slope);
+        long rampCount = Math.min((long) units, fullSteps + 1L);
+        double rampSum = rampCount * startM + sign * slope * (rampCount * (rampCount - 1.0D) / 2.0D);
+        long clampedCount = (long) units - rampCount;
+        return rampSum + clampedCount * bound;
     }
 
     private static double stepMultiplierSum(long stepVolume, double rate, double minM, double maxM,

@@ -141,9 +141,17 @@ public class DynamicPricing {
     public ResetMode reset = ResetMode.FOLLOW_LIMIT;
     /** 随机市场行情刷新周期(RANDOM) */
     public RandomInterval randomInterval = RandomInterval.MINECRAFT_DAY;
+    /** 随机市场下交易量对价格的影响幅度%(每累计 stepVolume 次交易推动价格倍率增减该百分比, 0 表示不受交易量影响) */
+    public double randomVolumeImpactPercent = 0.0D;
 
     public boolean isRandomMode() {
         return enabled && mode == CurveMode.RANDOM;
+    }
+
+    /** 随机模式下是否启用了交易量对市场价格的推动效果。 */
+    public boolean hasRandomVolumeImpact() {
+        return isRandomMode() && stepVolume > 0L
+                && Double.isFinite(randomVolumeImpactPercent) && randomVolumeImpactPercent > 1e-6D;
     }
 
     public boolean isActive() {
@@ -167,6 +175,8 @@ public class DynamicPricing {
         if (stepVolume < 1L) stepVolume = 1L;
         if (!Double.isFinite(stepPercent) || stepPercent < 0D) stepPercent = 0D;
         if (stepPercent > 1000D) stepPercent = 1000D;
+        if (!Double.isFinite(randomVolumeImpactPercent) || randomVolumeImpactPercent < 0D) randomVolumeImpactPercent = 0D;
+        if (randomVolumeImpactPercent > 500D) randomVolumeImpactPercent = 500D;
         if (!Double.isFinite(minMultiplier) || minMultiplier < 0.0001D) minMultiplier = 0.0001D;
         if (minMultiplier > 100D) minMultiplier = 100D;
         if (!Double.isFinite(maxMultiplier) || maxMultiplier < minMultiplier) maxMultiplier = Math.max(minMultiplier, 1.0D);
@@ -200,6 +210,7 @@ public class DynamicPricing {
         c.maxMultiplier = maxMultiplier;
         c.reset = reset == null ? ResetMode.FOLLOW_LIMIT : reset;
         c.randomInterval = randomInterval == null ? RandomInterval.MINECRAFT_DAY : randomInterval;
+        c.randomVolumeImpactPercent = randomVolumeImpactPercent;
         c.sanitize();
         return c;
     }

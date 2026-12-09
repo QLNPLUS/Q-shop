@@ -1907,7 +1907,7 @@ public class ShopScreen extends QShopScreen {
         double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume, e.dynamicMarketMultiplier);
         String pct = CurrencyMath.formatNumber(mult * 100.0D, 1) + "%";
         if (Math.abs(mult - 1.0D) <= 0.0005D) {
-            return Component.literal(" (" + pct + ")").withStyle(s -> s.withColor(0xAAAAAA));
+            return Component.literal(" (" + pct + ")").withStyle(s -> s.withColor(0xCCCCCC));
         }
         boolean up = mult > 1.0D;
         int color = up ? ShopLayoutDebug.chartUpColor() : ShopLayoutDebug.chartDownColor();
@@ -1950,7 +1950,7 @@ public class ShopScreen extends QShopScreen {
         String pct = CurrencyMath.formatNumber(mult * 100.0D, 1) + "%";
         boolean up = mult > 1.0D;
         boolean changed = Math.abs(mult - 1.0D) > 0.0005D;
-        int color = !changed ? 0xAAAAAA : (up ? ShopLayoutDebug.chartUpColor() : ShopLayoutDebug.chartDownColor());
+        int color = !changed ? 0xCCCCCC : (up ? ShopLayoutDebug.chartUpColor() : ShopLayoutDebug.chartDownColor());
         if (e.dynamicPricing.isRandomMode()) {
             Component intervalText = Component.translatable("qshop.dynamic.interval." + e.dynamicPricing.randomInterval.name());
             lines.add(Component.translatable("qshop.gui.dynamic_tip_random", pct, intervalText)
@@ -3242,11 +3242,11 @@ public class ShopScreen extends QShopScreen {
                     0.55f, 0xFF000000 | baseRgb);
         }
 
-        // Y 轴上下限刻度标签
+        // Y 轴上下限刻度标签(浅灰色)
         drawScaledString(g, Component.literal(CurrencyMath.formatNumber(yMax * 100.0D, 0) + "%"),
-                plotBoxX + 2, plotBoxY + 1, 0.55f, 0xFF99A3B2);
+                plotBoxX + 2, plotBoxY + 1, 0.55f, 0xFFCCCCCC);
         drawScaledString(g, Component.literal(CurrencyMath.formatNumber(yMin * 100.0D, 0) + "%"),
-                plotBoxX + 2, plotBoxY + 88, 0.55f, 0xFF99A3B2);
+                plotBoxX + 2, plotBoxY + 88, 0.55f, 0xFFCCCCCC);
 
         int n = pts.size();
         int[] sx = new int[n];
@@ -3365,13 +3365,13 @@ public class ShopScreen extends QShopScreen {
                         .append(Component.translatable("qshop.gui.chart_trades", e.dynamicVolume));
         int modeW = Math.round(this.font.width(QText.clip(modeLine, this.font, (int) (110 / footScale))) * footScale);
         drawScaledString(g, QText.clip(modeLine, this.font, (int) (110 / footScale)),
-                footCx - modeW / 2, footY, footScale, 0xFFE0E0E0);
+                footCx - modeW / 2, footY, footScale, 0xFFCCCCCC);
 
         String rangeStr = CurrencyMath.formatNumber(e.dynamicPricing.minMultiplier * 100.0D, 0) + "% ~ "
                 + CurrencyMath.formatNumber(e.dynamicPricing.maxMultiplier * 100.0D, 0) + "%";
         Component rangeLine = Component.translatable("qshop.gui.chart_range", rangeStr);
         int rangeW = Math.round(this.font.width(rangeLine) * 0.62f);
-        drawScaledString(g, rangeLine, footCx - rangeW / 2, footY + 8, 0.62f, 0xFFA8A8A8);
+        drawScaledString(g, rangeLine, footCx - rangeW / 2, footY + 8, 0.62f, 0xFFCCCCCC);
     }
 
     /** 绘制走势图线段下方柔和半透明填充 */
@@ -3733,7 +3733,7 @@ public class ShopScreen extends QShopScreen {
         if (!e.commands.isEmpty()) {
             lines.add(Component.translatable("qshop.gui.tip_cmds").append(": ")
                     .append(Component.translatable("qshop.gui.tip_cmd_count", e.commands.size()))
-                    .withStyle(s -> s.withColor(0xAAAAAA)));
+                    .withStyle(s -> s.withColor(0xCCCCCC)));
         }
         renderQShopTooltip(g, lines);
     }

@@ -258,16 +258,38 @@ public final class DynamicPricingService {
         return QShopSavedData.get(server).dynamicVolumes.getVolume(key, period);
     }
 
-    /** 记录完成交易后的动态价格交易量增量(全服模式下同时记录走势历史点并标记 SavedData 脏)。 */
+    /** 记录完成交易后的动态价格交易量增量(全服与启用了交易影响的随机市场同时更新行情走势并标记 SavedData 脏)。 */
     public static void recordVolume(MinecraftServer server, @Nullable UUID playerUuid,
                                     Shop shop, int tabIndex, int entryIndex, ShopEntry entry, int tradedUnits) {
         if (server == null || shop == null || entry == null || tradedUnits <= 0
-                || entry.dynamicPricing == null || !entry.dynamicPricing.isActive()
-                || entry.dynamicPricing.isRandomMode()) {
+                || entry.dynamicPricing == null || !entry.dynamicPricing.isActive()) {
             return;
         }
         long delta = (long) tradedUnits * volumePerUnit(entry);
         String key = volumeKey(shop, tabIndex, entryIndex, entry);
+        if (entry.dynamicPricing.isRandomMode()) {
+            if (!entry.dynamicPricing.hasRandomVolumeImpact()) {
+                return;
+            }
+            ensureRandomUpdated(server, key, entry.dynamicPricing);
+            QShopSavedData data = QShopSavedData.get(server);
+            MarketPriceHistory.State st = data.marketPrices.getOrCreate(key);
+            boolean isPaySide = !entry.effectivePayCurrencies().isEmpty();
+            int sign = entry.dynamicPricing.effectiveSign(isPaySide);
+            double nextMult = DynamicPricingMath.randomPostTradeMultiplier(
+                    entry.dynamicPricing, sign, st.currentMultiplier, delta);
+            if (Math.abs(nextMult - st.currentMultiplier) > 1e-6D) {
+                st.currentMultiplier = nextMult;
+                if (st.history.isEmpty()) {
+                    st.appendPoint(nextMult);
+                } else {
+                    // 实时更新当前周期的末端行情点,保留既有周期历史不被高频交易冲刷
+                    st.history.set(st.history.size() - 1, nextMult);
+                }
+                data.setDirty();
+            }
+            return;
+        }
         String period = periodKey(server, entry);
         if (entry.dynamicPricing.scope == DynamicPricing.Scope.PLAYER) {
             if (playerUuid != null) {

@@ -200,6 +200,8 @@ public class EntryBuilder {
         if (obj.has("maxMultiplier")) dp.maxMultiplier = obj.get("maxMultiplier").getAsDouble();
         if (obj.has("reset")) dp.reset = DynamicPricing.ResetMode.fromName(obj.get("reset").getAsString());
         if (obj.has("randomInterval")) dp.randomInterval = DynamicPricing.RandomInterval.fromName(obj.get("randomInterval").getAsString());
+        if (obj.has("randomVolumeImpactPercent")) dp.randomVolumeImpactPercent = obj.get("randomVolumeImpactPercent").getAsDouble();
+        else if (obj.has("volumeImpactPercent")) dp.randomVolumeImpactPercent = obj.get("volumeImpactPercent").getAsDouble();
         dp.sanitize();
         entry.dynamicPricing = dp;
         return this;
@@ -227,11 +229,19 @@ public class EntryBuilder {
 
     /** 快捷开启随机市场波动(例如 .randomMarket(15, 0.5, 2.0, "MINECRAFT_DAY")) */
     public EntryBuilder randomMarket(double maxSwingPercent, double minMultiplier, double maxMultiplier, String interval) {
+        return randomMarket(maxSwingPercent, minMultiplier, maxMultiplier, interval, 0.0D, 100L);
+    }
+
+    /** 快捷开启带交易量影响的随机市场波动(每累计 impactStepVolume 次交易额外推动价格 ±volumeImpactPercent%) */
+    public EntryBuilder randomMarket(double maxSwingPercent, double minMultiplier, double maxMultiplier,
+                                     String interval, double volumeImpactPercent, long impactStepVolume) {
         DynamicPricing dp = new DynamicPricing();
         dp.enabled = true;
         dp.mode = DynamicPricing.CurveMode.RANDOM;
         dp.direction = DynamicPricing.Direction.AUTO;
         dp.stepPercent = maxSwingPercent;
+        dp.stepVolume = Math.max(1L, impactStepVolume);
+        dp.randomVolumeImpactPercent = Math.max(0D, volumeImpactPercent);
         dp.minMultiplier = minMultiplier;
         dp.maxMultiplier = maxMultiplier;
         dp.randomInterval = DynamicPricing.RandomInterval.fromName(interval);
