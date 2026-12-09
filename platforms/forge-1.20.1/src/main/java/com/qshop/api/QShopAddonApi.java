@@ -1,0 +1,160 @@
+package com.qshop.api;
+
+import com.qshop.currency.CurrencyDisplays;
+import com.qshop.shop.ShopEntryType;
+import com.qshop.trade.TradeService;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.items.IItemHandler;
+
+import javax.annotation.Nullable;
+
+/**
+ * Stable Java entry point for QShop addon mods.
+ *
+ * <p>Addon code should depend on this facade instead of accessing ShopManager,
+ * WalletCapability, or the mutable JSON model directly.</p>
+ */
+public final class QShopAddonApi {
+
+    public static final String API_VERSION = CurrencyService.API_VERSION;
+
+    private QShopAddonApi() {
+    }
+
+    public static CurrencyService currency() {
+        return CurrencyService.INSTANCE;
+    }
+
+    /**
+     * Registers an optional price display hook, so a currency with denominations can be drawn
+     * as denomination text instead of one flat smallest-unit number.
+     *
+     * <p>Client-side only and purely cosmetic: amounts, balances and trade validation keep
+     * using the smallest unit. Returning {@code null} from the hook leaves QShop's own
+     * formatting in place, so other currencies and addons without a hook are unaffected.</p>
+     */
+    public static void registerPriceDisplay(CurrencyPriceDisplay display) {
+        CurrencyDisplays.register(display);
+    }
+
+    /** Executes a SELL entry against an addon-provided Forge item handler. */
+    public static TradeResult sell(ServerPlayer player, IItemHandler inventory,
+                                   String shopRef, int tabIndex, int entryIndex,
+                                   int requestedUnits) {
+        return sell(player, inventory, shopRef, tabIndex, entryIndex, requestedUnits,
+                CurrencyService.SOURCE_API, null);
+    }
+
+    /** Executes a SELL entry with an addon source and block position. */
+    public static TradeResult sell(ServerPlayer player, IItemHandler inventory,
+                                   String shopRef, int tabIndex, int entryIndex,
+                                   int requestedUnits, ResourceLocation source,
+                                   @Nullable BlockPos sourcePos) {
+        return TradeService.tradeHandler(player, inventory, shopRef, tabIndex, entryIndex,
+                requestedUnits, ShopEntryType.SELL, source, sourcePos);
+    }
+
+    /** Executes a SELL entry using a tab UUID/index and entry UUID/index reference. */
+    public static TradeResult sell(ServerPlayer player, IItemHandler inventory,
+                                   String shopRef, Object tabRef, Object entryRef,
+                                   int requestedUnits) {
+        return sell(player, inventory, shopRef, tabRef, entryRef, requestedUnits,
+                CurrencyService.SOURCE_API, null);
+    }
+
+    /** Executes a SELL entry using a tab UUID/index and entry UUID/index reference. */
+    public static TradeResult sell(ServerPlayer player, IItemHandler inventory,
+                                   String shopRef, Object tabRef, Object entryRef,
+                                   int requestedUnits, ResourceLocation source,
+                                   @Nullable BlockPos sourcePos) {
+        return TradeService.tradeHandler(player, inventory, shopRef, tabRef, entryRef,
+                requestedUnits, ShopEntryType.SELL, source, sourcePos);
+    }
+
+    /** Executes a BUY entry against an addon-provided Forge item handler. */
+    public static TradeResult buy(ServerPlayer player, IItemHandler inventory,
+                                  String shopRef, int tabIndex, int entryIndex,
+                                  int requestedUnits) {
+        return buy(player, inventory, shopRef, tabIndex, entryIndex, requestedUnits,
+                CurrencyService.SOURCE_API, null);
+    }
+
+    /** Executes a BUY entry with an addon source and block position. */
+    public static TradeResult buy(ServerPlayer player, IItemHandler inventory,
+                                  String shopRef, int tabIndex, int entryIndex,
+                                  int requestedUnits, ResourceLocation source,
+                                  @Nullable BlockPos sourcePos) {
+        return TradeService.tradeHandler(player, inventory, shopRef, tabIndex, entryIndex,
+                requestedUnits, ShopEntryType.BUY, source, sourcePos);
+    }
+
+    /** Executes a BUY entry using a tab UUID/index and entry UUID/index reference. */
+    public static TradeResult buy(ServerPlayer player, IItemHandler inventory,
+                                  String shopRef, Object tabRef, Object entryRef,
+                                  int requestedUnits) {
+        return buy(player, inventory, shopRef, tabRef, entryRef, requestedUnits,
+                CurrencyService.SOURCE_API, null);
+    }
+
+    /** Executes a BUY entry using a tab UUID/index and entry UUID/index reference. */
+    public static TradeResult buy(ServerPlayer player, IItemHandler inventory,
+                                   String shopRef, Object tabRef, Object entryRef,
+                                   int requestedUnits, ResourceLocation source,
+                                   @Nullable BlockPos sourcePos) {
+        return TradeService.tradeHandler(player, inventory, shopRef, tabRef, entryRef,
+                requestedUnits, ShopEntryType.BUY, source, sourcePos);
+    }
+
+    /** Executes a BARTER entry using separate input and output handlers. */
+    public static TradeResult barter(ServerPlayer player, IItemHandler input,
+                                     IItemHandler output, String shopRef,
+                                     int tabIndex, int entryIndex, int requestedUnits) {
+        return barter(player, input, output, shopRef, tabIndex, entryIndex, requestedUnits,
+                CurrencyService.SOURCE_API, null);
+    }
+
+    /** Executes a BARTER entry with an addon source and block position. */
+    public static TradeResult barter(ServerPlayer player, IItemHandler input,
+                                     IItemHandler output, String shopRef,
+                                     int tabIndex, int entryIndex, int requestedUnits,
+                                     ResourceLocation source, @Nullable BlockPos sourcePos) {
+        return TradeService.barterHandler(player, input, output, shopRef, tabIndex, entryIndex,
+                requestedUnits, source, sourcePos);
+    }
+
+    /** Executes a BARTER entry using UUID/index references. */
+    public static TradeResult barter(ServerPlayer player, IItemHandler input,
+                                     IItemHandler output, String shopRef,
+                                     Object tabRef, Object entryRef, int requestedUnits) {
+        return barter(player, input, output, shopRef, tabRef, entryRef, requestedUnits,
+                CurrencyService.SOURCE_API, null);
+    }
+
+    /** Executes any shop entry (BUY, SELL, BARTER, multi-item/multi-currency) against addon handlers. */
+    public static TradeResult trade(ServerPlayer player, @Nullable IItemHandler input,
+                                    @Nullable IItemHandler output, String shopRef,
+                                    Object tabRef, Object entryRef, int requestedUnits) {
+        return trade(player, input, output, shopRef, tabRef, entryRef, requestedUnits,
+                CurrencyService.SOURCE_API, null);
+    }
+
+    /** Executes any command-free shop entry against addon handlers with source metadata. */
+    public static TradeResult trade(ServerPlayer player, @Nullable IItemHandler input,
+                                    @Nullable IItemHandler output, String shopRef,
+                                    Object tabRef, Object entryRef, int requestedUnits,
+                                    ResourceLocation source, @Nullable BlockPos sourcePos) {
+        return TradeService.executeContainerTrade(player, input, output, shopRef, tabRef, entryRef,
+                requestedUnits, source, sourcePos);
+    }
+
+    /** Executes a BARTER entry using UUID/index references and an addon source. */
+    public static TradeResult barter(ServerPlayer player, IItemHandler input,
+                                     IItemHandler output, String shopRef,
+                                     Object tabRef, Object entryRef, int requestedUnits,
+                                     ResourceLocation source, @Nullable BlockPos sourcePos) {
+        return TradeService.barterHandler(player, input, output, shopRef, tabRef, entryRef,
+                requestedUnits, source, sourcePos);
+    }
+}

@@ -1,0 +1,30 @@
+# Gradle
+.gradle/
+.gradle-home/
+.tmp/
+.tmp_kjs/
+build/
+run/
+src/generated/resources/
+
+# Local-only data and helper tools
+/converted_sdmshop/
+/lm-studio/
+/tools/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+
+# 本地分支工作树（每分支一个独立 worktree，不入库）
+/neoforge-1.21.1/
+/neoforge-1.26.1.2/
+
+# OS
+Thumbs.db
+.DS_Store
