@@ -21,14 +21,31 @@ TARGET_PATHS = {
 }
 
 
+def linked(path):
+    return path.is_symlink() or getattr(path, "is_junction", lambda: False)()
+
+
 def inside(root, path):
-    candidate = (root / path).resolve()
-    require(candidate.is_relative_to(root), "Path escapes the trial tree: " + str(path))
+    relative = Path(path)
+    require(not relative.anchor and relative.parts and ".." not in relative.parts,
+            "Expected a repository-relative path: " + str(path))
+    candidate = root
+    for part in relative.parts:
+        candidate /= part
+        require(not linked(candidate), "Linked file or directory is not allowed: " + str(candidate))
     return candidate
 
 
+def listed_files(path):
+    entries = list(path.rglob("*"))
+    require(not any(linked(item) for item in entries), "Shared input contains linked files: " + str(path))
+    return [item for item in entries if item.is_file()]
+
+
 def inputs(path):
-    root = path.resolve().parent.parent
+    path = path.absolute()
+    root = path.parent.parent.resolve()
+    path = inside(root, path.relative_to(path.parent.parent))
     require(Path(run(root, "git", "rev-parse", "--show-toplevel").strip()).resolve() == root,
             "Manifest must be inside the exact checked-out repository")
     config = json.loads(path.read_text(encoding="utf-8"))
@@ -36,12 +53,16 @@ def inputs(path):
             config["distribution"] == "disabled", "Not the local trial check-only manifest")
     require({t["id"]: t["path"] for t in config["targets"]} == TARGET_PATHS and
             len(config["targets"]) == 3, "Unexpected trial matrix paths")
+    require(config["shared"]["pureJavaRelease"] == 17, "P1 shared Java release must be 17")
+    for key in ("java", "platformCompatibilityJava", "assets", "pureEngineTest", "goldenRunner", "goldenFixture"):
+        inside(root, config["shared"][key])
     baseline = BASELINE["manifest_at"](inside(root, config["baselineManifest"]))
     by_id = {target["id"]: target for target in baseline["targets"]}
     return root, config, baseline, by_id
 
 
 def confirm_source(root, expected_sha, require_retired_root):
+    require(re.fullmatch(r"[0-9a-f]{40}", expected_sha), "Expected a full 40-character source SHA")
     actual = run(root, "git", "rev-parse", "HEAD").strip()
     require(actual == expected_sha, "Trial checkout SHA does not match the requested common commit")
     require(not run(root, "git", "status", "--porcelain", "--untracked-files=all").strip(),
@@ -65,7 +86,7 @@ def confirm_source(root, expected_sha, require_retired_root):
 def check_common(root, config, evidence):
     common = config["shared"]
     source = inside(root, common["java"])
-    java_files = sorted(source.rglob("*.java"))
+    java_files = sorted(p for p in listed_files(source) if p.suffix == ".java")
     require(len(java_files) == common["pureJavaSourceCount"] and common["pureJavaRelease"] == 17,
             "Common Java 17 source count differs from the approved P1 slice")
     require(not any("EntryPricingRule.java" == p.name for p in java_files),
@@ -90,7 +111,7 @@ def check_target(root, config, baseline, target, row, args, legacy):
                     for name in ("java", "platformCompatibilityJava")]
     owned_classes = set()
     for folder, key in zip(source_paths, ("pureJavaSourceCount", "platformCompatibilitySourceCount"), strict=True):
-        paths = {entry.relative_to(folder).as_posix() for entry in folder.rglob("*.java")}
+        paths = {entry.relative_to(folder).as_posix() for entry in listed_files(folder) if entry.suffix == ".java"}
         require(len(paths) == config["shared"][key], "Shared Java layer size differs: " + str(folder))
         require(not owned_classes.intersection(paths), "Duplicate shared type across the common source layers")
         owned_classes.update(paths)
@@ -104,26 +125,29 @@ def check_target(root, config, baseline, target, row, args, legacy):
             "Wrong JDK for " + target["id"])
     gold = baseline["golden"]
     expected = f"PricingGoldenFixtures: {gold['scenarios']} scenarios, {gold['observations']} observations passed"
-    log = args.build_log.resolve()
+    log = args.build_log.absolute()
+    require(log.is_relative_to(root / "build"), "Build log must be in ignored build/")
+    log = inside(root, log.relative_to(root))
     log_text = log.read_text(encoding="utf-8", errors="replace")
     for line in ("BUILD SUCCESSFUL",
                  f"RandomMarketEngineTest: {target['assertions']['marketEngine']} checks passed",
                  f"QShop entry pricing acceptance: {target['assertions']['entryPricing']} checks passed.",
                  "QShop entry identity and pricing schema checks passed.", expected):
         require(line in log_text, "Platform build evidence missing: " + line)
+    inside(root, Path(row["path"]) / "build/libs" / target["jar"])
     jar = BASELINE["check_metadata"](platform, target, baseline["modVersion"])
     assets = inside(root, config["shared"]["assets"])
     require(assets.relative_to(root).as_posix().endswith("/assets/qshop"), "Unexpected shared assets root")
     overrides = set(row["resourceOverrides"])
-    resources = [item for item in assets.rglob("*") if item.is_file()]
+    resources = listed_files(assets)
     require(len(resources) == config["shared"]["assetCount"], "Shared QShop asset count differs")
     with zipfile.ZipFile(jar) as bundle:
         for item in resources:
             entry = "assets/qshop/" + item.relative_to(assets).as_posix()
-            overlay = platform / "src/main/resources" / entry
+            overlay = inside(root, Path(row["path"]) / "src/main/resources" / entry)
             require(not overlay.exists() or entry in overrides, "Unapproved resource override: " + entry)
-            expected = overlay if overlay.exists() else item
-            require(bundle.read(entry) == expected.read_bytes(), "Packaged asset mismatch: " + entry)
+            expected_asset = overlay if overlay.exists() else item
+            require(bundle.read(entry) == expected_asset.read_bytes(), "Packaged asset mismatch: " + entry)
         for name in sorted(owned_classes):
             require(name.removesuffix(".java") + ".class" in bundle.namelist(),
                     "Common or compatibility class not packaged: " + name)
@@ -176,8 +200,9 @@ def main():
             for t in config["targets"]
         ]}, separators=(",", ":")))
         return
-    args.evidence = args.evidence.resolve()
+    args.evidence = args.evidence.absolute()
     require(args.evidence.is_relative_to(root / "build"), "Evidence must be written inside ignored build/")
+    args.evidence = inside(root, args.evidence.relative_to(root))
     legacy = confirm_source(root, args.source_sha, args.require_retired_root)
     if args.mode == "common":
         check_common(root, config, args.evidence.resolve())
