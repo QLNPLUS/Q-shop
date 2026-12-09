@@ -9,6 +9,8 @@ import com.qshop.config.QShopCommonConfig;
 import com.qshop.currency.CurrencyRegistry;
 import com.qshop.data.MarketPriceHistory;
 import com.qshop.data.QShopSavedData;
+import com.qshop.market.EntryMarketRuntime;
+import com.qshop.market.MarketClockMath;
 import com.qshop.shop.DynamicPricing;
 import com.qshop.shop.LimitReset;
 import com.qshop.shop.Shop;
@@ -39,8 +41,6 @@ public final class DynamicPricingService {
 
     private DynamicPricingService() {
     }
-
-    private static final int V2_CATCHUP_PER_TICK = 64;
 
     private static boolean v2(ShopEntry e) {
         return e.dynamicPricing != null && e.dynamicPricing.randomV2 && e.dynamicPricing.isRandomMode();
@@ -94,25 +94,17 @@ public final class DynamicPricingService {
         var old=data.marketPrices.get(shop.id + "|" + e.uuid);
         if (m==null || !m.signature.equals(sig)) {
             // Never infer historical trades or overwrite V1 data when enabling the new model.
-            double start=m!=null ? RandomMarketEngine.quote(m.state,dp.minMultiplier,dp.maxMultiplier)
-                    : old!=null ? old.currentMultiplier : 1d;
-            if (!Double.isFinite(start) || start<=0) start=1d;
-            start=Math.max(dp.minMultiplier,Math.min(dp.maxMultiplier,start));
+            double start=EntryMarketRuntime.startingBaseline(m == null ? null : m.state,
+                    m == null && old != null ? old.currentMultiplier : 1d, dp.minMultiplier, dp.maxMultiplier);
             m=new EntryMarkets.Entry(sig,target,start);
             m.point(start); m.announce=true; data.entryMarkets.put(key,m); data.setDirty();
         }
         int now=server.getTickCount();
-        if (m.state.bucket < target && (!m.workTickSet || m.lastWorkTick!=now)) {
+        if (EntryMarketRuntime.mayCatchUp(m.state, target, m.workTickSet, m.lastWorkTick, now)) {
             m.workTickSet=true; m.lastWorkTick=now;
             var params=dp.marketParams();
             long seed=server.overworld().getSeed(), epoch=old==null ? 0 : old.resetEpoch;
-            for(int n=0;n<V2_CATCHUP_PER_TICK && m.state.bucket<target;n++) {
-                long next=m.state.bucket+1;
-                double base=dp.stepPercent<=0d ? m.state.baseline
-                        : DynamicPricingMath.nextRandomMultiplier(dp,m.state.baseline,mixSeed(seed,key,epoch,next));
-                if (!RandomMarketEngine.advanceOne(m.state,next,base,rule.sign(dp),params,dp.minMultiplier,dp.maxMultiplier)) break;
-                m.point(RandomMarketEngine.quote(m.state,dp.minMultiplier,dp.maxMultiplier));
-            }
+            EntryMarketRuntime.catchUp(m.state, target, dp, params, () -> rule.sign(dp), seed, key, epoch, m::point);
             if (m.state.bucket>=target) m.announce=true;
             data.setDirty();
         }
@@ -179,38 +171,8 @@ public final class DynamicPricingService {
 
     /** 计算当前随机市场波动所属的周期桶编号。 */
     public static long currentRandomBucket(MinecraftServer server, DynamicPricing.RandomInterval interval) {
-        DynamicPricing.RandomInterval iv = interval == null ? DynamicPricing.RandomInterval.MINECRAFT_DAY : interval;
-        return switch (iv) {
-            case MINECRAFT_HOUR -> {
-                long worldTime = server.overworld().getOverworldClockTime();
-                long resetTime = QShopCommonConfig.limitResetWorldTime();
-                yield Math.floorDiv(worldTime - resetTime, 1_000L);
-            }
-            case MINECRAFT_DAY -> {
-                long worldTime = server.overworld().getOverworldClockTime();
-                long resetTime = QShopCommonConfig.limitResetWorldTime();
-                yield Math.floorDiv(worldTime - resetTime, 24_000L);
-            }
-            case REAL_10M -> System.currentTimeMillis() / 600_000L;
-            case REAL_30M -> System.currentTimeMillis() / 1_800_000L;
-            case REAL_1H -> System.currentTimeMillis() / 3_600_000L;
-            case REAL_6H -> System.currentTimeMillis() / 21_600_000L;
-            case REAL_24H -> System.currentTimeMillis() / 86_400_000L;
-        };
-    }
-
-    private static long mixSeed(long worldSeed, String key, long epoch, long bucket) {
-        long h = worldSeed ^ (epoch * 0x9E3779B97F4A7C15L) ^ (bucket * 0xBF58476D1CE4E5B9L);
-        if (key != null) {
-            for (int i = 0; i < key.length(); i++) {
-                h = (h * 31L) ^ key.charAt(i);
-            }
-        }
-        h ^= (h >>> 30);
-        h *= 0xBF58476D1CE4E5B9L;
-        h ^= (h >>> 27);
-        h *= 0x94D049BB133111EBL;
-        return h ^ (h >>> 31);
+        return MarketClockMath.randomBucket(interval, () -> server.overworld().getOverworldClockTime(),
+                QShopCommonConfig::limitResetWorldTime, System::currentTimeMillis);
     }
 
     /**
@@ -231,7 +193,7 @@ public final class DynamicPricingService {
             st.appendPoint(cur);
             long startBucket = bucket - INITIAL_RANDOM_HISTORY_STEPS + 1;
             for (long b = startBucket; b <= bucket; b++) {
-                cur = DynamicPricingMath.nextRandomMultiplier(dp, cur, mixSeed(worldSeed, key, st.resetEpoch, b));
+                cur = DynamicPricingMath.nextRandomMultiplier(dp, cur, EntryMarketRuntime.mixSeed(worldSeed, key, st.resetEpoch, b));
                 st.appendPoint(cur);
             }
             st.currentMultiplier = cur;
@@ -247,7 +209,7 @@ public final class DynamicPricingService {
                     : st.lastBucket + 1;
             double cur = st.currentMultiplier;
             for (long b = startBucket; b <= bucket; b++) {
-                cur = DynamicPricingMath.nextRandomMultiplier(dp, cur, mixSeed(worldSeed, key, st.resetEpoch, b));
+                cur = DynamicPricingMath.nextRandomMultiplier(dp, cur, EntryMarketRuntime.mixSeed(worldSeed, key, st.resetEpoch, b));
                 st.appendPoint(cur);
             }
             st.currentMultiplier = cur;

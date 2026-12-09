@@ -1,6 +1,7 @@
 package com.qshop.data;
 
 import com.qshop.api.RandomMarketEngine;
+import com.qshop.market.EntryMarketRuntime;
 import net.minecraft.nbt.*;
 import java.util.*;
 
@@ -56,16 +57,13 @@ public final class EntryMarkets {
             if (!t.contains("bucket",Tag.TAG_LONG) || !t.contains("base",Tag.TAG_DOUBLE)) continue;
             long bucket = t.getLong("bucket");
             double base = t.getDouble("base"), offset = t.getDouble("offset");
-            if (!Double.isFinite(base) || base <= 0 || !Double.isFinite(offset)) continue;
+            if (!EntryMarketRuntime.validPersistedBase(base, offset)) continue;
             Entry e = new Entry(t.getString("rule"), bucket, base);
             var s = e.state;
-            s.periodUnits = Math.max(0,t.getLong("units")); s.idlePeriods = Math.max(0,t.getInt("idle"));
-            s.logOffset = Math.max(-700,Math.min(700,offset));
+            EntryMarketRuntime.restoreScalars(s, t.getLong("units"), t.getInt("idle"), offset);
             ListTag q = t.getList("queue",Tag.TAG_DOUBLE), h = t.getList("history",Tag.TAG_DOUBLE);
-            for (int i=0; i<Math.min(s.pending.length,q.size()); i++) {
-                double v=q.getDouble(i); if (Double.isFinite(v)) s.pending[i]=v;
-            }
-            for (int i=Math.max(0,h.size()-MarketPriceHistory.MAX_HISTORY); i<h.size(); i++) e.point(h.getDouble(i));
+            EntryMarketRuntime.restoreQueue(s, q.size(), q::getDouble);
+            EntryMarketRuntime.restoreHistory(h.size(), MarketPriceHistory.MAX_HISTORY, h::getDouble, e::point);
             entries.put(key,e);
         }
     }

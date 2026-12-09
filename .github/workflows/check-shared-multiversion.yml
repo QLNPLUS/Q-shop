@@ -8,6 +8,8 @@ on:
       - .github/workflows/check-shared-multiversion.yml
       - .github/scripts/verify-qshop-shared.py
       - .github/scripts/verify-qshop-baseline.py
+      - .github/scripts/qshop-native-persistence.init.gradle
+      - src/test/fixtures/legacy-persistence/**
       - docs/qshop-multiversion-targets.json
       - docs/qshop-p2-trial-targets.json
       - docs/qshop-p0-baseline-manifest.json
@@ -52,7 +54,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Compile and run engine and planner checks without loader dependencies
+      - name: Compile and run pure trade and market checks without loader dependencies
         shell: bash
         run: |
           set -euo pipefail
@@ -95,7 +97,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$TRIAL_SHA"
           output="$GITHUB_WORKSPACE/build/trial-evidence/$TARGET"
           mkdir -p "$output"
-          bash ./gradlew --no-daemon --console=plain check build 2>&1 | tee "$output/build-check.log"
+          bash ./gradlew --no-daemon --console=plain \
+            -I "$GITHUB_WORKSPACE/.github/scripts/qshop-native-persistence.init.gradle" \
+            check build qshopNativePersistenceFixture 2>&1 | tee "$output/build-check.log"
       - name: Verify target JAR, shared asset bytes, code and prices
         env:
           TARGET: ${{ matrix.target }}

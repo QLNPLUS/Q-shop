@@ -19,6 +19,11 @@ P2_PLANNER_CLASS = "com.qshop.trade.core.TradePlannerTest"
 P2_CURRENCY_MATH_SOURCE = "com/qshop/trade/core/TradeCurrencyMath.java"
 P2_CURRENCY_MATH_TEST = "common/src/test/java/com/qshop/trade/core/TradeCurrencyMathTest.java"
 P2_CURRENCY_MATH_CLASS = "com.qshop.trade.core.TradeCurrencyMathTest"
+P2_MARKET_RUNTIME_SOURCE = "com/qshop/market/EntryMarketRuntime.java"
+P2_MARKET_RUNTIME_TEST = "common/src/test/java/com/qshop/market/EntryMarketRuntimeChecks.java"
+P2_MARKET_RUNTIME_CLASS = "com.qshop.market.EntryMarketRuntimeChecks"
+P2_NATIVE_INIT = ".github/scripts/qshop-native-persistence.init.gradle"
+P2_NATIVE_MARKER = "LegacyPayloadChecks PASS (v2): typed SNBT load/save, and pending V2 bucket replay"
 TARGET_PATHS = {
     "forge120": "platforms/forge-1.20.1",
     "neo121": "platforms/neoforge-1.21.1",
@@ -84,6 +89,18 @@ def inputs(path):
             require(shared["pureTradeCurrencyMathTest"] == P2_CURRENCY_MATH_TEST and
                     type(floor) is int and floor > 0, "Invalid P2 trade currency arithmetic check")
             inside(root, shared["pureTradeCurrencyMathTest"])
+        market_runtime = P2_MARKET_RUNTIME_SOURCE in shared["pureJavaSources"]
+        require(market_runtime == ("pureMarketRuntimeTest" in shared) ==
+                ("nativePersistenceInit" in config),
+                "P2 shared market state requires both bare and native persistence fixtures")
+        if market_runtime:
+            floor = shared["marketRuntimeMinimumChecks"]
+            require(shared["pureMarketRuntimeTest"] == P2_MARKET_RUNTIME_TEST and
+                    config["nativePersistenceInit"] == P2_NATIVE_INIT and
+                    type(floor) is int and floor > 0, "Invalid P2 market/lifecycle tests")
+            inside(root, shared["pureMarketRuntimeTest"])
+            require(inside(root, config["nativePersistenceInit"]).is_file(),
+                    "Missing tracked native persistence launcher")
     baseline = BASELINE["manifest_at"](inside(root, config["baselineManifest"]))
     by_id = {target["id"]: target for target in baseline["targets"]}
     return root, config, baseline, by_id
@@ -136,6 +153,8 @@ def check_common(root, config, evidence, source_sha):
         tests.append(inside(root, common["purePlannerTest"]))
         if "pureTradeCurrencyMathTest" in common:
             tests.append(inside(root, common["pureTradeCurrencyMathTest"]))
+        if "pureMarketRuntimeTest" in common:
+            tests.append(inside(root, common["pureMarketRuntimeTest"]))
     evidence.mkdir(parents=True, exist_ok=True)
     classes = Path(tempfile.mkdtemp(prefix="pure-classes-", dir=evidence))
     javac, java = (BASELINE["jdk_command"](tool) for tool in ("javac", "java"))
@@ -167,6 +186,14 @@ def check_common(root, config, evidence, source_sha):
                     "Standalone Java 17 trade currency arithmetic check floor not met")
             proof["tradeCurrencyMathChecks"] = int(marker.group(1))
             print(math, end="")
+        if "pureMarketRuntimeTest" in common:
+            market = run(root, java, "-cp", classes, P2_MARKET_RUNTIME_CLASS)
+            (evidence / "common-entry-market-runtime.log").write_text(market, encoding="utf-8")
+            marker = re.search(r"(?m)^EntryMarketRuntimeChecks: ([1-9][0-9]*) checks passed$", market)
+            require(marker and int(marker.group(1)) >= common["marketRuntimeMinimumChecks"],
+                    "Standalone Java 17 market lifecycle check floor not met")
+            proof["entryMarketRuntimeChecks"] = int(marker.group(1))
+            print(market, end="")
         (evidence / "verification.json").write_text(json.dumps(proof, indent=2) + "\n", encoding="utf-8")
         print(planner, end="")
 
@@ -196,6 +223,8 @@ def check_target(root, config, baseline, target, row, args, legacy):
                  f"QShop entry pricing acceptance: {target['assertions']['entryPricing']} checks passed.",
                  "QShop entry identity and pricing schema checks passed.", expected):
         require(line in log_text, "Platform build evidence missing: " + line)
+    if "nativePersistenceInit" in config:
+        require(P2_NATIVE_MARKER in log_text, "Platform native persistence fixture did not pass")
     inside(root, Path(row["path"]) / "build/libs" / target["jar"])
     jar = BASELINE["check_metadata"](platform, target, baseline["modVersion"])
     assets = inside(root, config["shared"]["assets"])
@@ -237,6 +266,8 @@ def check_target(root, config, baseline, target, row, args, legacy):
     }
     if config["schemaVersion"] == 2:
         proof["trialPhase"] = config["trialPhase"]
+        if "nativePersistenceInit" in config:
+            proof["nativePersistenceFixture"] = "Typed SNBT load/save and pending V2 bucket replay; not a live world."
     (args.evidence.resolve() / "golden.log").write_text(golden, encoding="utf-8")
     text = json.dumps(proof, indent=2) + "\n"
     (args.evidence.resolve() / "verification.json").write_text(text, encoding="utf-8")
