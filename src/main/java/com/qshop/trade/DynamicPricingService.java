@@ -1,6 +1,9 @@
 package com.qshop.trade;
 
 import com.qshop.api.CurrencyService;
+import com.qshop.api.RandomMarketEngine;
+import com.qshop.shop.EntryPricingRule;
+import com.qshop.data.EntryMarkets;
 import com.qshop.api.DynamicPricingMath;
 import com.qshop.config.QShopCommonConfig;
 import com.qshop.currency.CurrencyRegistry;
@@ -31,6 +34,103 @@ public final class DynamicPricingService {
     private static final int INITIAL_RANDOM_HISTORY_STEPS = 12;
 
     private DynamicPricingService() {
+    }
+
+    private static final int V2_CATCHUP_PER_TICK = 64;
+
+    private static boolean v2(ShopEntry e) {
+        return e.dynamicPricing != null && e.dynamicPricing.randomV2 && e.dynamicPricing.isRandomMode();
+    }
+    private static boolean stable(ShopEntry e) {
+        return e.uuid != null && !e.uuid.isBlank();
+    }
+
+    private static String signature(ShopEntry e, EntryPricingRule rule) {
+        // Delimit length-prefixed identifiers; quantities do not define direction or the traded asset.
+        StringBuilder b = new StringBuilder().append(e.dynamicPricing.randomInterval).append(':')
+                .append(e.dynamicPricing.direction).append(':').append(rule.paySide()).append(':');
+        java.util.function.Consumer<String> add = id -> b.append(id.length()).append(':').append(id);
+        add.accept(rule.currencyId());
+        // Include BOTH sides' non-quote assets for mixed entries, independent of ordering.
+        for(boolean pay : new boolean[]{true,false}) {
+            b.append(pay ? 'P' : 'R');
+            java.util.ArrayList<String> assets=new java.util.ArrayList<>();
+            for(var s : (pay ? e.effectivePayItems() : e.effectiveRewardItems()))
+                assets.add("item/" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()) + "/" + s.getTag());
+            for(var c : (pay ? e.effectivePayCurrencies() : e.effectiveRewardCurrencies()))
+                if (!rule.matches(pay,c.currencyId())) assets.add("coin/" + c.currencyId());
+            java.util.Collections.sort(assets);
+            for(String id : assets) add.accept(id);
+        }
+        if (e.commands != null && !e.commands.isEmpty()) {
+            b.append("commands:"); for(var c:e.commands) if(c!=null && c.command!=null) add.accept(c.command);
+        }
+        return UUID.nameUUIDFromBytes(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+    }
+
+    /** Data-only, bounded advancement. The caller must not settle against a pending snapshot. */
+    private static EntryMarkets.Entry prepareMarket(MinecraftServer server, Shop shop, ShopEntry e, EntryPricingRule rule, long target) {
+        if (!stable(e) || !rule.valid()) return null;
+        var dp=e.dynamicPricing;
+        var data=QShopSavedData.get(server);
+        String key=EntryMarkets.key(shop.id,e.uuid);
+        String sig=signature(e,rule);
+        var m=data.entryMarkets.get(key);
+        var old=data.marketPrices.get(shop.id + "|" + e.uuid);
+        if (m==null || !m.signature.equals(sig)) {
+            // Never infer historical trades or overwrite V1 data when enabling the new model.
+            double start=m!=null ? RandomMarketEngine.quote(m.state,dp.minMultiplier,dp.maxMultiplier)
+                    : old!=null ? old.currentMultiplier : 1d;
+            if (!Double.isFinite(start) || start<=0) start=1d;
+            start=Math.max(dp.minMultiplier,Math.min(dp.maxMultiplier,start));
+            m=new EntryMarkets.Entry(sig,target,start);
+            m.point(start); m.announce=true; data.entryMarkets.put(key,m); data.setDirty();
+        }
+        int now=server.getTickCount();
+        if (m.state.bucket < target && (!m.workTickSet || m.lastWorkTick!=now)) {
+            m.workTickSet=true; m.lastWorkTick=now;
+            var params=dp.marketParams();
+            long seed=server.overworld().getSeed(), epoch=old==null ? 0 : old.resetEpoch;
+            for(int n=0;n<V2_CATCHUP_PER_TICK && m.state.bucket<target;n++) {
+                long next=m.state.bucket+1;
+                double base=dp.stepPercent<=0d ? m.state.baseline
+                        : DynamicPricingMath.nextRandomMultiplier(dp,m.state.baseline,mixSeed(seed,key,epoch,next));
+                if (!RandomMarketEngine.advanceOne(m.state,next,base,rule.sign(dp),params,dp.minMultiplier,dp.maxMultiplier)) break;
+                m.point(RandomMarketEngine.quote(m.state,dp.minMultiplier,dp.maxMultiplier));
+            }
+            if (m.state.bucket>=target) m.announce=true;
+            data.setDirty();
+        }
+        return m;
+    }
+    /** Captures a single calculation and settlement context for all legs of a transaction. */
+    public record Quote(ShopEntry entry, EntryPricingRule rule, long volume, double multiplier, boolean ready,
+                        @Nullable EntryMarkets.Entry v2State, @Nullable MarketPriceHistory.State legacyState) {
+        public double total(String currency,double base,boolean pay,int count) {
+            return totalFor(entry,rule,currency,base,pay,volume,count,multiplier);
+        }
+        public int affordable(String currency,double balance,double base,int cap) {
+            return affordableFor(entry,rule,currency,balance,base,volume,cap,multiplier);
+        }
+    }
+    public static Quote capture(MinecraftServer server, @Nullable UUID player, Shop shop,int tab,int idx,ShopEntry e) {
+        var rule=EntryPricingRule.resolve(e);
+        var dp=e.dynamicPricing;
+        if(dp==null || !dp.isActive() || !rule.valid())
+            return new Quote(e,rule,0L,1d,true,null,null);
+        if(v2(e)) {
+            long target=currentRandomBucket(server,dp.randomInterval);
+            var m=prepareMarket(server,shop,e,rule,target);
+            return new Quote(e,rule,m==null ? 0L : m.state.periodUnits,m==null ? 1d : RandomMarketEngine.quote(m.state,dp.minMultiplier,dp.maxMultiplier),
+                    m!=null && m.state.bucket>=target,m,null);
+        }
+        if(dp.isRandomMode()) {
+            String key=volumeKey(shop,tab,idx,e);
+            ensureRandomUpdated(server,key,dp);
+            var st=QShopSavedData.get(server).marketPrices.get(key);
+            return new Quote(e,rule,0L,st==null ? 1d : st.currentMultiplier,true,null,st);
+        }
+        return new Quote(e,rule,getVolume(server,player,shop,tab,idx,e),1d,true,null,null);
     }
 
     /** 与限购保持同一键规则:优先使用条目稳定 uuid,缺失时退回位置键。 */
@@ -156,12 +256,24 @@ public final class DynamicPricingService {
                 ShopTab tab = shop.tabs.get(ti);
                 for (int ei = 0; ei < tab.entries.size(); ei++) {
                     ShopEntry entry = tab.entries.get(ei);
-                    if (entry.dynamicPricing != null && entry.dynamicPricing.isRandomMode()
-                            && entry.dynamicPricing.isActive()) {
-                        String key = volumeKey(shop, ti, ei, entry);
-                        if (ensureRandomUpdated(server, key, entry.dynamicPricing)) {
-                            shopChanged = true;
+                    var dp=entry.dynamicPricing;
+                    var rule=EntryPricingRule.resolve(entry);
+                    if ((!v2(entry) || !dp.isActive() || !rule.valid()) && stable(entry)) {
+                        var data=QShopSavedData.get(server);
+                        if(data.entryMarkets.remove(EntryMarkets.key(shop.id,entry.uuid))) data.setDirty();
+                    }
+                    if (dp==null || !dp.isRandomMode() || !dp.isActive()) continue;
+                    if (!rule.valid()) continue;
+                    if (v2(entry)) {
+                        if (!stable(entry)) continue;
+                        long target=currentRandomBucket(server,dp.randomInterval);
+                        var current=prepareMarket(server,shop,entry,rule,target);
+                        if(current!=null && current.state.bucket>=target && current.announce) {
+                            current.announce=false;
+                            shopChanged=true;
                         }
+                    } else if(ensureRandomUpdated(server,volumeKey(shop,ti,ei,entry),dp)) {
+                        shopChanged=true;
                     }
                 }
             }
@@ -179,11 +291,7 @@ public final class DynamicPricingService {
                 || !entry.dynamicPricing.isActive()) {
             return 1.0D;
         }
-        String key = volumeKey(shop, tabIndex, entryIndex, entry);
-        ensureRandomUpdated(server, key, entry.dynamicPricing);
-        MarketPriceHistory.State st = QShopSavedData.get(server).marketPrices.get(key);
-        double raw = st == null ? 1.0D : st.currentMultiplier;
-        return DynamicPricingMath.unitMultiplier(entry.dynamicPricing, 1, 0L, raw);
+        return capture(server,null,shop,tabIndex,entryIndex,entry).multiplier();
     }
 
     /** 读取用于客户端走势图展示的历史价格倍率序列(最新在末尾,最多 24 个点)。 */
@@ -195,6 +303,13 @@ public final class DynamicPricingService {
             return out;
         }
         DynamicPricing dp = entry.dynamicPricing;
+        var rule=EntryPricingRule.resolve(entry);
+        if (!rule.valid()) return out;
+        if (v2(entry)) {
+            var q=capture(server,playerUuid,shop,tabIndex,entryIndex,entry);
+            if(q.v2State()!=null) out.addAll(q.v2State().history);
+            return out;
+        }
         String key = volumeKey(shop, tabIndex, entryIndex, entry);
         if (dp.isRandomMode()) {
             ensureRandomUpdated(server, key, dp);
@@ -206,8 +321,7 @@ public final class DynamicPricingService {
             }
             return out;
         }
-        boolean isPaySide = !entry.effectivePayCurrencies().isEmpty();
-        int sign = dp.effectiveSign(isPaySide);
+        int sign=rule.sign(dp);
         long vol = getVolume(server, playerUuid, shop, tabIndex, entryIndex, entry);
         double curMult = DynamicPricingMath.unitMultiplier(dp, sign, vol);
 
@@ -242,11 +356,13 @@ public final class DynamicPricingService {
     /** 读取指定条目当前的累计动态价格交易量(按 GLOBAL 或 PLAYER 作用域)。 */
     public static long getVolume(MinecraftServer server, @Nullable UUID playerUuid,
                                  Shop shop, int tabIndex, int entryIndex, ShopEntry entry) {
-        if (server == null || shop == null || entry == null
-                || entry.dynamicPricing == null || !entry.dynamicPricing.isActive()
-                || entry.dynamicPricing.isRandomMode()) {
-            return 0L;
+        if (server==null || shop==null || entry==null || entry.dynamicPricing==null
+                || !entry.dynamicPricing.isActive() || !EntryPricingRule.resolve(entry).valid()) return 0L;
+        if (v2(entry)) {
+            var q=capture(server,playerUuid,shop,tabIndex,entryIndex,entry);
+            return q.ready() && q.v2State()!=null ? q.v2State().state.periodUnits : 0L;
         }
+        if (entry.dynamicPricing.isRandomMode()) return 0L;
         String key = volumeKey(shop, tabIndex, entryIndex, entry);
         String period = periodKey(server, entry);
         if (entry.dynamicPricing.scope == DynamicPricing.Scope.PLAYER) {
@@ -265,28 +381,33 @@ public final class DynamicPricingService {
                 || entry.dynamicPricing == null || !entry.dynamicPricing.isActive()) {
             return;
         }
-        long delta = (long) tradedUnits * volumePerUnit(entry);
-        String key = volumeKey(shop, tabIndex, entryIndex, entry);
-        if (entry.dynamicPricing.isRandomMode()) {
-            if (!entry.dynamicPricing.hasRandomVolumeImpact()) {
-                return;
-            }
-            ensureRandomUpdated(server, key, entry.dynamicPricing);
-            QShopSavedData data = QShopSavedData.get(server);
-            MarketPriceHistory.State st = data.marketPrices.getOrCreate(key);
-            boolean isPaySide = !entry.effectivePayCurrencies().isEmpty();
-            int sign = entry.dynamicPricing.effectiveSign(isPaySide);
-            double nextMult = DynamicPricingMath.randomPostTradeMultiplier(
-                    entry.dynamicPricing, sign, st.currentMultiplier, delta);
-            if (Math.abs(nextMult - st.currentMultiplier) > 1e-6D) {
-                st.currentMultiplier = nextMult;
-                if (st.history.isEmpty()) {
-                    st.appendPoint(nextMult);
-                } else {
-                    // 实时更新当前周期的末端行情点,保留既有周期历史不被高频交易冲刷
-                    st.history.set(st.history.size() - 1, nextMult);
-                }
+        recordVolume(server,playerUuid,shop,tabIndex,entryIndex,entry,tradedUnits,
+                capture(server,playerUuid,shop,tabIndex,entryIndex,entry));
+    }
+    public static void recordVolume(MinecraftServer server, @Nullable UUID playerUuid,
+                 Shop shop,int tabIndex,int entryIndex,ShopEntry entry,int tradedUnits,Quote q) {
+        if (server==null || shop==null || entry==null || tradedUnits<=0 || q.entry()!=entry || !q.ready()
+                || entry.dynamicPricing==null || !entry.dynamicPricing.isActive() || !q.rule().valid()) return;
+        long delta=tradedUnits; // Successful trade units only: a bundle of 64 still counts as one.
+        var dp=entry.dynamicPricing;
+        int direction=q.rule().sign(dp);
+        String key=volumeKey(shop,tabIndex,entryIndex,entry);
+        if (dp.isRandomMode()) {
+            var data=QShopSavedData.get(server);
+            if(q.v2State()!=null) {
+                var m=q.v2State();
+                RandomMarketEngine.trade(m.state,delta,direction,dp.hasRandomVolumeImpact() ? dp.randomVolumeImpactPercent : 0d,dp.stepVolume,
+                        dp.minMultiplier,dp.maxMultiplier);
+                m.currentPoint(RandomMarketEngine.quote(m.state,dp.minMultiplier,dp.maxMultiplier));
                 data.setDirty();
+            } else if (!v2(entry) && dp.hasRandomVolumeImpact() && q.legacyState()!=null) {
+                var st=q.legacyState();
+                double next=DynamicPricingMath.randomPostTradeMultiplier(dp,direction,st.currentMultiplier,delta);
+                if (Double.compare(next,st.currentMultiplier)!=0) {
+                    st.currentMultiplier=next;
+                    if(st.history.isEmpty()) st.appendPoint(next); else st.history.set(st.history.size()-1,next);
+                    data.setDirty();
+                }
             }
             return;
         }
@@ -299,8 +420,7 @@ public final class DynamicPricingService {
             QShopSavedData data = QShopSavedData.get(server);
             data.dynamicVolumes.addVolume(key, delta, period);
             long afterVol = data.dynamicVolumes.getVolume(key, period);
-            boolean isPaySide = !entry.effectivePayCurrencies().isEmpty();
-            int sign = entry.dynamicPricing.effectiveSign(isPaySide);
+            int sign=direction;
             double newMult = DynamicPricingMath.unitMultiplier(entry.dynamicPricing, sign, afterVol);
             data.marketPrices.recordPoint(key, newMult);
             data.setDirty();
@@ -311,14 +431,9 @@ public final class DynamicPricingService {
     public static double currentUnitPrice(MinecraftServer server, @Nullable UUID playerUuid,
                                           Shop shop, int tabIndex, int entryIndex, ShopEntry entry,
                                           String currencyId, double basePrice, boolean isPaySide) {
-        int dec = CurrencyRegistry.decimalsOf(currencyId);
-        if (entry == null || entry.dynamicPricing == null || !entry.dynamicPricing.isActive()) {
-            return CurrencyRegistry.normalize(currencyId, basePrice);
-        }
-        long vol = getVolume(server, playerUuid, shop, tabIndex, entryIndex, entry);
-        double marketMult = getMarketMultiplier(server, shop, tabIndex, entryIndex, entry);
-        int sign = entry.dynamicPricing.effectiveSign(isPaySide);
-        return DynamicPricingMath.currentUnitPrice(basePrice, dec, entry.dynamicPricing, sign, vol, marketMult);
+        if(entry==null || server==null || shop==null) return CurrencyRegistry.normalize(currencyId,basePrice);
+        var q=capture(server,playerUuid,shop,tabIndex,entryIndex,entry);
+        return q.ready() ? q.total(currencyId,basePrice,isPaySide,1) : 0d;
     }
 
     /** 计算从指定起始交易量开始连续交易 {@code units} 次时的精确总金额。 */
@@ -329,12 +444,16 @@ public final class DynamicPricingService {
 
     public static double totalCurrencyAmount(ShopEntry entry, String currencyId, double basePrice,
                                              boolean isPaySide, long startVolume, int units, double marketMultiplier) {
+        return totalFor(entry,EntryPricingRule.resolve(entry),currencyId,basePrice,isPaySide,startVolume,units,marketMultiplier);
+    }
+    private static double totalFor(ShopEntry entry,EntryPricingRule rule,String currencyId,double basePrice,boolean isPaySide,
+                                   long startVolume,int units,double marketMultiplier) {
         int dec = CurrencyRegistry.decimalsOf(currencyId);
         DynamicPricing dp = entry == null ? null : entry.dynamicPricing;
-        if (dp == null || !dp.isActive()) {
+        if (dp == null || !dp.isActive() || !rule.matches(isPaySide,currencyId)) {
             return com.qshop.api.CurrencyMath.multiply(basePrice, units, dec);
         }
-        int sign = dp.effectiveSign(isPaySide);
+        int sign = rule.sign(dp);
         return DynamicPricingMath.totalAmount(basePrice, dec, dp, sign,
                 startVolume, units, volumePerUnit(entry), marketMultiplier);
     }
@@ -347,13 +466,17 @@ public final class DynamicPricingService {
 
     public static int maxAffordableUnits(ShopEntry entry, String currencyId, double balance,
                                          double basePrice, long startVolume, int maxCap, double marketMultiplier) {
+        return affordableFor(entry,EntryPricingRule.resolve(entry),currencyId,balance,basePrice,startVolume,maxCap,marketMultiplier);
+    }
+    private static int affordableFor(ShopEntry entry,EntryPricingRule rule,String currencyId,double balance,double basePrice,
+                                    long startVolume,int maxCap,double marketMultiplier) {
         int dec = CurrencyRegistry.decimalsOf(currencyId);
         DynamicPricing dp = entry == null ? null : entry.dynamicPricing;
-        if (dp == null || !dp.isActive()) {
+        if (dp == null || !dp.isActive() || !rule.matches(true,currencyId)) {
             long plain = com.qshop.api.CurrencyMath.maxAffordableUnits(balance, basePrice);
             return (int) Math.min(maxCap, Math.min(plain, Integer.MAX_VALUE));
         }
-        int sign = dp.effectiveSign(true);
+        int sign = rule.sign(dp);
         return DynamicPricingMath.maxAffordableUnits(balance, basePrice, dec, dp, sign,
                 startVolume, volumePerUnit(entry), maxCap, marketMultiplier);
     }
@@ -372,6 +495,7 @@ public final class DynamicPricingService {
         QShopSavedData data = QShopSavedData.get(server);
         data.dynamicVolumes.remove(key);
         data.marketPrices.reset(key);
+        if (stable(entry)) data.entryMarkets.remove(EntryMarkets.key(shop.id,entry.uuid));
         data.setDirty();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             IWallet wallet = WalletCapability.get(player);
@@ -398,6 +522,7 @@ public final class DynamicPricingService {
             String key = volumeKey(shop, tabIndex, i, entries.get(i));
             data.dynamicVolumes.remove(key);
             data.marketPrices.reset(key);
+            if (stable(entries.get(i))) data.entryMarkets.remove(EntryMarkets.key(shop.id,entries.get(i).uuid));
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 IWallet wallet = WalletCapability.get(player);
                 if (wallet != null) {
@@ -419,6 +544,7 @@ public final class DynamicPricingService {
         QShopSavedData data = QShopSavedData.get(server);
         data.dynamicVolumes.removePrefix(prefix);
         data.marketPrices.resetPrefix(prefix);
+        data.entryMarkets.removeShop(shop.id);
         data.setDirty();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             IWallet wallet = WalletCapability.get(player);

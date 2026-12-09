@@ -152,3 +152,31 @@ publishing {
 }
 
 tasks.withType(JavaCompile).configureEach { it.options.encoding = 'UTF-8' }
+
+// Executable verification fixtures: no JUnit download or running Minecraft server required.
+// Keep headless checks independent of optional game runtime mods and of normal JUnit discovery.
+def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',
+    'com/qshop/shop/EntryIdentityChecks.java', 'com/qshop/verification/EntryPricingAcceptance.java']
+sourceSets {
+    pricingChecks {
+        java.srcDirs = ['src/test/java']
+        java.include(pricingCheckFiles)
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+    test { java.exclude(pricingCheckFiles) }
+}
+def addPricingCheck = { String taskName, String entryPoint ->
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        description = "Run " + entryPoint
+        dependsOn tasks.named('pricingChecksClasses')
+        classpath = sourceSets.pricingChecks.output + sourceSets.main.output + sourceSets.main.compileClasspath
+        workingDir = new File(buildDir, "pricing-verification")
+        doFirst { workingDir.mkdirs() }
+        mainClass.set(entryPoint)
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) })
+    }
+}
+def engineCheck = addPricingCheck('qshopMarketEngineTest', 'com.qshop.api.RandomMarketEngineTest')
+def entryCheck = addPricingCheck('qshopPricingAcceptance', 'com.qshop.verification.EntryPricingAcceptance')
+tasks.named('check') { dependsOn engineCheck, entryCheck }

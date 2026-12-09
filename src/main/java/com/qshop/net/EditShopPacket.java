@@ -192,6 +192,7 @@ public class EditShopPacket {
             buf.writeByte(dp.reset.ordinal());
             buf.writeByte(dp.randomInterval.ordinal());
             buf.writeDouble(dp.randomVolumeImpactPercent);
+            ClientShopEntry.writePricingExtension(buf, dp);
         }
         buf.writeBoolean(p.preferCommand);
     }
@@ -257,6 +258,7 @@ public class EditShopPacket {
             int ri = buf.readByte() & 0xFF;
             dp.randomInterval = ri < intervals.length ? intervals[ri] : DynamicPricing.RandomInterval.MINECRAFT_DAY;
             dp.randomVolumeImpactPercent = buf.readDouble();
+            ClientShopEntry.readPricingExtension(buf, dp);
             dp.sanitize();
             p.dynamicPricing = dp;
         }
@@ -276,10 +278,15 @@ public class EditShopPacket {
                 if (shop == null) {
                     return;
                 }
+                if (tabIndex < 0 || tabIndex >= shop.tabs.size()) return;
                 var list = shop.entriesOf(tabIndex);
+                ShopEntry e = new ShopEntry();
+                apply(e);
+                if (e.dynamicPricing.enabled && !com.qshop.shop.EntryPricingRule.resolve(e).valid()) {
+                    player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("qshop.gui.market_invalid_quote"));
+                    return;
+                }
                 if (entryIndex < 0) {
-                    ShopEntry e = new ShopEntry();
-                    apply(e);
                     if (e.type != com.qshop.shop.ShopEntryType.COMMAND && e.isEmptyTrade()) {
                         return;
                     }

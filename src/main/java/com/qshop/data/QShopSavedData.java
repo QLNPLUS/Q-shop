@@ -9,6 +9,7 @@ import net.minecraft.world.level.saveddata.SavedData;
  */
 public class QShopSavedData extends SavedData {
 
+    public final EntryMarkets entryMarkets = new EntryMarkets();
     public final PurchaseCounts globalCounts = new PurchaseCounts();
     /** 全服动态价格累计交易量(long) */
     public final VolumeCounts dynamicVolumes = new VolumeCounts();
@@ -31,6 +32,7 @@ public class QShopSavedData extends SavedData {
         if (tag.contains("market_prices")) {
             data.marketPrices.deserialize(tag.getCompound("market_prices"));
         }
+        if (tag.contains("entry_markets_v2")) data.entryMarkets.deserialize(tag.getCompound("entry_markets_v2"));
         return data;
     }
 
@@ -39,6 +41,7 @@ public class QShopSavedData extends SavedData {
         tag.put("global", globalCounts.serialize());
         tag.put("dynamic_volumes", dynamicVolumes.serialize());
         tag.put("market_prices", marketPrices.serialize());
+        tag.put("entry_markets_v2", entryMarkets.serialize());
         return tag;
     }
 }
