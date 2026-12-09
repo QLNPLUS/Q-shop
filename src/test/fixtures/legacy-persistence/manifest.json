@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Synthetic P0-02 input fragments. This manifest describes compatibility assertions, not a record of server startup or cross-loader disk migration.",
+  "sources": {
+    "legacy": [
+      {
+        "target": "forge-1.20.1",
+        "tag": "v2.1.0-forge-1.20.1",
+        "peeledSha": "f063e4c2ba79091b4a626aa5bb33a2e3c76781d6",
+        "savedDataId": "qshop_data",
+        "wrapper": "SavedData load/save"
+      },
+      {
+        "target": "neoforge-1.21.1",
+        "tag": "v2.1.0-neoforge-1.21.1",
+        "peeledSha": "8d87b8fe7c759a6f0d1f00cad098a9222e5805d6",
+        "savedDataId": "qshop_data",
+        "wrapper": "SavedData.Factory + HolderLookup"
+      },
+      {
+        "target": "neoforge-1.26.1.2",
+        "tag": "v2.1.0-neoforge-1.26.1.2",
+        "peeledSha": "ce79c71ce13c7639df962e93328e9dc72e49be81",
+        "savedDataId": "qshop:qshop_data",
+        "wrapper": "SavedDataType + CompoundTag Codec"
+      }
+    ],
+    "consumerV2": [
+      {
+        "target": "forge-1.20.1",
+        "tag": "v2.2.0-forge-1.20.1",
+        "peeledSha": "66c7e2600abf6fc5e219e99a1a1df1769060c2b5"
+      },
+      {
+        "target": "neoforge-1.21.1",
+        "tag": "v2.2.0-neoforge-1.21.1",
+        "peeledSha": "371e499b01f9b112176bb75fad2011e82793237d"
+      },
+      {
+        "target": "neoforge-1.26.1.2",
+        "tag": "v2.2.0-neoforge-1.26.1.2",
+        "peeledSha": "f1c0cbd24e8a6e99fc6a8fc03ef395e39df0c9dc"
+      }
+    ]
+  },
+  "worldClock": {
+    "seed": 20221202,
+    "resetTick": 0,
+    "initialDayTime": 2568000,
+    "nextDayTime": 2592000,
+    "currentPeriod": "d-107",
+    "nextPeriod": "d-108",
+    "interval": "MINECRAFT_DAY"
+  },
+  "layout": {
+    "configTemplate": "config/qshop/shops",
+    "isolatedWorldConfig": "<test_world>/serverconfig/qshop/shops",
+    "worldFragmentScope": "The QShopSavedData inner CompoundTag only. Not a .dat file, Minecraft world, player attachment or storage envelope. Use the matching platform loader/codec in an isolated test; do not copy across the loader-specific storage identifiers.",
+    "currencies": "Use the packaged coins/points definitions; no wallet data is included."
+  },
+  "fixtures": {
+    "legacy-shop-v2.1.0.json": {
+      "intendedCopyName": "fixture_legacy.json",
+      "input": "Handwritten legacy flat entries layout. Shop and first entry intentionally omit uuid; the two persisted entries have fixed synthetic UUIDs.",
+      "expected": {
+        "entryCount": 3,
+        "diamondPerPurchase": 4,
+        "oakPerSale": 8,
+        "generatedIds": "2.1.0 synthesizes missing shop/entry IDs in memory; 2.2.0 loads and writes shop/entry IDs to the copied shop JSON and preserves existing IDs. Assert generated IDs are valid and stable after 2.2.0 reload, not a specific random value.",
+        "dynamicVolumeUnit": "ITEMS remains accepted as a historical token; actual accumulation is per completed recipe unit in 2.1.0 and 2.2.0, not per item.",
+        "legacyRandom": "The two known price rules resolve on the currency side in 2.2.0. Without randomV2, the oak rule remains legacy RANDOM.",
+        "missingRowState": "There is intentionally no old per-entry record for the first row; do not expect positional-key rebinding."
+      }
+    },
+    "legacy-world-v2.1.0.snbt": {
+      "expected": {
+        "keys": {
+          "global": "fixture_legacy|00000000-0000-4000-8000-000000000202",
+          "dynamic_volumes": "fixture_legacy|00000000-0000-4000-8000-000000000201",
+          "market_prices": "fixture_legacy|00000000-0000-4000-8000-000000000202"
+        },
+        "tagTypes": {
+          "global": {
+            "count": "IntTag",
+            "period": "StringTag"
+          },
+          "dynamic_volumes": {
+            "volume": "LongTag",
+            "period": "StringTag"
+          },
+          "market_prices": {
+            "mult": "DoubleTag",
+            "bucket": "LongTag",
+            "epoch": "LongTag",
+            "history": "ListTag<DoubleTag>"
+          }
+        },
+        "sameBucket": {
+          "globalCount": 7,
+          "remainingGlobalLimit": 13,
+          "dynamicVolume": 3000000123,
+          "marketMultiplier": 1.125,
+          "lastBucket": 107,
+          "resetEpoch": 2,
+          "history": [
+            1,
+            1.0625,
+            1.125
+          ],
+          "oakQuote": 112.5
+        },
+        "nextDay": {
+          "globalCount": 0,
+          "dynamicVolume": 3000000123
+        },
+        "v2BeforeOptIn": "No entry_markets_v2 state is present or automatically created by reading the legacy payload. A 2.2.0 save may add the empty compound."
+      }
+    },
+    "entry-market-shop-v2.2.0.json": {
+      "intendedCopyName": "fixture_pending.json",
+      "expected": {
+        "quoteSide": "PAY",
+        "quoteCurrency": "coins",
+        "rewardCurrency": "points",
+        "rewardAmountPerUnit": 20,
+        "ruleSignatureInput": "MINECRAFT_DAY:AUTO:true:5:coinsPR11:coin/points",
+        "ruleSignature": "ee8a2ec1-b7d5-32c2-af32-85f5c88a54e4"
+      }
+    },
+    "entry-market-v2.2.0.snbt": {
+      "expected": {
+        "key": "15:fixture_pending00000000-0000-4000-8000-000000000204",
+        "tagTypes": {
+          "rule": "StringTag",
+          "bucket": "LongTag",
+          "units": "LongTag",
+          "idle": "IntTag",
+          "base": "DoubleTag",
+          "offset": "DoubleTag",
+          "queue": "ListTag<DoubleTag>",
+          "history": "ListTag<DoubleTag>"
+        },
+        "savedBucket": {
+          "bucket": 107,
+          "periodUnits": 3,
+          "idlePeriods": 0,
+          "baseline": 1.25,
+          "offset": 0.030784416454451333,
+          "pendingSize": 64,
+          "pendingNonzeroPrefix": [
+            0.023088312340838496,
+            0.015392208227225666,
+            0.007696104113612833
+          ],
+          "history": [
+            1.25,
+            1.289078945690609
+          ],
+          "quoteMultiplier": 1.289078945690609
+        },
+        "followingBucket": {
+          "bucket": 108,
+          "periodUnits": 0,
+          "idlePeriods": 0,
+          "baseline": 1.25,
+          "offset": 0.056269853395011324,
+          "pendingNonzeroPrefix": [
+            0.015392208227225666,
+            0.007696104113612833
+          ],
+          "quoteMultiplier": 1.3223538982164642
+        },
+        "historyBehavior": "The engine changes numeric quote/state; the server adapter appends the new quote to V2 history once when advancing. An identical same-bucket reload must not consume the pending head."
+      }
+    }
+  },
+  "cautions": [
+    "Read fixtures in place and copy to writable temporary paths before migration. Files are immutable inputs, not saved data from an account or a production world.",
+    "2.1.0 readers do not know entry_markets_v2 and cannot preserve it on save; do not test a downgrade with the V2 copy.",
+    "Compare multipliers with absolute tolerance 1e-12. For legacy RANDOM the next-bucket sample is not asserted; same-bucket persisted history and multiplier are."
+  ]
+}

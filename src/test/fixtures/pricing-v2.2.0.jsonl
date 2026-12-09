@@ -1,0 +1,11 @@
+{"case":"step","expected":[320.00,280.00,2,3]}
+{"case":"exponential","expected":[331.00,271.00,2,3]}
+{"case":"seeded_random_baseline","expected":[1.1150,1.1219,1.1362,0.9859,0.9673]}
+{"case":"random_instant_pricing","expected":[299.70,300,300.30,301,0.9970]}
+{"case":"trade_rules","expected":[1,0,1,1,110.00,20.00,10.00,100.00]}
+{"case":"reverse_exchange","expected":[-1,0,1]}
+{"case":"delayed_buy","expected":[1.0312631565524872,1.0553502779061965,1.071720109873659,1.08]}
+{"case":"delayed_sell","expected":[0.9671974234850909,0.9433035723489462,0.9277031785633282,0.92]}
+{"case":"idle_recovery","expected":[0.8,0.8,0.8180521460508584,0.8515787009128776,0.8864792878416082,0.9135902261750586]}
+{"case":"filled_units_and_isolation","expected":[100,100,0.999,0.999,0,1]}
+{"case":"bucket_replay","expected":[0,0,43,0.9423602687765973]}

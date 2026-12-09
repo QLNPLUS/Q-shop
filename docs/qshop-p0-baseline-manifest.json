@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "modVersion": "2.2.0",
+  "workflowMode": "validation-only",
+  "releaseArtifactProjectId": 1654563,
+  "targets": [
+    {
+      "id": "forge120",
+      "loader": "Forge",
+      "loaderVersion": "47.4.20",
+      "minecraft": "1.20.1",
+      "jdk": 17,
+      "gradle": "8.1.1",
+      "buildPlugin": "net.minecraftforge.gradle:6.0.54",
+      "releaseTag": "v2.2.0-forge-1.20.1",
+      "tagObject": "b57ea9e358324b59755a1b41f8949e073288c563",
+      "sourceSha": "66c7e2600abf6fc5e219e99a1a1df1769060c2b5",
+      "historicalClientSourceSha": "663ae83b6ce21f665bc7eca1c26dba291fc954b5",
+      "jar": "qshop-forge-1.20.1-2.2.0.jar",
+      "publishedArtifactReference": {
+        "bytes": 588022,
+        "sha256": "9d15812dcc59964209788918b3ce00b38312941fe96d854ab2dbb2f67d1bef15",
+        "curseForgeFileId": 10154509
+      },
+      "assertions": {
+        "marketEngine": 170,
+        "entryPricing": 53,
+        "entryIdentitySchema": true
+      },
+      "declaredMinecraftRange": "[1.20.1,1.21)",
+      "declaredLoaderRange": "[47,)"
+    },
+    {
+      "id": "neo121",
+      "loader": "NeoForge",
+      "loaderVersion": "21.1.248",
+      "minecraft": "1.21.1",
+      "jdk": 21,
+      "gradle": "8.8",
+      "buildPlugin": "net.neoforged.moddev:2.0.141",
+      "releaseTag": "v2.2.0-neoforge-1.21.1",
+      "tagObject": "c7059dffe64de3b9eefcd577214cd5672fb6c399",
+      "sourceSha": "371e499b01f9b112176bb75fad2011e82793237d",
+      "historicalClientSourceSha": "6b78bbbf430cf642a0e7381ac5c893857480aa76",
+      "jar": "qshop-neoforge-1.21.1-2.2.0.jar",
+      "publishedArtifactReference": {
+        "bytes": 588422,
+        "sha256": "4aa44d356964ba23efba212279e729cc19d65ba34c8a86973acf56379f139210",
+        "curseForgeFileId": 10154510
+      },
+      "assertions": {
+        "marketEngine": 170,
+        "entryPricing": 53,
+        "entryIdentitySchema": true
+      },
+      "declaredMinecraftRange": "[1.21.1]",
+      "declaredLoaderRange": "[21.1.248,)"
+    },
+    {
+      "id": "neo126",
+      "loader": "NeoForge",
+      "loaderVersion": "26.1.2.107",
+      "minecraft": "26.1.2",
+      "jdk": 25,
+      "gradle": "9.2.1",
+      "buildPlugin": "net.neoforged.moddev:2.0.146",
+      "releaseTag": "v2.2.0-neoforge-1.26.1.2",
+      "tagObject": "a56d08dea27d48465f4dc1947739e0840c5aec15",
+      "sourceSha": "f1c0cbd24e8a6e99fc6a8fc03ef395e39df0c9dc",
+      "historicalClientSourceSha": "a6890746f98b67c709e75f4abd0b73f570fc635e",
+      "jar": "qshop-neoforge-26.1.2-2.2.0.jar",
+      "publishedArtifactReference": {
+        "bytes": 590042,
+        "sha256": "06d8f1387173081b6761faa2df5b2dae7c9a2a133a9a0968398663773f2b11e0",
+        "curseForgeFileId": 10154512
+      },
+      "assertions": {
+        "marketEngine": 170,
+        "entryPricing": 54,
+        "entryIdentitySchema": true
+      },
+      "declaredMinecraftRange": "[26.1.2]",
+      "declaredLoaderRange": "[26.1.2.107,)"
+    }
+  ],
+  "golden": {
+    "source": "src/test/java/com/qshop/api/PricingGoldenFixtures.java",
+    "fixture": "src/test/fixtures/pricing-v2.2.0.jsonl",
+    "scenarios": 11,
+    "observations": 53
+  },
+  "notes": [
+    "Published artifact hashes describe previously uploaded bytes, not a reproducible-build requirement.",
+    "Use the exact sourceSha for each validation checkout. Treat historicalClientSourceSha as previous evidence only.",
+    "This check-only manifest authorizes no upload, release, change to branch-head policy, or cross-loader save compatibility."
+  ]
+}
