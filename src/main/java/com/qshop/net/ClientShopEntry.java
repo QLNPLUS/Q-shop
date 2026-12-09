@@ -201,6 +201,7 @@ public class ClientShopEntry {
             buf.writeDouble(dp.maxMultiplier);
             buf.writeByte(dp.reset.ordinal());
             buf.writeByte(dp.randomInterval.ordinal());
+            buf.writeDouble(dp.randomVolumeImpactPercent);
             buf.writeLong(Math.max(0L, e.dynamicVolume));
             buf.writeDouble(e.dynamicMarketMultiplier);
             int histN = Math.min(24, e.dynamicPriceHistory.size());
@@ -280,6 +281,7 @@ public class ClientShopEntry {
             DynamicPricing.RandomInterval[] intervals = DynamicPricing.RandomInterval.values();
             int ri = buf.readByte() & 0xFF;
             dp.randomInterval = ri < intervals.length ? intervals[ri] : DynamicPricing.RandomInterval.MINECRAFT_DAY;
+            dp.randomVolumeImpactPercent = buf.readDouble();
             dp.sanitize();
             c.dynamicPricing = dp;
             c.dynamicVolume = Math.max(0L, buf.readLong());

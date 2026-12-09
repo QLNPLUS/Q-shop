@@ -90,8 +90,6 @@ public class ItemNbtScreen extends QShopScreen {
     private QButton deleteBtn;
     private QButton expandAllBtn;
     private QButton collapseAllBtn;
-    private QButton moveUpBtn;
-    private QButton moveDownBtn;
     private MultilineTextBox snbtBox;
     private String snbtBuffer = "";
 
@@ -171,37 +169,36 @@ public class ItemNbtScreen extends QShopScreen {
             snbtBox.setValue(snbtBuffer);
             addRenderableWidget(snbtBox);
             editBtn = addBtn = copyBtn = cutBtn = pasteBtn = deleteBtn = null;
-            expandAllBtn = collapseAllBtn = moveUpBtn = moveDownBtn = null;
+            expandAllBtn = collapseAllBtn = null;
         } else {
             snbtBox = null;
-            int ty = top + 23;
-            editBtn = addRenderableWidget(new QButton(left + 8, ty, 34, 14,
+            int ty = top + 24;
+            int bx = left + 8;
+            int bw = 37;
+            int step = bw + 3;
+            editBtn = addRenderableWidget(new QButton(bx, ty, bw, 14,
                     Component.translatable("qshop.nbt.btn_edit"), b -> openEditSelected()));
-            addBtn = addRenderableWidget(new QButton(left + 44, ty, 34, 14,
+            addBtn = addRenderableWidget(new QButton(bx + step, ty, bw, 14,
                     Component.translatable("qshop.nbt.btn_add"), b -> openAddModal(null)));
-            copyBtn = addRenderableWidget(new QButton(left + 80, ty, 34, 14,
+            copyBtn = addRenderableWidget(new QButton(bx + step * 2, ty, bw, 14,
                     Component.translatable("qshop.nbt.btn_copy"), b -> copySelected()));
-            cutBtn = addRenderableWidget(new QButton(left + 116, ty, 34, 14,
+            cutBtn = addRenderableWidget(new QButton(bx + step * 3, ty, bw, 14,
                     Component.translatable("qshop.nbt.btn_cut"), b -> cutSelected()));
-            pasteBtn = addRenderableWidget(new QButton(left + 152, ty, 34, 14,
+            pasteBtn = addRenderableWidget(new QButton(bx + step * 4, ty, bw, 14,
                     Component.translatable("qshop.nbt.btn_paste"), b -> pasteClipboard()));
-            deleteBtn = addRenderableWidget(new QButton(left + 188, ty, 34, 14,
+            deleteBtn = addRenderableWidget(new QButton(bx + step * 5, ty, bw, 14,
                     Component.translatable("qshop.nbt.btn_delete"), b -> deleteSelected()));
-            expandAllBtn = addRenderableWidget(new QButton(left + 224, ty, 34, 14,
+            expandAllBtn = addRenderableWidget(new QButton(bx + step * 6, ty, bw, 14,
                     Component.translatable("qshop.nbt.btn_expand"), b -> {
                 model.expandAll();
                 clampScroll();
             }));
-            collapseAllBtn = addRenderableWidget(new QButton(left + 260, ty, 34, 14,
+            collapseAllBtn = addRenderableWidget(new QButton(bx + step * 7, ty, bw, 14,
                     Component.translatable("qshop.nbt.btn_collapse"), b -> {
                 model.collapseAll();
                 ensureValidSelection();
                 clampScroll();
             }));
-            moveUpBtn = addRenderableWidget(new QButton(left + 296, ty, 13, 14,
-                    Component.literal("▲"), b -> moveSelectedListElement(-1)));
-            moveDownBtn = addRenderableWidget(new QButton(left + 311, ty, 13, 14,
-                    Component.literal("▼"), b -> moveSelectedListElement(1)));
             refreshToolbarState();
         }
 
@@ -249,10 +246,10 @@ public class ItemNbtScreen extends QShopScreen {
         }
         addModalWidget(modalValueBox);
 
-        modalConfirmBtn = new QButton(mx + 12, my + MODAL_H - 24, 112, 16,
+        modalConfirmBtn = new QButton(mx + 12, my + 128, 112, 16,
                 Component.translatable("qshop.nbt.modal_confirm"), b -> confirmModal());
         addModalWidget(modalConfirmBtn);
-        modalCancelBtn = new QButton(mx + MODAL_W - 124, my + MODAL_H - 24, 112, 16,
+        modalCancelBtn = new QButton(mx + MODAL_W - 124, my + 128, 112, 16,
                 Component.translatable("qshop.gui.cancel"), b -> closeModal());
         addModalWidget(modalCancelBtn);
 
@@ -512,16 +509,6 @@ public class ItemNbtScreen extends QShopScreen {
         refreshToolbarState();
     }
 
-    private void moveSelectedListElement(int delta) {
-        if (selectedNode == null || !selectedNode.isListElement()) {
-            return;
-        }
-        if (model.moveListElement(selectedNode, delta)) {
-            scrollSelectedIntoView();
-            refreshToolbarState();
-        }
-    }
-
     private void clearAllNbt() {
         if (modalOpen) {
             closeModal();
@@ -551,11 +538,6 @@ public class ItemNbtScreen extends QShopScreen {
         deleteBtn.active = nonRoot;
         Node pasteTarget = model.resolveAddTarget(selectedNode);
         pasteBtn.active = sharedClipboard != null && pasteTarget.canAcceptChildType(sharedClipboard.type);
-        boolean listElem = selectedNode != null && selectedNode.isListElement();
-        int idx = listElem ? selectedNode.listIndex() : -1;
-        int siblingCount = listElem ? selectedNode.parent.children.size() : 0;
-        moveUpBtn.active = listElem && idx > 0;
-        moveDownBtn.active = listElem && idx >= 0 && idx < siblingCount - 1;
     }
 
     private void ensureValidSelection() {
@@ -758,7 +740,7 @@ public class ItemNbtScreen extends QShopScreen {
             NbtType[] types = NbtType.values();
             NbtType locked = modalLockedListType();
             int gridX = mx + 10;
-            int gridY = my + 20;
+            int gridY = my + 22;
             int cellW = 38;
             int cellH = 14;
             int gap = 2;
@@ -986,7 +968,7 @@ public class ItemNbtScreen extends QShopScreen {
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        ShopTextures.panelEdit(g, left, top, GUI_W, GUI_H);
+        ShopTextures.panelNbt(g, left, top);
 
         // 顶部物品图标、名称、数量
         if (!stack.isEmpty()) {
@@ -1160,7 +1142,7 @@ public class ItemNbtScreen extends QShopScreen {
                 String countTxt = " {" + node.children.size() + "}";
                 int lw = this.font.width(label);
                 g.drawString(this.font, label, cursorX, rowY + 3, 0xFFD54F);
-                g.drawString(this.font, countTxt, cursorX + lw, rowY + 3, 0x8C96A8);
+                g.drawString(this.font, countTxt, cursorX + lw, rowY + 3, 0xCCCCCC);
             } else if (node.isContainer()) {
                 String name = node.isListElement() ? "[" + node.listIndex() + "]" : node.key;
                 String suffix = node.type == NbtType.COMPOUND
@@ -1170,12 +1152,12 @@ public class ItemNbtScreen extends QShopScreen {
                 int sw = this.font.width(suffix);
                 Component clippedName = QText.clip(name, this.font, Math.max(12, availW - sw));
                 g.drawString(this.font, clippedName, cursorX, rowY + 3, nameColor);
-                g.drawString(this.font, suffix, cursorX + this.font.width(clippedName), rowY + 3, 0x8C96A8);
+                g.drawString(this.font, suffix, cursorX + this.font.width(clippedName), rowY + 3, 0xCCCCCC);
             } else {
                 String prefix = node.isListElement()
                         ? "[" + node.listIndex() + "]: "
                         : node.key + ": ";
-                int prefixColor = node.isListElement() ? 0xD9B675 : 0xDCE3F0;
+                int prefixColor = node.isListElement() ? 0xD9B675 : 0xEEEEEE;
                 String valStr = NbtType.formatDisplayValue(node.value);
                 int pw = this.font.width(prefix);
                 if (pw >= availW - 14) {
@@ -1210,7 +1192,7 @@ public class ItemNbtScreen extends QShopScreen {
         // 空树引导提示
         if (model.root().children.isEmpty()) {
             drawScaledText(g, Component.translatable("qshop.nbt.empty_hint").getString(),
-                    treeX + 16, treeY + 24, 0.80f, 0x7E8799);
+                    treeX + 16, treeY + 24, 0.80f, 0xCCCCCC);
         }
 
         return hoverTip;
@@ -1243,7 +1225,7 @@ public class ItemNbtScreen extends QShopScreen {
         }
         if (snbtMode) {
             drawScaledText(g, Component.translatable("qshop.nbt.snbt_hint").getString(),
-                    left + 10, y, 0.76f, 0x9CA7BA);
+                    left + 10, y, 0.76f, 0xCCCCCC);
             return;
         }
         String path = selectedNode == null ? "root" : selectedNode.pathString();
@@ -1251,9 +1233,9 @@ public class ItemNbtScreen extends QShopScreen {
         String leftText = path + " (" + typeName + ")";
         String rightHint = Component.translatable("qshop.nbt.shortcut_hint").getString();
         int rw = Math.round(this.font.width(rightHint) * 0.72f);
-        drawScaledText(g, rightHint, left + GUI_W - 10 - rw, y, 0.72f, 0x8690A3);
+        drawScaledText(g, rightHint, left + GUI_W - 10 - rw, y, 0.72f, 0xCCCCCC);
         int maxLeft = Math.max(40, (int) ((GUI_W - 26 - rw) / 0.76f));
-        drawScaledText(g, QText.clip(leftText, this.font, maxLeft).getString(), left + 10, y, 0.76f, 0xB8C3D6);
+        drawScaledText(g, QText.clip(leftText, this.font, maxLeft).getString(), left + 10, y, 0.76f, 0xCCCCCC);
     }
 
     private List<Component> renderModal(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -1261,20 +1243,20 @@ public class ItemNbtScreen extends QShopScreen {
         g.fill(-this.width, -this.height, this.width * 2, this.height * 2, 0x99000000);
         int mx = modalX();
         int my = modalY();
-        ShopTextures.panelEdit(g, mx, my, MODAL_W, MODAL_H);
+        ShopTextures.panelNbtModal(g, mx, my);
 
-        // 标题
+        // 标题(位于独立浅灰标题栏内,白色阴影保证清晰度)
         Component title = modalEditing
                 ? Component.translatable("qshop.nbt.modal_edit_title")
                 : Component.translatable("qshop.nbt.modal_add_title",
                         modalTargetContainer == null ? "root" : modalTargetContainer.pathString());
-        g.drawString(this.font, QText.clip(title, this.font, MODAL_W - 16), mx + 10, my + 7, 0xFFD54F);
+        g.drawString(this.font, QText.clip(title, this.font, MODAL_W - 18), mx + 9, my + 6, 0xFFFFFF);
 
         // 数据类型选择网格 (2 行 × 6 列)
         NbtType[] types = NbtType.values();
         NbtType locked = modalLockedListType();
         int gridX = mx + 10;
-        int gridY = my + 20;
+        int gridY = my + 22;
         int cellW = 38;
         int cellH = 14;
         int gap = 2;
@@ -1322,15 +1304,15 @@ public class ItemNbtScreen extends QShopScreen {
             g.drawString(this.font, listPos, mx + 12, my + 61, 0xD9B675);
         }
 
-        // 数值行 / 容器提示
+        // 数值行 / 容器提示(提示文本统一浅灰色 0xCCCCCC)
         if (!modalType.isContainer()) {
             g.drawString(this.font, Component.translatable("qshop.nbt.field_value"), mx + 12, my + 84, 0xFFFFFF);
             ShopTextures.input(g, mx + 58, my + 81, 186, 13, modalValueBox != null && modalValueBox.isFocused());
             drawScaledText(g, Component.translatable(modalType.hintKey()).getString(),
-                    mx + 12, my + 99, 0.74f, 0x99A5B8);
+                    mx + 12, my + 99, 0.74f, 0xCCCCCC);
         } else {
             drawScaledText(g, Component.translatable("qshop.nbt.container_note").getString(),
-                    mx + 12, my + 86, 0.78f, 0xAAD4FF);
+                    mx + 12, my + 86, 0.78f, 0xCCCCCC);
         }
 
         // 校验错误提示

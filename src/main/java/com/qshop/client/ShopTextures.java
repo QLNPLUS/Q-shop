@@ -37,6 +37,8 @@ public final class ShopTextures {
     private static final ResourceLocation PANEL_ADD = rl("panel_add");
     private static final ResourceLocation PANEL_TAB = rl("panel_tab");
     private static final ResourceLocation PANEL_PICKER = rl("panel_picker");
+    private static final ResourceLocation PANEL_NBT = rl("panel_nbt");
+    private static final ResourceLocation PANEL_NBT_MODAL = rl("panel_nbt_modal");
     private static final ResourceLocation SLOT = rl("slot");
     private static final ResourceLocation SLOT_HOVER = rl("slot_hover");
     private static final ResourceLocation SLOT_EDIT = rl("slot_edit");
@@ -117,12 +119,17 @@ public final class ShopTextures {
 
     /** 编辑界面高面板(250x300),使用九宫格扩展底部空间。 */
     public static void panelEdit(GuiGraphics g, int x, int y) {
-        panelEdit(g, x, y, 250, 300);
+        blit9(g, PANEL_EDIT, x, y, 250, 300, 250, 280, 4);
     }
 
-    /** 可调尺寸编辑面板(基于 panel_edit.png 九宫格绘制,用于宽版 NBT 树编辑窗等)。 */
-    public static void panelEdit(GuiGraphics g, int x, int y, int w, int h) {
-        blit9(g, PANEL_EDIT, x, y, w, h, 250, 280, 4);
+    /** 树形 NBT 编辑主面板(332x248 独立 1:1 材质,无形变拉伸;材质包可单独替换 panel_nbt.png) */
+    public static void panelNbt(GuiGraphics g, int x, int y) {
+        g.blit(PANEL_NBT, x, y, 0, 0, 332, 248, 332, 248);
+    }
+
+    /** 树形 NBT 新增/编辑弹窗面板(256x152 独立 1:1 材质,无形变拉伸;材质包可单独替换 panel_nbt_modal.png) */
+    public static void panelNbtModal(GuiGraphics g, int x, int y) {
+        g.blit(PANEL_NBT_MODAL, x, y, 0, 0, 256, 152, 256, 152);
     }
 
     /** 添加条目窗口面板(250x200,绿色调描边) */

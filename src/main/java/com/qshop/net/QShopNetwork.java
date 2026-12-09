@@ -15,8 +15,8 @@ import java.util.Optional;
  */
 public final class QShopNetwork {
 
-    // Payloads changed with random market fluctuation and price history chart sync.
-    private static final String PROTOCOL_VERSION = "4";
+    // Payloads changed with random market fluctuation, price history chart, and volume impact sync.
+    private static final String PROTOCOL_VERSION = "5";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(QShopMod.MODID, "main"),

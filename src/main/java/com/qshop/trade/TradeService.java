@@ -301,7 +301,8 @@ public final class TradeService {
         QShopNetwork.sendToPlayer(player, new TradeSuccessPacket());
         ShopManager.openShop(player, shop);
         if (e.dynamicPricing != null && e.dynamicPricing.isActive()
-                && e.dynamicPricing.scope == DynamicPricing.Scope.GLOBAL) {
+                && (e.dynamicPricing.scope == DynamicPricing.Scope.GLOBAL
+                || e.dynamicPricing.hasRandomVolumeImpact())) {
             ShopManager.broadcastShopUpdateExcept(shop, player);
         }
     }
@@ -607,7 +608,8 @@ public final class TradeService {
         DynamicPricingService.recordVolume(player.getServer(), player.getUUID(),
                 shop, tabIndex, entryIndex, e, units);
         if (e.dynamicPricing != null && e.dynamicPricing.isActive()
-                && e.dynamicPricing.scope == DynamicPricing.Scope.GLOBAL) {
+                && (e.dynamicPricing.scope == DynamicPricing.Scope.GLOBAL
+                || e.dynamicPricing.hasRandomVolumeImpact())) {
             ShopManager.broadcastShopUpdate(shop);
         }
         QShopTradeEvents.postAfter(player, shop, tabIndex, entryIndex, e, units,
