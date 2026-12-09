@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-trial-check-only",
+  "distribution": "disabled",
+  "baselineManifest": "docs/qshop-p0-baseline-manifest.json",
+  "shared": {
+    "java": "common/src/main/java",
+    "platformCompatibilityJava": "common/src/platformCompat/java",
+    "assets": "common/src/main/resources/assets/qshop",
+    "pureEngineTest": "common/src/test/java/com/qshop/api/RandomMarketEngineTest.java",
+    "pureJavaRelease": 17,
+    "pureJavaSourceCount": 5,
+    "platformCompatibilitySourceCount": 1,
+    "assetCount": 74,
+    "goldenRunner": "common/src/platformCompatTest/java/com/qshop/api/PricingGoldenFixtures.java",
+    "goldenFixture": "common/src/test/fixtures/pricing-v2.2.0.jsonl"
+  },
+  "targets": [
+    {
+      "id": "forge120",
+      "path": "platforms/forge-1.20.1",
+      "resourceOverrides": []
+    },
+    {
+      "id": "neo121",
+      "path": "platforms/neoforge-1.21.1",
+      "resourceOverrides": []
+    },
+    {
+      "id": "neo126",
+      "path": "platforms/neoforge-26.1.2",
+      "resourceOverrides": []
+    }
+  ],
+  "notes": [
+    "Each target has its own wrapper and JDK; run local Gradle serially.",
+    "This trial matrix builds one exact commit through three target paths. It does not publish.",
+    "Use P0 references as observational baselines, not as required archive digests after source relocation.",
+    "The existing release workflow and old branch topology are not switched by this manifest."
+  ]
+}

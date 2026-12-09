@@ -1,0 +1,116 @@
+name: QShop shared-source trial check
+
+on:
+  pull_request:
+    paths:
+      - common/**
+      - platforms/**
+      - .github/workflows/check-shared-multiversion.yml
+      - .github/scripts/verify-qshop-shared.py
+      - .github/scripts/verify-qshop-baseline.py
+      - docs/qshop-multiversion-targets.json
+      - docs/qshop-p0-baseline-manifest.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIAL_SHA: ${{ github.sha }}
+  TRIAL_MANIFEST: docs/qshop-multiversion-targets.json
+
+jobs:
+  targets:
+    name: Resolve platform matrix for the same commit
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.spec.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: spec
+        name: Read trial matrix (no independent branch refs)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TRIAL_SHA"
+          matrix=$(python3 .github/scripts/verify-qshop-shared.py --manifest "$TRIAL_MANIFEST" matrix)
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+
+  common:
+    name: Common sources on bare Java 17
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and run pure engine checks without loader dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/verify-qshop-shared.py --manifest "$TRIAL_MANIFEST" \
+            common --source-sha "$TRIAL_SHA" --evidence build/trial-evidence/common --require-retired-root
+      - name: Retain common check log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-common-${{ github.sha }}
+          path: build/trial-evidence/common/*.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  platforms:
+    name: Check ${{ matrix.target }} at the shared SHA
+    runs-on: ubuntu-latest
+    needs: targets
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Build with the target wrapper
+        working-directory: ${{ matrix.path }}
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TRIAL_SHA"
+          output="$GITHUB_WORKSPACE/build/trial-evidence/$TARGET"
+          mkdir -p "$output"
+          bash ./gradlew --no-daemon --console=plain check build 2>&1 | tee "$output/build-check.log"
+      - name: Verify target JAR, shared asset bytes, code and prices
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="build/trial-evidence/$TARGET"
+          python3 .github/scripts/verify-qshop-shared.py --manifest "$TRIAL_MANIFEST" \
+            platform --target "$TARGET" --source-sha "$TRIAL_SHA" --require-retired-root \
+            --build-log "$output/build-check.log" --evidence "$output"
+      - name: Retain trial evidence only
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-${{ matrix.target }}-${{ github.sha }}
+          path: |
+            build/trial-evidence/${{ matrix.target }}/*.log
+            build/trial-evidence/${{ matrix.target }}/verification.json
+            ${{ matrix.path }}/build/libs/${{ matrix.jar }}
+          if-no-files-found: warn
+          retention-days: 14

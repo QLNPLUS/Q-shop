@@ -1,8 +1,2 @@
-pluginManagement {
-    repositories {
-        gradlePluginPortal()
-        maven { url = 'https://maven.minecraftforge.net' }
-    }
-}
-
-rootProject.name = 'qshop'
+// Root compatibility tasks delegate to the standalone Forge platform wrapper.
+rootProject.name = 'qshop-legacy-root'

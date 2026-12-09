@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Validate one committed QShop trial tree through its independent platform builds."""
+import argparse
+import json
+import os
+from pathlib import Path
+from runpy import run_path
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+
+BASELINE = run_path(str(Path(__file__).with_name("verify-qshop-baseline.py")))
+require, run, sha = (BASELINE[n] for n in ("require", "run", "sha"))
+TARGET_PATHS = {
+    "forge120": "platforms/forge-1.20.1",
+    "neo121": "platforms/neoforge-1.21.1",
+    "neo126": "platforms/neoforge-26.1.2",
+}
+
+
+def inside(root, path):
+    candidate = (root / path).resolve()
+    require(candidate.is_relative_to(root), "Path escapes the trial tree: " + str(path))
+    return candidate
+
+
+def inputs(path):
+    root = path.resolve().parent.parent
+    require(Path(run(root, "git", "rev-parse", "--show-toplevel").strip()).resolve() == root,
+            "Manifest must be inside the exact checked-out repository")
+    config = json.loads(path.read_text(encoding="utf-8"))
+    require(config["schemaVersion"] == 1 and config["mode"] == "local-trial-check-only" and
+            config["distribution"] == "disabled", "Not the local trial check-only manifest")
+    require({t["id"]: t["path"] for t in config["targets"]} == TARGET_PATHS and
+            len(config["targets"]) == 3, "Unexpected trial matrix paths")
+    baseline = BASELINE["manifest_at"](inside(root, config["baselineManifest"]))
+    by_id = {target["id"]: target for target in baseline["targets"]}
+    return root, config, baseline, by_id
+
+
+def confirm_source(root, expected_sha, require_retired_root):
+    actual = run(root, "git", "rev-parse", "HEAD").strip()
+    require(actual == expected_sha, "Trial checkout SHA does not match the requested common commit")
+    require(not run(root, "git", "status", "--porcelain", "--untracked-files=all").strip(),
+            "Commit the intended trial sources before claiming same-SHA evidence")
+    root_build = root / "build.gradle"
+    root_text = root_build.read_text(encoding="utf-8") if root_build.is_file() else ""
+    root_loader = re.search(r"(?m)^[ \t]*id[ \t]+['\"]net\.minecraftforge\.gradle['\"]", root_text)
+    root_sources = any(p.is_file() or p.is_symlink() for p in (root / "src/main").rglob("*"))
+    legacy = root_sources or bool(root_loader)
+    if require_retired_root:
+        require(not legacy, "Legacy root Forge source/build is still present; P1 cutover is not complete")
+        if root_build.is_file():
+            settings = (root / "settings.gradle").read_text(encoding="utf-8")
+            require("rootProject.name = 'qshop-legacy-root'" in settings and "includeBuild(" not in settings and
+                    "layout.projectDirectory.dir('platforms/forge-1.20.1')" in root_text and
+                    "tasks.register('forgeCheckBuild', Exec)" in root_text,
+                    "Root wrapper is not the verified standalone Forge facade")
+    return legacy
+
+
+def check_common(root, config, evidence):
+    common = config["shared"]
+    source = inside(root, common["java"])
+    java_files = sorted(source.rglob("*.java"))
+    require(len(java_files) == common["pureJavaSourceCount"] and common["pureJavaRelease"] == 17,
+            "Common Java 17 source count differs from the approved P1 slice")
+    require(not any("EntryPricingRule.java" == p.name for p in java_files),
+            "Platform compatibility facade must stay outside the standalone Java slice")
+    test = inside(root, common["pureEngineTest"])
+    evidence.mkdir(parents=True, exist_ok=True)
+    classes = Path(tempfile.mkdtemp(prefix="pure-classes-", dir=evidence))
+    javac, java = (BASELINE["jdk_command"](tool) for tool in ("javac", "java"))
+    require(re.search(r'version\s+"17(?:[.+-]|")', run(root, java, "-version")),
+            "Common-only tests must use JDK 17")
+    run(root, javac, "--release", 17, "-encoding", "UTF-8", "-cp", classes, "-d", classes, *java_files, test)
+    result = run(root, java, "-cp", classes, "com.qshop.api.RandomMarketEngineTest")
+    require("RandomMarketEngineTest: 170 checks passed" in result,
+            "Common pricing engine did not reproduce the P0 checks")
+    (evidence / "common-engine.log").write_text(result, encoding="utf-8")
+    print(result, end="")
+
+
+def check_target(root, config, baseline, target, row, args, legacy):
+    platform = inside(root, row["path"])
+    source_paths = [inside(root, config["shared"][name])
+                    for name in ("java", "platformCompatibilityJava")]
+    owned_classes = set()
+    for folder, key in zip(source_paths, ("pureJavaSourceCount", "platformCompatibilitySourceCount"), strict=True):
+        paths = {entry.relative_to(folder).as_posix() for entry in folder.rglob("*.java")}
+        require(len(paths) == config["shared"][key], "Shared Java layer size differs: " + str(folder))
+        require(not owned_classes.intersection(paths), "Duplicate shared type across the common source layers")
+        owned_classes.update(paths)
+    for name in sorted(owned_classes):
+        require(not (platform / "src/main/java" / name).exists(),
+                "A common type still exists in the active local source set: " + name)
+
+    java, javac = (BASELINE["jdk_command"](tool) for tool in ("java", "javac"))
+    java_version = run(platform, java, "-version")
+    require(re.search(r'version\s+"' + str(target["jdk"]) + r'(?:[.+-]|")', java_version),
+            "Wrong JDK for " + target["id"])
+    gold = baseline["golden"]
+    expected = f"PricingGoldenFixtures: {gold['scenarios']} scenarios, {gold['observations']} observations passed"
+    log = args.build_log.resolve()
+    log_text = log.read_text(encoding="utf-8", errors="replace")
+    for line in ("BUILD SUCCESSFUL",
+                 f"RandomMarketEngineTest: {target['assertions']['marketEngine']} checks passed",
+                 f"QShop entry pricing acceptance: {target['assertions']['entryPricing']} checks passed.",
+                 "QShop entry identity and pricing schema checks passed.", expected):
+        require(line in log_text, "Platform build evidence missing: " + line)
+    jar = BASELINE["check_metadata"](platform, target, baseline["modVersion"])
+    assets = inside(root, config["shared"]["assets"])
+    require(assets.relative_to(root).as_posix().endswith("/assets/qshop"), "Unexpected shared assets root")
+    overrides = set(row["resourceOverrides"])
+    resources = [item for item in assets.rglob("*") if item.is_file()]
+    require(len(resources) == config["shared"]["assetCount"], "Shared QShop asset count differs")
+    with zipfile.ZipFile(jar) as bundle:
+        for item in resources:
+            entry = "assets/qshop/" + item.relative_to(assets).as_posix()
+            overlay = platform / "src/main/resources" / entry
+            require(not overlay.exists() or entry in overrides, "Unapproved resource override: " + entry)
+            expected = overlay if overlay.exists() else item
+            require(bundle.read(entry) == expected.read_bytes(), "Packaged asset mismatch: " + entry)
+        for name in sorted(owned_classes):
+            require(name.removesuffix(".java") + ".class" in bundle.namelist(),
+                    "Common or compatibility class not packaged: " + name)
+
+    runner = inside(root, config["shared"]["goldenRunner"])
+    fixture = inside(root, config["shared"]["goldenFixture"])
+    for common, old in ((runner, gold["source"]), (fixture, gold["fixture"])):
+        require(common.read_bytes().replace(b"\r\n", b"\n") ==
+                inside(root, old).read_bytes().replace(b"\r\n", b"\n"),
+                "P1 changed the P0 golden runner or observations: " + common.name)
+    classes = platform / "build/classes/java/main"
+    args.evidence.mkdir(parents=True, exist_ok=True)
+    output = Path(tempfile.mkdtemp(prefix="golden-classes-", dir=args.evidence))
+    run(platform, javac, "--release", 17, "-encoding", "UTF-8", "-cp", classes, "-d", output, runner)
+    golden = run(platform, java, "-cp", os.pathsep.join([str(output), str(classes)]),
+                 "com.qshop.api.PricingGoldenFixtures", fixture)
+    require(expected in golden, "Shared-layout golden fixture failed")
+    proof = {
+        "checkedCommit": args.source_sha, "target": target["id"], "path": row["path"], "jdk": target["jdk"],
+        "legacyRootForgeStillPresent": legacy,
+        "artifact": {"name": jar.name, "bytes": jar.stat().st_size, "sha256": sha(jar)},
+        "sharedAssetsVerified": len(resources), "sharedClassesVerified": len(owned_classes),
+        "buildLogSha256": sha(log), "fixtureSha256": sha(fixture), "golden": expected,
+        "distribution": "disabled", "scope": "Same-commit package/build verification; no runtime claim.",
+    }
+    (args.evidence.resolve() / "golden.log").write_text(golden, encoding="utf-8")
+    text = json.dumps(proof, indent=2) + "\n"
+    (args.evidence.resolve() / "verification.json").write_text(text, encoding="utf-8")
+    print(text, end="")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", required=True, type=Path)
+    sub = parser.add_subparsers(dest="mode", required=True)
+    sub.add_parser("matrix")
+    core = sub.add_parser("common")
+    check = sub.add_parser("platform")
+    for command in (core, check):
+        command.add_argument("--source-sha", required=True)
+        command.add_argument("--evidence", type=Path, required=True)
+        command.add_argument("--require-retired-root", action="store_true")
+    check.add_argument("--target", choices=TARGET_PATHS, required=True)
+    check.add_argument("--build-log", type=Path, required=True)
+    args = parser.parse_args()
+    root, config, baseline, by_id = inputs(args.manifest)
+    if args.mode == "matrix":
+        print(json.dumps({"include": [
+            {"target": t["id"], "path": t["path"], "java": str(by_id[t["id"]]["jdk"]), "jar": by_id[t["id"]]["jar"]}
+            for t in config["targets"]
+        ]}, separators=(",", ":")))
+        return
+    args.evidence = args.evidence.resolve()
+    require(args.evidence.is_relative_to(root / "build"), "Evidence must be written inside ignored build/")
+    legacy = confirm_source(root, args.source_sha, args.require_retired_root)
+    if args.mode == "common":
+        check_common(root, config, args.evidence.resolve())
+    else:
+        row = next(t for t in config["targets"] if t["id"] == args.target)
+        check_target(root, config, baseline, by_id[args.target], row, args, legacy)
+    confirm_source(root, args.source_sha, args.require_retired_root)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as exc:
+        print(exc.stdout or str(exc), file=sys.stderr)
+        sys.exit(exc.returncode or 1)
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(1)

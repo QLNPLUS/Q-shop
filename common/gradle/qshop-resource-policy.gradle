@@ -1,0 +1,55 @@
+// P1: identical assets live in common, never in a platform resource overlay.
+def qshopOverlays = [
+    'forge-1.20.1': [
+        'META-INF/mods.toml',
+        'META-INF/services/dev.latvian.mods.kubejs.KubeJSPlugin'
+    ],
+    'neoforge-1.21.1': ['META-INF/neoforge.mods.toml'],
+    'neoforge-26.1.2': ['META-INF/neoforge.mods.toml']
+]
+def qshopExpectedOverlay = [
+    'config/qshop/currencies.json',
+    'config/qshop/shops/starter.json',
+    'kubejs.plugins.txt',
+    'pack.mcmeta'
+] + (qshopOverlays[projectDir.name] ?: [])
+if (!qshopOverlays.containsKey(projectDir.name)) {
+    throw new GradleException("No QShop resource allowlist for ${projectDir.name}")
+}
+def qshopPlatformTree = fileTree('src/main/resources')
+def qshopSharedTree = fileTree('../../common/src/main/resources')
+def qshopResourcePaths = { tree ->
+    def paths = [] as Set
+    tree.visit { detail ->
+        if (!detail.directory) {
+            paths.add(detail.relativePath.pathString)
+        }
+    }
+    paths
+}
+def qshopVerifyResourceLayout = tasks.register('qshopVerifyResourceLayout') {
+    group = 'verification'
+    description = 'Check shared QShop assets and the exact per-platform resource overlay.'
+    inputs.files(qshopPlatformTree, qshopSharedTree)
+    doLast {
+        def shared = qshopResourcePaths(qshopSharedTree)
+        if (shared.empty || shared.any { !it.startsWith('assets/qshop/') }) {
+            throw new GradleException('The shared QShop resource tree must contain only assets/qshop files.')
+        }
+        def overlay = qshopResourcePaths(qshopPlatformTree)
+        def missing = qshopExpectedOverlay - overlay
+        def unexpected = overlay - qshopExpectedOverlay
+        def collisions = shared.intersect(overlay)
+        if (collisions) {
+            throw new GradleException("QShop shared resource also found in platform overlay: ${collisions}")
+        }
+        if (missing || unexpected) {
+            throw new GradleException("QShop resource overlay mismatch. Missing: ${missing}; unexpected: ${unexpected}")
+        }
+    }
+}
+tasks.named('processResources').configure {
+    dependsOn qshopVerifyResourceLayout
+    // Also reject collisions from generated resources or later added source roots.
+    duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.FAIL
+}

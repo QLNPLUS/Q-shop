@@ -12,9 +12,14 @@ base { archivesName = "${mod_id}-neoforge-1.21.1" }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+def qshopSharedResources = file('../../common/src/main/resources')
+
 sourceSets.main.resources {
     srcDir 'src/generated/resources'
+    srcDir qshopSharedResources
 }
+
+apply from: '../../common/gradle/qshop-resource-policy.gradle'
 
 neoForge {
     version = neo_version
@@ -30,7 +35,8 @@ neoForge {
             data()
             programArguments.addAll '--mod', mod_id, '--all',
                     '--output', file('src/generated/resources/').absolutePath,
-                    '--existing', file('src/main/resources/').absolutePath
+                    '--existing', file('src/main/resources/').absolutePath,
+                    '--existing', qshopSharedResources.absolutePath
         }
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
@@ -133,11 +139,19 @@ tasks.withType(JavaCompile).configureEach {
 
 // Executable verification fixtures: no JUnit download or running Minecraft server required.
 // Keep headless checks independent of optional game runtime mods and of normal JUnit discovery.
+def qshopCommonDir = file('../../common')
+sourceSets.main.java {
+    srcDir new File(qshopCommonDir, 'src/main/java')
+    srcDir new File(qshopCommonDir, 'src/platformCompat/java')
+}
+
 def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',
-    'com/qshop/shop/EntryIdentityChecks.java', 'com/qshop/verification/EntryPricingAcceptance.java']
+    'com/qshop/shop/EntryIdentityChecks.java', 'com/qshop/verification/EntryPricingAcceptance.java',
+    'com/qshop/api/PricingGoldenFixtures.java']
 sourceSets {
     pricingChecks {
-        java.srcDirs = ['src/test/java']
+        java.srcDirs = ['src/test/java', new File(qshopCommonDir, 'src/test/java'),
+            new File(qshopCommonDir, 'src/platformCompatTest/java')]
         java.include(pricingCheckFiles)
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
     }
@@ -157,4 +171,8 @@ def addPricingCheck = { String taskName, String entryPoint ->
 }
 def engineCheck = addPricingCheck('qshopMarketEngineTest', 'com.qshop.api.RandomMarketEngineTest')
 def entryCheck = addPricingCheck('qshopPricingAcceptance', 'com.qshop.verification.EntryPricingAcceptance')
-tasks.named('check') { dependsOn engineCheck, entryCheck }
+def goldenCheck = addPricingCheck('qshopPricingGolden', 'com.qshop.api.PricingGoldenFixtures')
+goldenCheck.configure {
+    args new File(qshopCommonDir, 'src/test/fixtures/pricing-v2.2.0.jsonl').absolutePath
+}
+tasks.named('check') { dependsOn engineCheck, entryCheck, goldenCheck }
