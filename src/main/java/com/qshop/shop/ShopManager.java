@@ -270,6 +270,7 @@ public final class ShopManager {
                 for (Path p : list.filter(x -> x.getFileName().toString().endsWith(".json")).sorted(Comparator.comparing(x -> x.getFileName().toString())).toList()) {
                     try {
                         JsonObject obj = JsonParser.parseString(Files.readString(p)).getAsJsonObject();
+                        boolean idsChanged = ShopJson.seedMissingEntryIds(obj);
                         Shop shop = ShopJson.shopFromJson(obj);
                         if (shop == null || shop.id.isEmpty()) {
                             LOGGER.warn("QShop: 跳过无效商店文件 {}", p);
@@ -281,8 +282,10 @@ public final class ShopManager {
                         }
                         if (shop.uuid == null) {
                             shop.uuid = UUID.randomUUID();
-                            writeShopFile(shop);
+                            obj.addProperty("uuid", shop.uuid.toString());
+                            idsChanged = true;
                         }
+                        if (idsChanged) writeIdentityMigration(p, obj);
                         SHOPS.put(shop.id, shop);
                         BY_UUID.put(shop.uuid, shop);
                     } catch (Exception e) {
@@ -297,7 +300,30 @@ public final class ShopManager {
         broadcastAllShops();
     }
 
-    /** 保存商店到文件并更新内存 */
+    /** Write only added identities; keep unknown JSON fields intact on this one-time migration. */
+    private static void writeIdentityMigration(Path path, JsonObject doc) throws IOException {
+        Path temp = Files.createTempFile(path.getParent(), "qshop-identities-", ".tmp");
+        try {
+            Files.writeString(temp, new GsonBuilder().setPrettyPrinting().create().toJson(doc));
+            try {
+                Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    public static boolean hasEntryId(Shop shop, String id) {
+        if (shop == null || id == null || id.isBlank()) return false;
+        for (ShopTab tab : shop.tabs)
+            for (ShopEntry entry : tab.entries)
+                if (id.equals(entry.uuid)) return true;
+        return false;
+    }
+
+    /** Publish and persist a shop with unique entry identities. */
     public static void save(Shop shop) {
         // KubeJS ServerEvents.loaded 可能先于本模组的 ServerStartingEvent 触发,
         // 此时 server 尚未初始化;用当前服务器引用自愈,保证脚本内创建/修改立即可见。
@@ -310,6 +336,8 @@ public final class ShopManager {
         if (shop.uuid == null) {
             shop.uuid = UUID.randomUUID();
         }
+        shop.ensureTabs();
+        ShopJson.validateEntryIds(shop);
         shop.dataVersion++;
         writeShopFile(shop);
         SHOPS.put(shop.id, shop);
@@ -455,14 +483,20 @@ public final class ShopManager {
                         || (e.playerLimit > 0 && usedPlayer >= e.playerLimit))) {
                     continue;
                 }
-                long dynamicVol = DynamicPricingService.getVolume(player.level().getServer(), player.getUUID(),
-                        shop, ti, i, e);
-                double marketMult = DynamicPricingService.getMarketMultiplier(player.level().getServer(),
-                        shop, ti, i, e);
-                List<Double> priceHistory = DynamicPricingService.getPriceHistory(player.level().getServer(),
-                        player.getUUID(), shop, ti, i, e);
-                ct.entries.add(ClientShopEntry.from(e, i, requirementsMet, usedGlobal, usedPlayer,
-                        dynamicVol, marketMult, priceHistory));
+                var quote = DynamicPricingService.capture(player.level().getServer(), player.getUUID(), shop, ti, i, e);
+                List<Double> priceHistory;
+                if (!quote.ready()) {
+                    priceHistory = List.of();
+                } else if (quote.v2State() != null) {
+                    priceHistory = List.copyOf(quote.v2State().history);
+                } else {
+                    priceHistory = DynamicPricingService.getPriceHistory(player.level().getServer(),
+                            player.getUUID(), shop, ti, i, e);
+                }
+                ClientShopEntry clientEntry = ClientShopEntry.from(e, i, requirementsMet, usedGlobal, usedPlayer,
+                        quote.volume(), quote.multiplier(), priceHistory);
+                clientEntry.dynamicQuoteReady = quote.ready();
+                ct.entries.add(clientEntry);
             }
             tabs.add(ct);
         }

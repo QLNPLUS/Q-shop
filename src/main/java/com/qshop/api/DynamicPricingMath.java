@@ -115,8 +115,8 @@ public final class DynamicPricingMath {
         }
         double shift = sign * (cfg.randomVolumeImpactPercent / 100.0D)
                 * ((double) tradedVolume / (double) Math.max(1L, cfg.stepVolume));
-        double rounded = Math.round((cur + shift) * 10000.0D) / 10000.0D;
-        return clamp(rounded, minM, maxM);
+        // This is an internal multiplier, not a currency amount. Do not erase tiny trades.
+        return clamp(cur + shift, minM, maxM);
     }
 
     /** 计算在当前累计交易量下的瞬时单价(按货币小数位舍入)。 */
@@ -249,16 +249,16 @@ public final class DynamicPricingMath {
 
     private static double randomVolumeImpactSum(double startM, double slope,
                                                 double minM, double maxM, int sign, int units) {
-        if (slope <= EXP_EPS || sign == 0) {
+        if (!(slope > 0.0D) || sign == 0) {
             return units * startM;
         }
         double bound = sign > 0 ? maxM : minM;
         double dist = sign > 0 ? (bound - startM) : (startM - bound);
-        if (dist <= EXP_EPS) {
+        if (dist <= 0.0D) {
             return units * bound;
         }
-        long fullSteps = (long) Math.floor(dist / slope);
-        long rampCount = Math.min((long) units, fullSteps + 1L);
+        // Bound in floating point before narrowing: for tiny rates dist/slope can exceed Long.MAX_VALUE.
+        long rampCount = (long) Math.min((double)units, Math.floor(dist / slope) + 1.0D);
         double rampSum = rampCount * startM + sign * slope * (rampCount * (rampCount - 1.0D) / 2.0D);
         long clampedCount = (long) units - rampCount;
         return rampSum + clampedCount * bound;

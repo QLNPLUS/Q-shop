@@ -178,7 +178,7 @@ public class EntryBuilder {
     /** 开启线性阶梯动态定价(默认 GLOBAL + AUTO + ITEMS + FOLLOW_LIMIT) */
     public EntryBuilder dynamicPricing(long stepVolume, double stepPercent,
                                        double minMultiplier, double maxMultiplier) {
-        return dynamicPricing("STEP", "GLOBAL", "AUTO", "ITEMS",
+        return dynamicPricing("STEP", "GLOBAL", "AUTO", "UNITS",
                 stepVolume, stepPercent, minMultiplier, maxMultiplier, "FOLLOW_LIMIT");
     }
 
@@ -202,6 +202,7 @@ public class EntryBuilder {
         if (obj.has("randomInterval")) dp.randomInterval = DynamicPricing.RandomInterval.fromName(obj.get("randomInterval").getAsString());
         if (obj.has("randomVolumeImpactPercent")) dp.randomVolumeImpactPercent = obj.get("randomVolumeImpactPercent").getAsDouble();
         else if (obj.has("volumeImpactPercent")) dp.randomVolumeImpactPercent = obj.get("volumeImpactPercent").getAsDouble();
+        com.qshop.shop.ShopJson.readPricingOptions(obj, dp);
         dp.sanitize();
         entry.dynamicPricing = dp;
         return this;
@@ -355,6 +356,7 @@ public class EntryBuilder {
                 return true;
             }
         }
+        if (ShopManager.hasEntryId(shop, entry.uuid)) return false;
         target.entries.add(entry);
         ShopManager.save(shop);
         return true;

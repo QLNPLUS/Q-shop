@@ -391,7 +391,7 @@ public class ShopEntry {
 
     /** 确保有 uuid(为空时生成) */
     public void ensureUuid() {
-        if (uuid == null || uuid.isEmpty()) {
+        if (uuid == null || uuid.isBlank()) {
             uuid = java.util.UUID.randomUUID().toString();
         }
     }

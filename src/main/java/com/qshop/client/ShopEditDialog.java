@@ -103,6 +103,82 @@ public class ShopEditDialog extends QShopScreen {
     private DynamicPricing.ResetMode dynReset = DynamicPricing.ResetMode.FOLLOW_LIMIT;
     private DynamicPricing.RandomInterval dynRandomInterval = DynamicPricing.RandomInterval.MINECRAFT_DAY;
     private String dynRandomVolImpactStr = "0";
+    private String quoteSide = "AUTO", quoteCurrency = "";
+    private boolean dynRandomV2 = false;
+    private final String[] marketInputs = new String[8];
+    private static final String[] MARKET_FIELDS = {"reference", "periods", "impact", "grace", "gain", "idle_cap", "period_cap", "total_cap"};
+
+    private void loadMarketConfiguration(DynamicPricing dp) {
+        quoteSide = dp.quoteSide;
+        quoteCurrency = dp.quoteCurrency;
+        dynRandomV2 = dp.randomV2;
+        marketInputs[0] = String.valueOf(dp.referenceUnits);
+        marketInputs[1] = String.valueOf(dp.maxPeriods);
+        marketInputs[2] = String.valueOf(dp.maxImpactPercent);
+        marketInputs[3] = String.valueOf(dp.idleGrace);
+        marketInputs[4] = String.valueOf(dp.idleGainPercent);
+        marketInputs[5] = String.valueOf(dp.idleCapPercent);
+        marketInputs[6] = String.valueOf(dp.periodCapPercent);
+        marketInputs[7] = String.valueOf(dp.totalCapPercent);
+    }
+
+    private void readMarketConfiguration(DynamicPricing dp) {
+        dp.quoteSide = quoteSide;
+        dp.quoteCurrency = quoteCurrency;
+        dp.randomV2 = dynRandomV2;
+        try { dp.referenceUnits = Long.parseLong(marketInputs[0]); } catch (NumberFormatException ignored) { }
+        try { dp.maxPeriods = Integer.parseInt(marketInputs[1]); } catch (NumberFormatException ignored) { }
+        try { dp.maxImpactPercent = Double.parseDouble(marketInputs[2]); } catch (NumberFormatException ignored) { }
+        try { dp.idleGrace = Integer.parseInt(marketInputs[3]); } catch (NumberFormatException ignored) { }
+        try { dp.idleGainPercent = Double.parseDouble(marketInputs[4]); } catch (NumberFormatException ignored) { }
+        try { dp.idleCapPercent = Double.parseDouble(marketInputs[5]); } catch (NumberFormatException ignored) { }
+        try { dp.periodCapPercent = Double.parseDouble(marketInputs[6]); } catch (NumberFormatException ignored) { }
+        try { dp.totalCapPercent = Double.parseDouble(marketInputs[7]); } catch (NumberFormatException ignored) { }
+    }
+
+    private boolean validMarketInputs(DynamicPricing normalized) {
+        if (!dynEnabled || !dynRandomV2 || dynMode != DynamicPricing.CurveMode.RANDOM) return true;
+        try {
+            return Long.parseLong(marketInputs[0]) == normalized.referenceUnits
+                    && Integer.parseInt(marketInputs[1]) == normalized.maxPeriods
+                    && Double.parseDouble(marketInputs[2]) == normalized.maxImpactPercent
+                    && Integer.parseInt(marketInputs[3]) == normalized.idleGrace
+                    && Double.parseDouble(marketInputs[4]) == normalized.idleGainPercent
+                    && Double.parseDouble(marketInputs[5]) == normalized.idleCapPercent
+                    && Double.parseDouble(marketInputs[6]) == normalized.periodCapPercent
+                    && Double.parseDouble(marketInputs[7]) == normalized.totalCapPercent;
+        } catch (NumberFormatException ignored) { return false; }
+    }
+
+    private com.qshop.shop.EntryPricingRule previewRule(DynamicPricing dp) {
+        return com.qshop.shop.EntryPricingRule.resolve(dp, payItems.size(), buildCurrencyAmounts(payCurrencies),
+                rewardItems.size(), buildCurrencyAmounts(rewardCurrencies),
+                commands.stream().anyMatch(c -> c.cmd != null && !c.cmd.isBlank()));
+    }
+
+    private Component quoteLabel() {
+        if ("AUTO".equals(quoteSide)) return Component.translatable("qshop.gui.quote.auto");
+        return Component.translatable("PAY".equals(quoteSide) ? "qshop.gui.quote.pay" : "qshop.gui.quote.reward", quoteCurrency);
+    }
+
+    private record QuoteOption(String side, String currency) { }
+    private void nextQuote() {
+        List<QuoteOption> choices = new ArrayList<>();
+        choices.add(new QuoteOption("AUTO", ""));
+        for (CurrencyAmount c : buildCurrencyAmounts(payCurrencies)) {
+            QuoteOption q = new QuoteOption("PAY", c.currencyId());
+            if (!choices.contains(q)) choices.add(q);
+        }
+        for (CurrencyAmount c : buildCurrencyAmounts(rewardCurrencies)) {
+            QuoteOption q = new QuoteOption("REWARD", c.currencyId());
+            if (!choices.contains(q)) choices.add(q);
+        }
+        QuoteOption next = choices.get((choices.indexOf(new QuoteOption(quoteSide, quoteCurrency)) + 1) % choices.size());
+        quoteSide = next.side();
+        quoteCurrency = next.currency();
+        rebuild();
+    }
+
     private String questsStr = "";
     private String stagesStr = "";
     private String stageDescriptionsStr = "";
@@ -151,6 +227,7 @@ public class ShopEditDialog extends QShopScreen {
         this.backScroll = backScroll;
         this.backEditMode = backEditMode;
 
+        loadMarketConfiguration(new DynamicPricing());
         if (adding) {
             this.entry = new ClientShopEntry();
             this.entry.type = ShopEntryType.BUY;
@@ -187,6 +264,7 @@ public class ShopEditDialog extends QShopScreen {
             if (entry.dynamicPricing != null) {
                 DynamicPricing dp = entry.dynamicPricing;
                 this.dynEnabled = dp.enabled;
+                loadMarketConfiguration(dp);
                 this.dynMode = dp.mode == null ? DynamicPricing.CurveMode.STEP : dp.mode;
                 this.dynScope = dp.scope == null ? DynamicPricing.Scope.GLOBAL : dp.scope;
                 this.dynDirection = dp.direction == null ? DynamicPricing.Direction.AUTO : dp.direction;
@@ -662,7 +740,25 @@ public class ShopEditDialog extends QShopScreen {
         resetVolBtn.active = entryIndex >= 0;
         addScrolledWidget(resetVolBtn);
 
-        tradeContentHeight = dynMode == DynamicPricing.CurveMode.RANDOM ? 258 : 248;
+        addScrolledWidget(new QButton(left + 76, viewTop + 258, 156, 14, quoteLabel(), b -> nextQuote()));
+        tradeContentHeight = 282;
+        if (dynMode == DynamicPricing.CurveMode.RANDOM) {
+            addScrolledWidget(new QCheckbox(left + LABEL_X, viewTop + 281,
+                    Component.translatable("qshop.gui.market_v2"), dynRandomV2, value -> {
+                        dynRandomV2 = value; rebuild();
+                    }));
+            tradeContentHeight = 306;
+            if (dynRandomV2) {
+                for (int i = 0; i < MARKET_FIELDS.length; i++) {
+                    final int index = i;
+                    boolean integer = i == 0 || i == 1 || i == 3;
+                    addScrolledWidget(stateBox(left + 155, viewTop + 306 + i * 20, 77, 18,
+                            integer ? "[0-9]{0,18}" : "[0-9]{0,10}([.][0-9]{0,8})?",
+                            marketInputs[i], value -> marketInputs[index] = value));
+                }
+                tradeContentHeight = 310 + MARKET_FIELDS.length * 20;
+            }
+        }
         maxTradeScroll = Math.max(0, tradeContentHeight - TRADE_VIEW_H);
         applyTradeScrollPositions();
     }
@@ -670,6 +766,7 @@ public class ShopEditDialog extends QShopScreen {
     private DynamicPricing buildDynamicPricing() {
         DynamicPricing dp = new DynamicPricing();
         dp.enabled = dynEnabled;
+        readMarketConfiguration(dp);
         dp.mode = dynMode;
         dp.scope = dynScope;
         dp.direction = dynDirection;
@@ -774,6 +871,16 @@ public class ShopEditDialog extends QShopScreen {
         List<CurrencyAmount> payCur = buildCurrencyAmounts(payCurrencies);
         List<CurrencyAmount> rewardCur = buildCurrencyAmounts(rewardCurrencies);
         boolean preferCommand = !commands.isEmpty() && rewardItems.isEmpty() && rewardCur.isEmpty();
+        DynamicPricing config = buildDynamicPricing();
+        if (dynEnabled && (!previewRule(config).valid() || !validMarketInputs(config))) {
+            activeTab = TAB_LIMITS;
+            rebuild();
+            tradeScroll = 255;
+            applyTradeScrollPositions();
+            if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.sendSystemMessage(
+                    Component.translatable(previewRule(config).valid() ? "qshop.gui.market_invalid_params" : "qshop.gui.market_invalid_quote"));
+            return;
+        }
 
         QShopClientNetwork.sendToServer(new EditShopPacket(
                 data.shopId, data.activeTab, entryIndex,
@@ -781,7 +888,7 @@ public class ShopEditDialog extends QShopScreen {
                 globalLimit, playerLimit, reset.name(), cmds,
                 titleStr, descStr, displayItem,
                 splitList(questsStr), splitList(stagesStr), splitStageDescriptions(stageDescriptionsStr),
-                showWhenRequirementsNotMet, buildDynamicPricing(), preferCommand));
+                showWhenRequirementsNotMet, config, preferCommand));
         back();
     }
 
@@ -1160,14 +1267,23 @@ public class ShopEditDialog extends QShopScreen {
             }
 
             DynamicPricing preview = buildDynamicPricing();
-            boolean isPaySide = hasValidCurrency(payCurrencies) || !hasValidCurrency(rewardCurrencies);
-            double curMult = DynamicPricingMath.unitMultiplier(preview, preview.effectiveSign(isPaySide),
-                    entry.dynamicVolume, entry.dynamicMarketMultiplier);
+            var quote = previewRule(preview);
+            double curMult = quote.valid() ? DynamicPricingMath.unitMultiplier(preview, quote.sign(preview),
+                    entry.dynamicVolume, entry.dynamicMarketMultiplier) : 1.0D;
             String pctStr = CurrencyMath.formatNumber(curMult * 100.0D, 1) + "%";
             Component info = randomMode
                     ? Component.translatable("qshop.gui.dynamic_random_status", pctStr)
                     : Component.translatable("qshop.gui.dynamic_status_preview", entry.dynamicVolume, pctStr);
-            drawScaledHint(g, info, left + LABEL_X, baseY + 181, 156, 0.80f, 0xFFFFD54F);
+            drawScaledHint(g, quote.valid() ? info : Component.translatable("qshop.gui.market_invalid_quote"),
+                    left + LABEL_X, baseY + 181, 156, 0.80f, quote.valid() ? 0xFFFFD54F : 0xFFFF7777);
+            drawScaledHint(g, Component.translatable("qshop.gui.quote.label"), left + LABEL_X,
+                    baseY + 261, 62, 0.8f, 0xFFFFFFFF);
+            if (randomMode && dynRandomV2) {
+                for (int i = 0; i < MARKET_FIELDS.length; i++) {
+                    drawScaledHint(g, Component.translatable("qshop.gui.market." + MARKET_FIELDS[i]),
+                            left + LABEL_X, baseY + 309 + i * 20, 138, 0.82f, 0xFFFFFFFF);
+                }
+            }
 
             // 下方模式与参数说明(提示文本统一浅灰色 0xFFCCCCCC)
             ShopTextures.divider(g, left + 10, baseY + 198, contentW);
@@ -1184,7 +1300,7 @@ public class ShopEditDialog extends QShopScreen {
                 Component impactHelp = preview.hasRandomVolumeImpact()
                         ? Component.translatable("qshop.gui.dynamic_help_random_impact_on",
                                 preview.stepVolume, CurrencyMath.formatNumber(preview.randomVolumeImpactPercent, 2))
-                        : Component.translatable("qshop.gui.dynamic_help_random_impact_off");
+                        : Component.translatable(dynRandomV2 ? "qshop.gui.market_instant_off" : "qshop.gui.dynamic_help_random_impact_off");
                 drawScaledHint(g, impactHelp, left + LABEL_X, baseY + 234, helpW, helpScale, 0xFFCCCCCC);
                 drawScaledHint(g, Component.translatable("qshop.gui.dynamic_help_random_params"),
                         left + LABEL_X, baseY + 244, helpW, helpScale, 0xFFCCCCCC);

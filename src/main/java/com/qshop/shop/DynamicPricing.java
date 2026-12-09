@@ -1,5 +1,7 @@
 package com.qshop.shop;
 
+import com.qshop.api.RandomMarketEngine;
+
 /**
  * 交易条目的动态定价配置(纯数据模型,客户端/服务端共用,无 Minecraft 运行时依赖)。
  *
@@ -144,6 +146,24 @@ public class DynamicPricing {
     /** 随机市场下交易量对价格的影响幅度%(每累计 stepVolume 次交易推动价格倍率增减该百分比, 0 表示不受交易量影响) */
     public double randomVolumeImpactPercent = 0.0D;
 
+    /** Select one quoted currency on the player's PAY or REWARD side. AUTO only accepts unambiguous recipes. */
+    public String quoteSide = "AUTO";
+    public String quoteCurrency = "";
+    public boolean randomV2 = false;
+    private static final RandomMarketEngine.Params V2_DEFAULTS = RandomMarketEngine.Params.defaults();
+    public long referenceUnits = V2_DEFAULTS.referenceUnits();
+    public int maxPeriods = V2_DEFAULTS.maxPeriods();
+    public double maxImpactPercent = V2_DEFAULTS.maxImpactPercent();
+    public int idleGrace = V2_DEFAULTS.idleGrace();
+    public double idleGainPercent = V2_DEFAULTS.idleGainPercent();
+    public double idleCapPercent = V2_DEFAULTS.idleCapPercent();
+    public double periodCapPercent = V2_DEFAULTS.periodCapPercent();
+    public double totalCapPercent = V2_DEFAULTS.totalCapPercent();
+
+    public RandomMarketEngine.Params marketParams() {
+        return new RandomMarketEngine.Params(referenceUnits, maxPeriods, maxImpactPercent, idleGrace, idleGainPercent, idleCapPercent, periodCapPercent, totalCapPercent);
+    }
+
     public boolean isRandomMode() {
         return enabled && mode == CurveMode.RANDOM;
     }
@@ -155,7 +175,8 @@ public class DynamicPricing {
     }
 
     public boolean isActive() {
-        if (!enabled || !Double.isFinite(stepPercent) || stepPercent <= 0D) {
+        if (!enabled || !Double.isFinite(stepPercent) || stepPercent < 0D
+                || (stepPercent == 0D && !(randomV2 && mode == CurveMode.RANDOM))) {
             return false;
         }
         if (mode == CurveMode.RANDOM) {
@@ -166,10 +187,23 @@ public class DynamicPricing {
 
     /** 校验并钳制所有字段到合法范围。 */
     public void sanitize() {
+        quoteSide = quoteSide == null ? "AUTO" : quoteSide.trim().toUpperCase(java.util.Locale.ROOT);
+        quoteCurrency = quoteCurrency == null ? "" : quoteCurrency.trim();
+        if (quoteSide.length() > 16) quoteSide = "INVALID";
+        if (quoteCurrency.length() > 256) { quoteCurrency = ""; quoteSide = "INVALID"; }
+        countBy = CountBy.UNITS;
+        RandomMarketEngine.Params safe = marketParams();
+        referenceUnits = safe.referenceUnits();
+        maxPeriods = safe.maxPeriods();
+        maxImpactPercent = safe.maxImpactPercent();
+        idleGrace = safe.idleGrace();
+        idleGainPercent = safe.idleGainPercent();
+        idleCapPercent = safe.idleCapPercent();
+        periodCapPercent = safe.periodCapPercent();
+        totalCapPercent = safe.totalCapPercent();
         if (mode == null) mode = CurveMode.STEP;
         if (scope == null) scope = Scope.GLOBAL;
         if (direction == null) direction = Direction.AUTO;
-        if (countBy == null) countBy = CountBy.UNITS;
         if (reset == null) reset = ResetMode.FOLLOW_LIMIT;
         if (randomInterval == null) randomInterval = RandomInterval.MINECRAFT_DAY;
         if (stepVolume < 1L) stepVolume = 1L;
@@ -200,6 +234,17 @@ public class DynamicPricing {
     public DynamicPricing copy() {
         DynamicPricing c = new DynamicPricing();
         c.enabled = enabled;
+        c.quoteSide = quoteSide;
+        c.quoteCurrency = quoteCurrency;
+        c.randomV2 = randomV2;
+        c.referenceUnits = referenceUnits;
+        c.maxPeriods = maxPeriods;
+        c.maxImpactPercent = maxImpactPercent;
+        c.idleGrace = idleGrace;
+        c.idleGainPercent = idleGainPercent;
+        c.idleCapPercent = idleCapPercent;
+        c.periodCapPercent = periodCapPercent;
+        c.totalCapPercent = totalCapPercent;
         c.mode = mode == null ? CurveMode.STEP : mode;
         c.scope = scope == null ? Scope.GLOBAL : scope;
         c.direction = direction == null ? Direction.AUTO : direction;
