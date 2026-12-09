@@ -17,6 +17,7 @@ import com.qshop.shop.Shop;
 import com.qshop.shop.ShopEntry;
 import com.qshop.shop.ShopManager;
 import com.qshop.shop.ShopTab;
+import com.qshop.trade.core.TradeCurrencyMath;
 import com.qshop.wallet.IWallet;
 import com.qshop.wallet.WalletCapability;
 import net.minecraft.server.MinecraftServer;
@@ -412,12 +413,9 @@ public final class DynamicPricingService {
                                    long startVolume,int units,double marketMultiplier) {
         int dec = CurrencyRegistry.decimalsOf(currencyId);
         DynamicPricing dp = entry == null ? null : entry.dynamicPricing;
-        if (dp == null || !dp.isActive() || !rule.matches(isPaySide,currencyId)) {
-            return com.qshop.api.CurrencyMath.multiply(basePrice, units, dec);
-        }
-        int sign = rule.sign(dp);
-        return DynamicPricingMath.totalAmount(basePrice, dec, dp, sign,
-                startVolume, units, volumePerUnit(entry), marketMultiplier);
+        boolean floating = dp != null && dp.isActive() && rule.matches(isPaySide, currencyId);
+        return TradeCurrencyMath.total(basePrice, dec, dp, floating, floating ? rule.sign(dp) : 0,
+                startVolume, units, floating ? volumePerUnit(entry) : 1, marketMultiplier);
     }
 
     /** 计算在余额限制下结合动态价格最多可支付多少个交易单位。 */
@@ -434,13 +432,9 @@ public final class DynamicPricingService {
                                     long startVolume,int maxCap,double marketMultiplier) {
         int dec = CurrencyRegistry.decimalsOf(currencyId);
         DynamicPricing dp = entry == null ? null : entry.dynamicPricing;
-        if (dp == null || !dp.isActive() || !rule.matches(true,currencyId)) {
-            long plain = com.qshop.api.CurrencyMath.maxAffordableUnits(balance, basePrice);
-            return (int) Math.min(maxCap, Math.min(plain, Integer.MAX_VALUE));
-        }
-        int sign = rule.sign(dp);
-        return DynamicPricingMath.maxAffordableUnits(balance, basePrice, dec, dp, sign,
-                startVolume, volumePerUnit(entry), maxCap, marketMultiplier);
+        boolean floating = dp != null && dp.isActive() && rule.matches(true, currencyId);
+        return TradeCurrencyMath.affordable(balance, basePrice, dec, dp, floating, floating ? rule.sign(dp) : 0,
+                startVolume, floating ? volumePerUnit(entry) : 1, maxCap, marketMultiplier);
     }
 
     /** 重置单条交易条目的全服 + 在线玩家动态价格交易量与随机行情,并推送刷新。 */
