@@ -61,12 +61,14 @@ def inputs(path):
     for key in ("java", "platformCompatibilityJava", "assets", "pureEngineTest", "goldenRunner", "goldenFixture"):
         inside(root, shared[key])
     if config["schemaVersion"] == 2:
-        expected = shared["pureJavaSources"]
         require(config["trialPhase"] == "P2" and shared["purePlannerTest"] == P2_PLANNER_TEST,
                 "Expected the P2 check-only planner contract")
-        require(isinstance(expected, list) and all(isinstance(p, str) for p in expected) and
-                len(expected) == len(set(expected)) == shared["pureJavaSourceCount"],
-                "Expected one manifest entry for every P2 pure source")
+        for source_key, count_key in (("pureJavaSources", "pureJavaSourceCount"),
+                                      ("platformCompatibilityJavaSources", "platformCompatibilitySourceCount")):
+            expected = shared[source_key]
+            require(isinstance(expected, list) and all(isinstance(p, str) for p in expected) and
+                    len(expected) == len(set(expected)) == shared[count_key],
+                    "Expected one manifest entry per P2 Java source in " + source_key)
         require(inside(root, config["previousValidation"]).is_file(), "Missing previous validation")
         minimum = shared["plannerMinimumChecks"]
         require(type(minimum) is int and minimum > 0, "Invalid P2 planner check floor")
@@ -104,9 +106,10 @@ def shared_java(root, config, key, count_key):
     files = {path.relative_to(folder).as_posix(): path for path in listed_files(folder)
              if path.suffix == ".java"}
     require(len(files) == common[count_key], "Shared Java layer size differs: " + str(folder))
-    if config["schemaVersion"] == 2 and key == "java":
-        expected = set(common["pureJavaSources"])
-        require(set(files) == expected, "P2 pure Java paths differ; missing " +
+    if config["schemaVersion"] == 2:
+        source_key = "pureJavaSources" if key == "java" else "platformCompatibilityJavaSources"
+        expected = set(common[source_key])
+        require(set(files) == expected, "P2 Java paths differ in " + key + "; missing " +
                 repr(sorted(expected - set(files))) + ", unexpected " + repr(sorted(set(files) - expected)))
     return files
 

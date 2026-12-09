@@ -3,6 +3,8 @@ package com.qshop.trade;
 import com.qshop.api.CurrencyMath;
 import com.qshop.api.CurrencyService;
 import com.qshop.api.TradeResult;
+import com.qshop.trade.core.TradePlan;
+import com.qshop.trade.core.TradePlanner;
 import com.qshop.config.QShopCommonConfig;
 import com.qshop.currency.CurrencyRegistry;
 import com.qshop.data.QShopSavedData;
@@ -108,10 +110,12 @@ public final class TradeService {
             usedPlayer = wallet.getLimitCount(key, period);
         }
 
+        var payPrecision = TradePlannerShadow.precision();
+        var rewardPrecision = TradePlannerShadow.precision();
         List<ItemStack> payItems = mergeItems(e.effectivePayItems());
-        List<CurrencyAmount> payCurrencies = mergeCurrencies(e.effectivePayCurrencies());
+        List<CurrencyAmount> payCurrencies = mergeCurrencies(e.effectivePayCurrencies(), payPrecision);
         List<ItemStack> rewardItems = mergeItems(e.effectiveRewardItems());
-        List<CurrencyAmount> rewardCurrencies = mergeCurrencies(e.effectiveRewardCurrencies());
+        List<CurrencyAmount> rewardCurrencies = mergeCurrencies(e.effectiveRewardCurrencies(), rewardPrecision);
 
         int itemsPerUnit = computeItemsPerUnit(e, payItems, rewardItems);
 
@@ -134,22 +138,30 @@ public final class TradeService {
 
         // ---- 按物品库存与货币余额(含动态价格)折算最大单位数 ----
         var quote = DynamicPricingService.capture(player.level().getServer(), player.getUUID(), shop, tabIndex, entryIndex, e);
+        var shadow = payPrecision == null ? null : TradePlannerShadow.start(shop.id, e.uuid, quote, e.dynamicPricing, requestedUnits, units,
+                payPrecision, rewardPrecision, rewardCurrencies, TradePlanner.OutputPolicy.REQUIRE_FULL);
         if (!quote.ready()) {
+            if (shadow != null) shadow.compare(TradePlan.Status.MARKET_SYNCING, 0, 0, 0);
             tell(player, Component.translatable("qshop.msg.market_syncing"));
             return;
         }
         for (ItemStack pi : payItems) {
             int byStock = ItemHelper.countItems(player, pi) / pi.getCount();
+            if (shadow != null) shadow.stockObserved(byStock);
             units = Math.min(units, byStock);
             if (units <= 0) {
+                if (shadow != null) shadow.compare(TradePlan.Status.NOT_ENOUGH_ITEMS, 0, 0, 0);
                 tell(player, Component.translatable("qshop.msg.not_enough_items"));
                 return;
             }
         }
         for (CurrencyAmount pc : payCurrencies) {
-            int byBalance = quote.affordable(pc.currencyId(), wallet.getBalance(pc.currencyId()), pc.amount(), units);
+            double balance = wallet.getBalance(pc.currencyId());
+            if (shadow != null) shadow.paymentObserved(pc, balance);
+            int byBalance = quote.affordable(pc.currencyId(), balance, pc.amount(), units);
             units = Math.min(units, byBalance);
             if (units <= 0) {
+                if (shadow != null) shadow.compare(TradePlan.Status.NOT_ENOUGH_CURRENCY, 0, 0, 0);
                 tell(player, Component.translatable("qshop.msg.not_enough_currency"));
                 return;
             }
@@ -160,18 +172,21 @@ public final class TradeService {
         if (!rewardItems.isEmpty()) {
             for (ItemStack ri : rewardItems) {
                 if ((long) ri.getCount() * units > Integer.MAX_VALUE) {
+                    if (shadow != null) shadow.compare(TradePlan.Status.NO_SPACE, units, 0, 0);
                     tell(player, Component.translatable("qshop.msg.no_space"));
                     return;
                 }
             }
             scaledRewards = ItemHelper.scaled(rewardItems, units);
             if (!QShopCommonConfig.allowOverflowPurchases() && !ItemHelper.canFitAll(player, scaledRewards)) {
+                if (shadow != null) shadow.compare(TradePlan.Status.NO_SPACE, units, 0, 0);
                 tell(player, Component.translatable("qshop.msg.no_space"));
                 return;
             }
         }
 
         // ---- 原子扣除付出货币(按动态价格分段总价结算) ----
+        if (shadow != null) shadow.compare(TradePlan.Status.PLANNED, units, units, units);
         Map<String, Double> oldPayBalances = new LinkedHashMap<>();
         Map<String, Double> actualPaidCurrencies = new LinkedHashMap<>();
         Map<String, Double> actualRewardCurrencies = new LinkedHashMap<>();
@@ -224,6 +239,7 @@ public final class TradeService {
             }
         }
 
+        if (shadow != null) shadow.settled(actualPaidCurrencies, actualRewardCurrencies, actualPrimaryTotal);
         boolean partial = units < requestedUnits;
         int finalUnits = units;
 
@@ -441,10 +457,12 @@ public final class TradeService {
                     "Addon container trades require a command-free entry");
         }
 
+        var payPrecision = TradePlannerShadow.precision();
+        var rewardPrecision = TradePlannerShadow.precision();
         List<ItemStack> payItems = mergeItems(e.effectivePayItems());
-        List<CurrencyAmount> payCurrencies = mergeCurrencies(e.effectivePayCurrencies());
+        List<CurrencyAmount> payCurrencies = mergeCurrencies(e.effectivePayCurrencies(), payPrecision);
         List<ItemStack> rewardItems = mergeItems(e.effectiveRewardItems());
-        List<CurrencyAmount> rewardCurrencies = mergeCurrencies(e.effectiveRewardCurrencies());
+        List<CurrencyAmount> rewardCurrencies = mergeCurrencies(e.effectiveRewardCurrencies(), rewardPrecision);
 
         if ((!payItems.isEmpty() && input == null) || (!rewardItems.isEmpty() && output == null)) {
             return TradeResult.failure(TradeResult.Status.INVALID_ARGUMENT, requestedUnits,
@@ -494,33 +512,45 @@ public final class TradeService {
         }
 
         var quote = DynamicPricingService.capture(player.level().getServer(), player.getUUID(), shop, tabIndex, entryIndex, e);
+        var shadow = payPrecision == null ? null : TradePlannerShadow.start(shop.id, e.uuid, quote, e.dynamicPricing, requestedUnits, units,
+                payPrecision, rewardPrecision, rewardCurrencies, TradePlanner.OutputPolicy.ALLOW_PARTIAL);
         if (!quote.ready()) {
+            if (shadow != null) shadow.compare(TradePlan.Status.MARKET_SYNCING, 0, 0, 0);
             return TradeResult.failure(TradeResult.Status.FAILED,requestedUnits,"Market history is catching up; retry shortly");
         }
         for (ItemStack pi : payItems) {
-            units = Math.min(units, countHandlerItems(input, pi) / pi.getCount());
+            int byStock = countHandlerItems(input, pi) / pi.getCount();
+            if (shadow != null) shadow.stockObserved(byStock);
+            units = Math.min(units, byStock);
         }
         if (units <= 0) {
+            if (shadow != null) shadow.compare(TradePlan.Status.NOT_ENOUGH_ITEMS, 0, 0, 0);
             return TradeResult.failure(TradeResult.Status.NOT_ENOUGH_ITEMS, requestedUnits,
                     "Addon input inventory does not contain enough items");
         }
         for (CurrencyAmount pc : payCurrencies) {
-            int byBalance = quote.affordable(pc.currencyId(), wallet.getBalance(pc.currencyId()), pc.amount(), units);
+            double balance = wallet.getBalance(pc.currencyId());
+            if (shadow != null) shadow.paymentObserved(pc, balance);
+            int byBalance = quote.affordable(pc.currencyId(), balance, pc.amount(), units);
             units = Math.min(units, byBalance);
         }
         if (units <= 0) {
+            if (shadow != null) shadow.compare(TradePlan.Status.NOT_ENOUGH_CURRENCY, 0, 0, 0);
             return TradeResult.failure(TradeResult.Status.NOT_ENOUGH_CURRENCY, requestedUnits,
                     "Player wallet does not contain enough currency");
         }
+        int candidateUnits = units;
         if (!rewardItems.isEmpty()) {
             units = maxHandlerCapacityUnits(output, rewardItems, units);
             if (units <= 0) {
+                if (shadow != null) shadow.compare(TradePlan.Status.NO_SPACE, candidateUnits, 0, 0);
                 return TradeResult.failure(TradeResult.Status.NO_SPACE, requestedUnits,
                         "Addon output inventory has no space");
             }
         }
 
         // ---- 原子执行(支持动态价格分段总价) ----
+        if (shadow != null) shadow.compare(TradePlan.Status.PLANNED, candidateUnits, units, units);
         Map<String, Double> oldBalances = new LinkedHashMap<>();
         Map<String, Double> actualPaidCurrencies = new LinkedHashMap<>();
         Map<String, Double> actualRewardCurrencies = new LinkedHashMap<>();
@@ -589,6 +619,7 @@ public final class TradeService {
         }
 
         int itemsPerUnit = computeItemsPerUnit(e, payItems, rewardItems);
+        if (shadow != null) shadow.settled(actualPaidCurrencies, actualRewardCurrencies, primaryTotalPrice);
         int tradedItems = itemsPerUnit * units;
         if (track) {
             if (e.globalLimit > 0) {
@@ -639,11 +670,16 @@ public final class TradeService {
 
     /** 合并同种货币(避免同一条目重复配置相同货币时余额判断失真) */
     public static List<CurrencyAmount> mergeCurrencies(List<CurrencyAmount> list) {
+        return mergeCurrencies(list, null);
+    }
+
+    private static List<CurrencyAmount> mergeCurrencies(List<CurrencyAmount> list, TradePlannerShadow.Precision precision) {
         Map<String, Double> map = new LinkedHashMap<>();
         if (list != null) {
             for (CurrencyAmount ca : list) {
                 if (ca == null || !ca.isValid()) continue;
                 int dec = CurrencyRegistry.decimalsOf(ca.currencyId());
+                if (precision != null) precision.observe(ca.currencyId(), dec);
                 map.merge(ca.currencyId(), ca.amount(), (a, b) -> CurrencyMath.add(a, b, dec));
             }
         }

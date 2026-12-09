@@ -27,7 +27,11 @@
       "com/qshop/trade/core/TradePlanner.java",
       "com/qshop/trade/core/TradeRequest.java"
     ],
-    "platformCompatibilitySourceCount": 1,
+    "platformCompatibilitySourceCount": 2,
+    "platformCompatibilityJavaSources": [
+      "com/qshop/shop/EntryPricingRule.java",
+      "com/qshop/trade/TradePlannerShadow.java"
+    ],
     "assetCount": 74,
     "goldenRunner": "common/src/platformCompatTest/java/com/qshop/api/PricingGoldenFixtures.java",
     "goldenFixture": "common/src/test/fixtures/pricing-v2.2.0.jsonl"
