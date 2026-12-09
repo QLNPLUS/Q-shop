@@ -50,5 +50,5 @@
     "Covers the exact pinned build, not compatibility for every allowed future loader/API.",
     "Real client, dedicated server, network refusal and save evidence are separate gates."
   ],
-  "fabricProtocolMinimumChecks": 73
+  "fabricProtocolMinimumChecks": 83
 }

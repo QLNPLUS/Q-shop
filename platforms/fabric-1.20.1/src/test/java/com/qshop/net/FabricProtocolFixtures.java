@@ -25,6 +25,7 @@ public final class FabricProtocolFixtures {
         checkDescriptors();
         checkTaggedEdit();
         checkWallet();
+        checkWalletReadiness();
         System.out.println("QSHOP_FABRIC_PROTOCOL PASS target=fabric-1.20.1 checks=" + checks);
     }
 
@@ -142,6 +143,24 @@ public final class FabricProtocolFixtures {
         }
     }
 
+    private static void checkWalletReadiness() {
+        record Profile(String name) {}
+        var readiness = new WalletSyncReadiness<Profile>();
+        var first = new Profile("same-player");
+        var reconnected = new Profile("same-player");
+        check(!readiness.advertised(first), "ignore native constructor-time channel registration");
+        check(!readiness.joined(first, false), "JOIN without wallet channel waits");
+        check(!readiness.advertised(reconnected), "same profile with new connection must reach JOIN");
+        check(readiness.advertised(first), "late wallet channel claims initial sync");
+        check(!readiness.advertised(first), "duplicate channel advertisement cannot resend initial wallet");
+        check(!readiness.joined(first, true), "duplicate JOIN cannot resend initial wallet");
+        check(readiness.joined(reconnected, true), "JOIN handles a channel advertised during construction");
+        readiness.disconnected(first);
+        check(!readiness.advertised(first), "drop advertisement for disconnected connection");
+        readiness.stopped();
+        check(!readiness.advertised(reconnected), "no post-stop registration before JOIN");
+        check(readiness.joined(reconnected, true), "new lifecycle does not inherit prior claim");
+    }
     private static void check(boolean passed, String label) {
         if (!passed) throw new AssertionError(label);
         checks++;

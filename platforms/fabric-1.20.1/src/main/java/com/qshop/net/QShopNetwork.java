@@ -2,6 +2,7 @@ package com.qshop.net;
 
 import com.qshop.QShopMod;
 import com.qshop.api.CurrencyService;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.S2CPlayChannelEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerLoginConnectionEvents;
@@ -12,6 +13,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 
 import java.util.List;
@@ -52,6 +54,8 @@ public final class QShopNetwork {
 
     private static final Map<ServerLoginPacketListenerImpl, CompletableFuture<Void>> PENDING_LOGINS = new ConcurrentHashMap<>();
 
+    private static final WalletSyncReadiness<ServerGamePacketListenerImpl> WALLET_READY = new WalletSyncReadiness<>();
+
     private QShopNetwork() {}
 
     public static void init() {
@@ -82,18 +86,26 @@ public final class QShopNetwork {
 
         SERVERBOUND.forEach(QShopNetwork::registerServerbound);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            if (ServerPlayNetworking.canSend(handler.player, SYNC_WALLET.id())) {
+            if (isCurrent(handler) && WALLET_READY.joined(handler,
+                    ServerPlayNetworking.canSend(handler.player, SYNC_WALLET.id()))) {
                 CurrencyService.INSTANCE.onPlayerJoin(handler.player);
             }
         });
-        // In 1.20.1 the client normally advertises play channels only after GameJoin.
-        // Fabric dispatches this event on the server thread after updating sendable channels.
+        // Fabric 1.20.1 can replay pending channel advertisements inside the
+        // ServerPlayNetworkAddon constructor, before canSend can access the addon.
+        // JOIN already sees those channels. Only a later advertisement on the
+        // same, actually joined connection may trigger an initial wallet send.
         S2CPlayChannelEvents.REGISTER.register((handler, sender, server, channels) -> {
-            if (channels.contains(SYNC_WALLET.id()) && handler.isAcceptingMessages()
-                    && handler.player.connection == handler) {
+            if (channels.contains(SYNC_WALLET.id()) && isCurrent(handler) && WALLET_READY.advertised(handler)) {
                 CurrencyService.INSTANCE.onPlayerJoin(handler.player);
             }
         });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> WALLET_READY.disconnected(handler));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> WALLET_READY.stopped());
+    }
+
+    private static boolean isCurrent(ServerGamePacketListenerImpl handler) {
+        return handler.isAcceptingMessages() && handler.player.connection == handler;
     }
 
     public static FriendlyByteBuf protocolPayload() {

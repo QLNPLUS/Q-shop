@@ -90,7 +90,7 @@ def inputs(manifest):
             and all(isinstance(t, str) and t.strip() == t and t for t in tests)
             and len(tests) == len(set(tests)), "Invalid Fabric automated test markers")
     protocol_checks = config["fabricProtocolMinimumChecks"]
-    require(type(protocol_checks) is int and protocol_checks >= 73, "Fabric protocol receipt needs at least 73 checks")
+    require(type(protocol_checks) is int and protocol_checks >= 83, "Fabric protocol and lifecycle receipt needs at least 83 checks")
     _, shared, _, _ = SHARED["inputs"](inside(root, P2_MANIFEST))
     return root, config, shared
 
