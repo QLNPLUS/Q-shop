@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.2.0 - 2026-12-09
+
+### Added
+
+- Optional per-entry Random Market V2. Trades can apply delayed price pressure in future periods, while idle prices recover toward baseline alongside independent market fluctuations.
+- Explicit payment or reward quote selection for mixed trades and currency exchanges. Other amounts in the recipe remain fixed.
+
+### Changed
+
+- Step, exponential and random pricing count successful trade bundles, not the number of items inside each bundle.
+- Market state is tracked separately for every shop entry. If automatic quote selection is ambiguous, the entry keeps its fixed price.
+- Update the client and server together; this release uses QShop network protocol 6.
+
+---
+
+### 中文更新说明
+
+- 新增可选的条目级随机市场 V2：成交可在后续多个周期继续影响报价；长时间无成交时，价格向基准回升，同时保留独立的市场随机波动。
+- 混合交易和币币兑换可明确指定支付或奖励中的浮动报价，其余金额保持不变。
+- 阶梯、指数和随机定价按实际成交份数计量，不乘每份物品数量。
+- 每个条目独立维护行情；无法自动确定报价项时，仍按固定价成交。
+- 请同时更新客户端和服务端；本版本使用 QShop 网络协议 6。
+
 ## 2.1.0 - 2026-12-08
 
 ### Added
