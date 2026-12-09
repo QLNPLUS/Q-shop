@@ -199,6 +199,7 @@ public class EditShopPacket implements CustomPacketPayload {
             buf.writeDouble(dp.maxMultiplier);
             buf.writeByte(dp.reset.ordinal());
             buf.writeByte(dp.randomInterval.ordinal());
+            buf.writeDouble(dp.randomVolumeImpactPercent);
         }
         buf.writeBoolean(p.preferCommand);
     }
@@ -263,6 +264,7 @@ public class EditShopPacket implements CustomPacketPayload {
             DynamicPricing.RandomInterval[] intervals = DynamicPricing.RandomInterval.values();
             int ri = buf.readByte() & 0xFF;
             dp.randomInterval = ri < intervals.length ? intervals[ri] : DynamicPricing.RandomInterval.MINECRAFT_DAY;
+            dp.randomVolumeImpactPercent = buf.readDouble();
             dp.sanitize();
             p.dynamicPricing = dp;
         }
