@@ -16,6 +16,9 @@ BASELINE = run_path(str(Path(__file__).with_name("verify-qshop-baseline.py")))
 require, run, sha = (BASELINE[n] for n in ("require", "run", "sha"))
 P2_PLANNER_TEST = "common/src/test/java/com/qshop/trade/core/TradePlannerTest.java"
 P2_PLANNER_CLASS = "com.qshop.trade.core.TradePlannerTest"
+P2_CURRENCY_MATH_SOURCE = "com/qshop/trade/core/TradeCurrencyMath.java"
+P2_CURRENCY_MATH_TEST = "common/src/test/java/com/qshop/trade/core/TradeCurrencyMathTest.java"
+P2_CURRENCY_MATH_CLASS = "com.qshop.trade.core.TradeCurrencyMathTest"
 TARGET_PATHS = {
     "forge120": "platforms/forge-1.20.1",
     "neo121": "platforms/neoforge-1.21.1",
@@ -73,6 +76,14 @@ def inputs(path):
         minimum = shared["plannerMinimumChecks"]
         require(type(minimum) is int and minimum > 0, "Invalid P2 planner check floor")
         inside(root, shared["purePlannerTest"])
+        currency_math = P2_CURRENCY_MATH_SOURCE in shared["pureJavaSources"]
+        require(currency_math == ("pureTradeCurrencyMathTest" in shared),
+                "P2 numerical helper and test must be enabled together")
+        if currency_math:
+            floor = shared["tradeCurrencyMathMinimumChecks"]
+            require(shared["pureTradeCurrencyMathTest"] == P2_CURRENCY_MATH_TEST and
+                    type(floor) is int and floor > 0, "Invalid P2 trade currency arithmetic check")
+            inside(root, shared["pureTradeCurrencyMathTest"])
     baseline = BASELINE["manifest_at"](inside(root, config["baselineManifest"]))
     by_id = {target["id"]: target for target in baseline["targets"]}
     return root, config, baseline, by_id
@@ -123,6 +134,8 @@ def check_common(root, config, evidence, source_sha):
     tests = [engine]
     if config["schemaVersion"] == 2:
         tests.append(inside(root, common["purePlannerTest"]))
+        if "pureTradeCurrencyMathTest" in common:
+            tests.append(inside(root, common["pureTradeCurrencyMathTest"]))
     evidence.mkdir(parents=True, exist_ok=True)
     classes = Path(tempfile.mkdtemp(prefix="pure-classes-", dir=evidence))
     javac, java = (BASELINE["jdk_command"](tool) for tool in ("javac", "java"))
@@ -146,6 +159,14 @@ def check_common(root, config, evidence, source_sha):
             "tradePlannerChecks": int(marker.group(1)), "distribution": "disabled",
             "scope": "Bare-Java tests only; no loader, settlement, network or runtime claim.",
         }
+        if "pureTradeCurrencyMathTest" in common:
+            math = run(root, java, "-cp", classes, P2_CURRENCY_MATH_CLASS)
+            (evidence / "common-trade-currency-math.log").write_text(math, encoding="utf-8")
+            marker = re.search(r"(?m)^TradeCurrencyMathTest: ([1-9][0-9]*) checks passed$", math)
+            require(marker and int(marker.group(1)) >= common["tradeCurrencyMathMinimumChecks"],
+                    "Standalone Java 17 trade currency arithmetic check floor not met")
+            proof["tradeCurrencyMathChecks"] = int(marker.group(1))
+            print(math, end="")
         (evidence / "verification.json").write_text(json.dumps(proof, indent=2) + "\n", encoding="utf-8")
         print(planner, end="")
 

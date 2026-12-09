@@ -11,9 +11,11 @@
     "assets": "common/src/main/resources/assets/qshop",
     "pureEngineTest": "common/src/test/java/com/qshop/api/RandomMarketEngineTest.java",
     "purePlannerTest": "common/src/test/java/com/qshop/trade/core/TradePlannerTest.java",
+    "pureTradeCurrencyMathTest": "common/src/test/java/com/qshop/trade/core/TradeCurrencyMathTest.java",
     "pureJavaRelease": 17,
-    "pureJavaSourceCount": 11,
+    "pureJavaSourceCount": 12,
     "plannerMinimumChecks": 87,
+    "tradeCurrencyMathMinimumChecks": 36350,
     "pureJavaSources": [
       "com/qshop/api/CurrencyMath.java",
       "com/qshop/api/DynamicPricingMath.java",
@@ -23,6 +25,7 @@
       "com/qshop/trade/core/EntryKey.java",
       "com/qshop/trade/core/PriceSnapshot.java",
       "com/qshop/trade/core/Quote.java",
+      "com/qshop/trade/core/TradeCurrencyMath.java",
       "com/qshop/trade/core/TradePlan.java",
       "com/qshop/trade/core/TradePlanner.java",
       "com/qshop/trade/core/TradeRequest.java"
