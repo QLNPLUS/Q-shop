@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-trial-check-only",
+  "distribution": "disabled",
+  "p2Manifest": "docs/qshop-p2-trial-targets.json",
+  "build": {
+    "target": "fabric120",
+    "path": "platforms/fabric-1.20.1",
+    "minecraft": "1.20.1",
+    "jdk": 17,
+    "classMajor": 61,
+    "gradle": "8.8",
+    "loom": "1.7.4",
+    "loader": "0.16.14",
+    "api": "0.92.12+1.20.1",
+    "version": "2.2.0-alpha.1",
+    "jar": "qshop-fabric-1.20.1-2.2.0-alpha.1.jar",
+    "distributionSha256": "a4b4158601f8636cdeeab09bd76afb640030bb5b144aafe261a5e8af027dc612",
+    "wrapperJarSha256": "cb0da6751c2b753a16ac168bb354870ebb1e162e9083f116729cec9c781156b8"
+  },
+  "lockedGradleProperties": {
+    "minecraft_version": "1.20.1",
+    "loader_version": "0.16.14",
+    "fabric_api_version": "0.92.12+1.20.1",
+    "mod_version": "2.2.0-alpha.1"
+  },
+  "metadata": {
+    "depends": {
+      "fabricloader": ">=0.16.14",
+      "minecraft": "1.20.1",
+      "java": ">=17",
+      "fabric-api": ">=0.92.12"
+    },
+    "entrypoints": {
+      "main": "com.qshop.QShopMod",
+      "client": "com.qshop.client.QShopClient"
+    }
+  },
+  "automatedTests": [
+    "RandomMarketEngineTest: 170 checks passed",
+    "PricingGoldenFixtures: 11 scenarios, 53 observations passed",
+    "TradePlannerTest: 87 checks passed",
+    "QSHOP_PROTOCOL6 PASS target=forge-1.20.1 checks=37",
+    "FabricWalletPersistenceChecks: 45 checks passed",
+    "Fabric server acceptance passed: 30 checks",
+    "LegacyPayloadChecks PASS (v2): typed SNBT load/save, and pending V2 bucket replay"
+  ],
+  "notes": [
+    "Check and retain a local Fabric alpha artifact only; do not deploy or attach to any release.",
+    "Covers the exact pinned build, not compatibility for every allowed future loader/API.",
+    "Real client, dedicated server, network refusal and save evidence are separate gates."
+  ],
+  "fabricProtocolMinimumChecks": 73
+}

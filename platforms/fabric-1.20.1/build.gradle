@@ -1,0 +1,114 @@
+plugins {
+    id 'fabric-loom' version '1.7.4'
+}
+
+group = 'com.qshop'
+version = project.mod_version
+base {
+    archivesName = 'qshop-fabric-1.20.1'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+loom {
+    runs {
+        client { runDir 'run/client' }
+        server { runDir 'run/server' }
+    }
+}
+
+def commonDir = file('../../common')
+sourceSets.main.java {
+    srcDir new File(commonDir, 'src/main/java')
+    srcDir new File(commonDir, 'src/platformCompat/java')
+}
+sourceSets.main.resources {
+    srcDir new File(commonDir, 'src/main/resources')
+}
+
+apply from: '../../common/gradle/qshop-resource-policy.gradle'
+
+tasks.named('processResources') {
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.named('jar') {
+    archiveClassifier = 'dev'
+    from(rootProject.file('../../LICENSE'))
+}
+tasks.named('remapJar') {
+    archiveClassifier = ''
+}
+
+def legacyFixtureDir = file('../../src/test/fixtures/legacy-persistence')
+def pricingCheckFiles = [
+    'com/qshop/api/RandomMarketEngineTest.java',
+    'com/qshop/api/PricingGoldenFixtures.java',
+    'com/qshop/trade/core/TradePlannerTest.java',
+    'com/qshop/net/Protocol6Fixtures.java',
+    'com/qshop/net/Protocol6Target.java',
+    'com/qshop/net/FabricProtocolFixtures.java',
+    'com/qshop/trade/FabricServerAcceptance.java',
+    'com/qshop/wallet/FabricWalletPersistenceChecks.java',
+    'LegacyPayloadChecks.java'
+]
+sourceSets {
+    pricingChecks {
+        java.srcDirs = ['src/test/java', new File(commonDir, 'src/test/java'), new File(commonDir, 'src/platformCompatTest/java'), legacyFixtureDir]
+        java.include(pricingCheckFiles)
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+    test { java.exclude(pricingCheckFiles) }
+}
+def addPricingCheck = { String taskName, String entryPoint ->
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        description = 'Run ' + entryPoint
+        dependsOn tasks.named('pricingChecksClasses')
+        classpath = sourceSets.pricingChecks.output + sourceSets.main.runtimeClasspath + sourceSets.main.compileClasspath
+        workingDir = new File(buildDir, 'pricing-verification')
+        doFirst { workingDir.mkdirs() }
+        mainClass.set(entryPoint)
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) })
+    }
+}
+def engineCheck = addPricingCheck('qshopMarketEngineTest', 'com.qshop.api.RandomMarketEngineTest')
+def plannerCheck = addPricingCheck('qshopTradePlannerTest', 'com.qshop.trade.core.TradePlannerTest')
+def goldenCheck = addPricingCheck('qshopPricingGolden', 'com.qshop.api.PricingGoldenFixtures')
+goldenCheck.configure {
+    args new File(commonDir, 'src/test/fixtures/pricing-v2.2.0.jsonl').absolutePath
+}
+def protocolCheck = addPricingCheck('qshopFabricProtocolFixtures', 'com.qshop.net.FabricProtocolFixtures')
+protocolCheck.configure {
+    args new File(commonDir, 'src/test/fixtures/protocol6/forge-1.20.1.hex').absolutePath
+}
+def serverCheck = addPricingCheck('fabricServerCheck', 'com.qshop.trade.FabricServerAcceptance')
+def walletCheck = addPricingCheck('qshopFabricWalletPersistenceChecks', 'com.qshop.wallet.FabricWalletPersistenceChecks')
+def legacyCheck = addPricingCheck('qshopFabricLegacyPayloadChecks', 'LegacyPayloadChecks')
+legacyCheck.configure {
+    args legacyFixtureDir.absolutePath, 'v2'
+}
+tasks.named('check') {
+    dependsOn engineCheck, plannerCheck, goldenCheck, protocolCheck, serverCheck, walletCheck, legacyCheck
+}

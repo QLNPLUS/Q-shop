@@ -5,7 +5,8 @@ def qshopOverlays = [
         'META-INF/services/dev.latvian.mods.kubejs.KubeJSPlugin'
     ],
     'neoforge-1.21.1': ['META-INF/neoforge.mods.toml'],
-    'neoforge-26.1.2': ['META-INF/neoforge.mods.toml']
+    'neoforge-26.1.2': ['META-INF/neoforge.mods.toml'],
+    'fabric-1.20.1': ['fabric.mod.json']
 ]
 def qshopExpectedOverlay = [
     'config/qshop/currencies.json',
@@ -13,6 +14,9 @@ def qshopExpectedOverlay = [
     'kubejs.plugins.txt',
     'pack.mcmeta'
 ] + (qshopOverlays[projectDir.name] ?: [])
+if (projectDir.name == 'fabric-1.20.1') {
+    qshopExpectedOverlay = qshopExpectedOverlay.findAll { it != 'kubejs.plugins.txt' }
+}
 if (!qshopOverlays.containsKey(projectDir.name)) {
     throw new GradleException("No QShop resource allowlist for ${projectDir.name}")
 }

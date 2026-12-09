@@ -13,6 +13,8 @@ on:
       - docs/qshop-multiversion-targets.json
       - docs/qshop-p2-trial-targets.json
       - docs/qshop-p0-baseline-manifest.json
+      - .github/scripts/verify-qshop-fabric.py
+      - docs/qshop-p3-fabric-target.json
   workflow_dispatch:
 
 permissions:
@@ -120,4 +122,53 @@ jobs:
             build/trial-evidence/${{ matrix.target }}/verification.json
             ${{ matrix.path }}/build/libs/${{ matrix.jar }}
           if-no-files-found: warn
+          retention-days: 14
+
+  fabric:
+    name: Check Fabric 1.20.1 alpha at the shared SHA
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and remap with the Fabric wrapper
+        working-directory: platforms/fabric-1.20.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TRIAL_SHA"
+          output="$GITHUB_WORKSPACE/build/trial-evidence/fabric120"
+          mkdir -p "$output"
+          {
+            printf 'QSHOP_FABRIC_SOURCE %s\n' "$TRIAL_SHA"
+            bash ./gradlew --no-daemon --console=plain --rerun-tasks check build remapJar
+          } 2>&1 | tee "$output/build-check.log"
+      - name: Check Fabric metadata, Java 17 bytecode and shared sources/assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="build/trial-evidence/fabric120"
+          python3 .github/scripts/verify-qshop-fabric.py --manifest docs/qshop-p3-fabric-target.json \
+            verify --source-sha "$TRIAL_SHA" --build-log "$output/build-check.log" --evidence "$output"
+      - name: Retain Fabric alpha validation evidence only
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: p3-fabric120-proof-${{ github.sha }}
+          path: |
+            build/trial-evidence/fabric120/build-check.log
+            build/trial-evidence/fabric120/verification.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retain verified remapped alpha JAR for CI inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: p3-fabric120-jar-${{ github.sha }}
+          path: platforms/fabric-1.20.1/build/libs/qshop-fabric-1.20.1-2.2.0-alpha.1.jar
+          if-no-files-found: error
           retention-days: 14
