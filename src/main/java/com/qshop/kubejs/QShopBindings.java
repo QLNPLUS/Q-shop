@@ -636,6 +636,7 @@ final class QShopBindings {
             if (target == null) {
                 return false;
             }
+            if (ShopManager.hasEntryId(shop, e.uuid)) return false;
             target.entries.add(e);
             ShopManager.save(shop);
             return true;
@@ -686,6 +687,7 @@ final class QShopBindings {
             if (e.type != ShopEntryType.COMMAND && e.isEmptyTrade()) {
                 return false;
             }
+            e.uuid = list.get(index).uuid; // Editing keeps limits, history and scheduled impacts.
             list.set(index, e);
             ShopManager.save(shop);
             return true;
@@ -1249,6 +1251,15 @@ final class QShopBindings {
         }
         ShopEntry e = tab.entries.get(ei);
         boolean filter = currencyId != null && !currencyId.isBlank();
+        var rule=com.qshop.shop.EntryPricingRule.resolve(e);
+        if(e.dynamicPricing!=null && e.dynamicPricing.isActive() && rule.valid()
+                && (!filter || rule.currencyId().equals(currencyId))) {
+            double base=0d;
+            for(var ca : (rule.paySide() ? e.effectivePayCurrencies() : e.effectiveRewardCurrencies()))
+                if(rule.matches(rule.paySide(),ca.currencyId())) base+=ca.amount();
+            return DynamicPricingService.currentUnitPrice(server,player==null ? null : player.getUUID(),shop,ti,ei,e,
+                    rule.currencyId(),base,rule.paySide());
+        }
         for (var ca : e.effectivePayCurrencies()) {
             if (!filter || currencyId.equals(ca.currencyId())) {
                 return DynamicPricingService.currentUnitPrice(server, player == null ? null : player.getUUID(),

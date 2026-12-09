@@ -6,6 +6,7 @@ import com.qshop.shop.EntryLayoutMode;
 import com.qshop.shop.ShopCommand;
 import com.qshop.shop.ShopEntry;
 import com.qshop.shop.ShopEntryType;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
 
@@ -49,9 +50,44 @@ public class ClientShopEntry {
     public int usedPlayer = 0;
     /** 动态定价配置、当前周期累计交易量、随机行情倍率及历史走势点 */
     public DynamicPricing dynamicPricing = new DynamicPricing();
+    public boolean dynamicQuoteReady = true;
     public long dynamicVolume = 0L;
     public double dynamicMarketMultiplier = 1.0D;
     public final List<Double> dynamicPriceHistory = new ArrayList<>();
+
+    public com.qshop.shop.EntryPricingRule pricingRule() {
+        return com.qshop.shop.EntryPricingRule.resolve(dynamicPricing, payItems.size(), payCurrencies,
+                rewardItems.size(), rewardCurrencies, !commands.isEmpty());
+    }
+
+    // Both directions of the protocol use precisely the same field order.
+    static void writePricingExtension(FriendlyByteBuf buf, DynamicPricing dp) {
+        buf.writeUtf(dp.quoteSide, 16);
+        buf.writeUtf(dp.quoteCurrency, 256);
+        buf.writeBoolean(dp.randomV2);
+        buf.writeLong(dp.referenceUnits);
+        buf.writeVarInt(dp.maxPeriods);
+        buf.writeDouble(dp.maxImpactPercent);
+        buf.writeVarInt(dp.idleGrace);
+        buf.writeDouble(dp.idleGainPercent);
+        buf.writeDouble(dp.idleCapPercent);
+        buf.writeDouble(dp.periodCapPercent);
+        buf.writeDouble(dp.totalCapPercent);
+    }
+
+    static void readPricingExtension(FriendlyByteBuf buf, DynamicPricing dp) {
+        dp.quoteSide = buf.readUtf(16);
+        dp.quoteCurrency = buf.readUtf(256);
+        dp.randomV2 = buf.readBoolean();
+        dp.referenceUnits = buf.readLong();
+        dp.maxPeriods = buf.readVarInt();
+        dp.maxImpactPercent = buf.readDouble();
+        dp.idleGrace = buf.readVarInt();
+        dp.idleGainPercent = buf.readDouble();
+        dp.idleCapPercent = buf.readDouble();
+        dp.periodCapPercent = buf.readDouble();
+        dp.totalCapPercent = buf.readDouble();
+    }
 
     public boolean isMultiOrMixed() {
         return payItems.size() > 1 || rewardItems.size() > 1
@@ -202,8 +238,10 @@ public class ClientShopEntry {
             buf.writeByte(dp.reset.ordinal());
             buf.writeByte(dp.randomInterval.ordinal());
             buf.writeDouble(dp.randomVolumeImpactPercent);
+            writePricingExtension(buf, dp);
             buf.writeLong(Math.max(0L, e.dynamicVolume));
             buf.writeDouble(e.dynamicMarketMultiplier);
+            buf.writeBoolean(e.dynamicQuoteReady);
             int histN = Math.min(24, e.dynamicPriceHistory.size());
             buf.writeByte(histN);
             int start = e.dynamicPriceHistory.size() - histN;
@@ -282,10 +320,12 @@ public class ClientShopEntry {
             int ri = buf.readByte() & 0xFF;
             dp.randomInterval = ri < intervals.length ? intervals[ri] : DynamicPricing.RandomInterval.MINECRAFT_DAY;
             dp.randomVolumeImpactPercent = buf.readDouble();
+            readPricingExtension(buf, dp);
             dp.sanitize();
             c.dynamicPricing = dp;
             c.dynamicVolume = Math.max(0L, buf.readLong());
             double mm = buf.readDouble();
+            c.dynamicQuoteReady = buf.readBoolean();
             c.dynamicMarketMultiplier = Double.isFinite(mm) && mm > 0D ? mm : 1.0D;
             int histN = buf.readByte() & 0xFF;
             for (int i = 0; i < histN; i++) {

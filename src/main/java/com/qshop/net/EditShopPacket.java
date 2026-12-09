@@ -200,6 +200,7 @@ public class EditShopPacket implements CustomPacketPayload {
             buf.writeByte(dp.reset.ordinal());
             buf.writeByte(dp.randomInterval.ordinal());
             buf.writeDouble(dp.randomVolumeImpactPercent);
+            ClientShopEntry.writePricingExtension(buf, dp);
         }
         buf.writeBoolean(p.preferCommand);
     }
@@ -265,6 +266,7 @@ public class EditShopPacket implements CustomPacketPayload {
             int ri = buf.readByte() & 0xFF;
             dp.randomInterval = ri < intervals.length ? intervals[ri] : DynamicPricing.RandomInterval.MINECRAFT_DAY;
             dp.randomVolumeImpactPercent = buf.readDouble();
+            ClientShopEntry.readPricingExtension(buf, dp);
             dp.sanitize();
             p.dynamicPricing = dp;
         }
@@ -274,29 +276,25 @@ public class EditShopPacket implements CustomPacketPayload {
 
     public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
-            ServerPlayer player = (ServerPlayer) context.player();
-            if (player == null || !player.hasPermissions(2) || !player.isCreative()) {
+            if (!(context.player() instanceof ServerPlayer player) || !player.hasPermissions(2) || !player.isCreative()) {
                 return;
             }
             Shop shop = ShopManager.get(shopId);
-            if (shop == null) {
+            if (shop == null || tabIndex < 0 || tabIndex >= shop.tabs.size()) return;
+            var list = shop.entriesOf(tabIndex);
+            ShopEntry candidate = new ShopEntry();
+            apply(candidate);
+            if (candidate.dynamicPricing.enabled && !com.qshop.shop.EntryPricingRule.resolve(candidate).valid()) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("qshop.gui.market_invalid_quote"));
                 return;
             }
-            var list = shop.entriesOf(tabIndex);
             if (entryIndex < 0) {
-                ShopEntry e = new ShopEntry();
-                apply(e);
-                if (e.type != com.qshop.shop.ShopEntryType.COMMAND && e.isEmptyTrade()) {
-                    return;
-                }
-                e.ensureUuid();
-                list.add(e);
+                if (candidate.type != com.qshop.shop.ShopEntryType.COMMAND && candidate.isEmptyTrade()) return;
+                candidate.ensureUuid();
+                list.add(candidate);
             } else {
-                if (entryIndex >= list.size()) {
-                    return;
-                }
-                ShopEntry target = list.get(entryIndex);
-                apply(target);
+                if (entryIndex >= list.size()) return;
+                apply(list.get(entryIndex));
             }
             ShopManager.save(shop);
             ShopManager.openShop(player, shop);

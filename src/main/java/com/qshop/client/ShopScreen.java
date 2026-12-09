@@ -1724,6 +1724,10 @@ public class ShopScreen extends QShopScreen {
      */
     private void drawCellPriceBar(GuiGraphics g, ClientShopEntry e, int colSpan,
                                   int barX, int barY, int drawY, int barW) {
+        if (!e.dynamicQuoteReady) {
+            drawCenteredClipped(g, Component.translatable("qshop.gui.market_sync_short"), barX + barW / 2, drawY, barW, 0xFFFFD54F);
+            return;
+        }
         if (isPureSell(e)) {
             drawCurrencyPriceBar(g, e, e.rewardCurrencies, false, barX, barY, drawY, barW);
             return;
@@ -1860,10 +1864,10 @@ public class ShopScreen extends QShopScreen {
 
     /** 动态价格方向: +1 涨价 / -1 降价 / 0 无变化或未启用 */
     private int dynamicTrendDirection(ClientShopEntry e, boolean isPaySide) {
-        if (e.dynamicPricing == null || !e.dynamicPricing.isActive()) {
+        if (e.dynamicPricing == null || !e.dynamicPricing.isActive() || !e.pricingRule().valid() || e.pricingRule().paySide() != isPaySide) {
             return 0;
         }
-        int sign = e.dynamicPricing.effectiveSign(isPaySide);
+        int sign = e.pricingRule().sign(e.dynamicPricing);
         double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume, e.dynamicMarketMultiplier);
         if (Math.abs(mult - 1.0D) <= 0.0005D) {
             return 0;
@@ -1871,45 +1875,27 @@ public class ShopScreen extends QShopScreen {
         return mult > 1.0D ? 1 : -1;
     }
 
-    private static int entryItemsPerUnit(ClientShopEntry e) {
-        if (!e.rewardItems.isEmpty()) {
-            int total = 0;
-            for (ItemStack s : e.rewardItems) total += s.getCount();
-            return Math.max(1, total);
-        }
-        if (!e.payItems.isEmpty()) {
-            int total = 0;
-            for (ItemStack s : e.payItems) total += s.getCount();
-            return Math.max(1, total);
-        }
-        return 1;
-    }
-
-    private static int entryVolumePerUnit(ClientShopEntry e) {
-        return DynamicPricingMath.volumePerUnit(e.dynamicPricing, entryItemsPerUnit(e));
-    }
-
     private double dynamicAmount(ClientShopEntry e, CurrencyAmount ca, boolean isPaySide, int units) {
         Currency cur = findCurrency(ca.currencyId());
         int dec = cur == null ? (QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.MAX_DECIMALS : 0) : cur.decimals;
-        if (e.dynamicPricing == null || !e.dynamicPricing.isActive()) {
+        if (e.dynamicPricing == null || !e.dynamicPricing.isActive() || !e.pricingRule().matches(isPaySide, ca.currencyId())) {
             return units == 1 ? CurrencyMath.round(ca.amount(), dec)
                     : CurrencyMath.multiply(ca.amount(), units, dec);
         }
-        int sign = e.dynamicPricing.effectiveSign(isPaySide);
+        int sign = e.pricingRule().sign(e.dynamicPricing);
         if (units <= 1) {
             return DynamicPricingMath.currentUnitPrice(ca.amount(), dec, e.dynamicPricing, sign,
                     e.dynamicVolume, e.dynamicMarketMultiplier);
         }
         return DynamicPricingMath.totalAmount(ca.amount(), dec, e.dynamicPricing, sign,
-                e.dynamicVolume, units, entryVolumePerUnit(e), e.dynamicMarketMultiplier);
+                e.dynamicVolume, units, 1, e.dynamicMarketMultiplier);
     }
 
-    private Component dynamicMultiplierBadge(ClientShopEntry e, boolean isPaySide) {
-        if (e.dynamicPricing == null || !e.dynamicPricing.isActive()) {
+    private Component dynamicMultiplierBadge(ClientShopEntry e) {
+        if (e.dynamicPricing == null || !e.dynamicPricing.isActive() || !e.pricingRule().valid()) {
             return null;
         }
-        int sign = e.dynamicPricing.effectiveSign(isPaySide);
+        int sign = e.pricingRule().sign(e.dynamicPricing);
         double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume, e.dynamicMarketMultiplier);
         String pct = CurrencyMath.formatNumber(mult * 100.0D, 1) + "%";
         if (Math.abs(mult - 1.0D) <= 0.0005D) {
@@ -1928,9 +1914,14 @@ public class ShopScreen extends QShopScreen {
                 currencyName(ca.currencyId()));
     }
 
+    private List<CurrencyAmount> mergedCurrencyRows(List<CurrencyAmount> list) {
+        return mergeTradeCurrencies(list).entrySet().stream().map(x -> new CurrencyAmount(x.getKey(), x.getValue())).toList();
+    }
+
     private MutableComponent formatCurrencyList(ClientShopEntry e, List<CurrencyAmount> list,
                                                 boolean isPaySide, boolean compact, int budgetPx, int units) {
         MutableComponent out = Component.empty();
+        list = mergedCurrencyRows(list);
         int perBudget = list.isEmpty() ? budgetPx : Math.max(8, budgetPx / list.size());
         for (int i = 0; i < list.size(); i++) {
             if (i > 0) {
@@ -1945,13 +1936,8 @@ public class ShopScreen extends QShopScreen {
         if (e.dynamicPricing == null || !e.dynamicPricing.isActive()) {
             return;
         }
-        boolean hasPayCur = !e.payCurrencies.isEmpty();
-        boolean hasRewCur = !e.rewardCurrencies.isEmpty();
-        if (!hasPayCur && !hasRewCur) {
-            return;
-        }
-        boolean isPaySide = hasPayCur;
-        int sign = e.dynamicPricing.effectiveSign(isPaySide);
+        if (!e.pricingRule().valid()) return;
+        int sign = e.pricingRule().sign(e.dynamicPricing);
         double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume, e.dynamicMarketMultiplier);
         String pct = CurrencyMath.formatNumber(mult * 100.0D, 1) + "%";
         boolean up = mult > 1.0D;
@@ -2479,8 +2465,8 @@ public class ShopScreen extends QShopScreen {
 
     private static boolean hasTradePriceChart(ClientShopEntry e) {
         return e != null && e.dynamicPricing != null && e.dynamicPricing.isActive()
-                && e.dynamicPricing.isRandomMode()
-                && (!e.payCurrencies.isEmpty() || !e.rewardCurrencies.isEmpty());
+                && e.dynamicQuoteReady && e.dynamicPricing.isRandomMode()
+                && e.pricingRule().valid();
     }
 
     private void syncTradeDebugScreen() {
@@ -2876,11 +2862,11 @@ public class ShopScreen extends QShopScreen {
     }
 
     private void confirmTrade() {
-        if (tradeMaxUnits <= 0) {
-            return;
-        }
+        if (tradeIndex < 0 || tradeIndex >= data.entries.size() || tradeMaxUnits <= 0) return;
+        ClientShopEntry e = data.entries.get(tradeIndex);
+        if (!e.dynamicQuoteReady || e.uuid == null || e.uuid.isBlank()) return;
         int units = parseTradeInput(tradeUnitsBox == null ? TRADE_UNITS_DEFAULT : tradeUnitsBox.getValue());
-        QShopNetwork.sendToServer(new TradePacket(data.shopId, serverTabIndex(activeTab), serverIndex(tradeIndex), units));
+        QShopNetwork.sendToServer(new TradePacket(data.shopId, serverTabIndex(activeTab), serverIndex(tradeIndex), units, e.uuid));
         closeTrade();
     }
 
@@ -2954,6 +2940,7 @@ public class ShopScreen extends QShopScreen {
 
     /** 客户端预估最大可交易单位数(限额/全货币余额/全付出物品库存,支持多物品与多货币) */
     private int computeTradeMaxUnits(ClientShopEntry e) {
+        if (!e.dynamicQuoteReady) return 0;
         if (e.payItems.isEmpty() && e.payCurrencies.isEmpty()
                 && e.rewardItems.isEmpty() && e.rewardCurrencies.isEmpty() && e.commands.isEmpty()) {
             return 0;
@@ -2981,10 +2968,10 @@ public class ShopScreen extends QShopScreen {
             Currency cur = findCurrency(ce.getKey());
             int dec = cur == null ? (QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.MAX_DECIMALS : 0) : cur.decimals;
             int byBalance;
-            if (e.dynamicPricing != null && e.dynamicPricing.isActive()) {
-                int sign = e.dynamicPricing.effectiveSign(true);
+            if (e.dynamicPricing != null && e.dynamicPricing.isActive() && e.pricingRule().matches(true, ce.getKey())) {
+                int sign = e.pricingRule().sign(e.dynamicPricing);
                 byBalance = DynamicPricingMath.maxAffordableUnits(balance, ce.getValue(), dec,
-                        e.dynamicPricing, sign, e.dynamicVolume, entryVolumePerUnit(e), max, e.dynamicMarketMultiplier);
+                        e.dynamicPricing, sign, e.dynamicVolume, 1, max, e.dynamicMarketMultiplier);
             } else {
                 long plain = CurrencyMath.maxAffordableUnits(balance, ce.getValue());
                 byBalance = (int) Math.min(max, Math.min(plain, Integer.MAX_VALUE));
@@ -2996,6 +2983,7 @@ public class ShopScreen extends QShopScreen {
 
     /** 无法交易时的具体原因(限购/物品不足/货币不足);与 computeTradeMaxUnits 的判定顺序一致 */
     private Component tradeBlockReason(ClientShopEntry e) {
+        if (!e.dynamicQuoteReady) return Component.translatable("qshop.msg.market_syncing");
         if (e.payItems.isEmpty() && e.payCurrencies.isEmpty()
                 && e.rewardItems.isEmpty() && e.rewardCurrencies.isEmpty() && e.commands.isEmpty()) {
             return Component.translatable("qshop.gui.cannot_trade");
@@ -3087,6 +3075,10 @@ public class ShopScreen extends QShopScreen {
             drawTradePriceChart(g, e, tradeChartX(), tradeChartY(), mouseX, mouseY);
         }
         ShopTextures.tradePanelComplex(g, px, py);
+        if (!e.dynamicQuoteReady) {
+            drawCenteredClipped(g, Component.translatable("qshop.msg.market_syncing"), px + pw / 2, py + 62, pw - 12, 0xFFFFD54F);
+            return;
+        }
 
         // 标题行:左侧图标+名称,右侧金色类型
         int hdrX = tradeHeaderX();
@@ -3141,7 +3133,7 @@ public class ShopScreen extends QShopScreen {
         int limitCx = tradeLimitX() + (pw - 16) / 2;
         int limitY = tradeLimitY();
         MutableComponent limitLine = buildLimitComponent(e).copy();
-        Component dynBadge = dynamicMultiplierBadge(e, !e.payCurrencies.isEmpty());
+        Component dynBadge = dynamicMultiplierBadge(e);
         if (dynBadge != null) {
             limitLine.append(dynBadge);
         }
@@ -3172,8 +3164,8 @@ public class ShopScreen extends QShopScreen {
     private void drawTradePriceChart(GuiGraphics g, ClientShopEntry e, int cx, int cy, int mouseX, int mouseY) {
         ShopTextures.priceChartPanel(g, cx, cy);
 
-        boolean isPaySide = !e.payCurrencies.isEmpty();
-        int sign = e.dynamicPricing.effectiveSign(isPaySide);
+        boolean isPaySide = e.pricingRule().paySide();
+        int sign = e.pricingRule().sign(e.dynamicPricing);
         double curMult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign,
                 e.dynamicVolume, e.dynamicMarketMultiplier);
 
@@ -3291,8 +3283,9 @@ public class ShopScreen extends QShopScreen {
         }
 
         // 主货币信息(用于悬停与现价展示)
-        CurrencyAmount primaryCur = !e.payCurrencies.isEmpty() ? e.payCurrencies.get(0)
-                : (!e.rewardCurrencies.isEmpty() ? e.rewardCurrencies.get(0) : null);
+        String quoteId = e.pricingRule().currencyId();
+        Double quoteBase = mergeTradeCurrencies(isPaySide ? e.payCurrencies : e.rewardCurrencies).get(quoteId);
+        CurrencyAmount primaryCur = quoteBase == null ? null : new CurrencyAmount(quoteId, quoteBase);
 
         // 悬停十字准星与历史/走势价格 tooltip
         if (mouseX >= plotBoxX && mouseX <= plotBoxX + 109 && mouseY >= plotBoxY && mouseY <= plotBoxY + 94) {
@@ -3610,6 +3603,10 @@ public class ShopScreen extends QShopScreen {
 
     private void renderCellTooltip(GuiGraphics g, int index, int mouseX, int mouseY) {
         ClientShopEntry e = data.entries.get(index);
+        if (!e.dynamicQuoteReady) {
+            renderQShopTooltip(g, List.of(Component.translatable("qshop.msg.market_syncing")));
+            return;
+        }
         ItemStack icon = cellIcon(e);
         boolean custom = (e.displayName != null && !e.displayName.isEmpty())
                 || (e.description != null && !e.description.isEmpty());
@@ -3652,7 +3649,7 @@ public class ShopScreen extends QShopScreen {
                     lines.add(Component.literal("  " + s.getCount() + "× ").append(s.getHoverName())
                             .withStyle(st -> st.withColor(0xFFDDAA)));
                 }
-                for (CurrencyAmount ca : e.payCurrencies) {
+                for (CurrencyAmount ca : mergedCurrencyRows(e.payCurrencies)) {
                     double curAmt = dynamicAmount(e, ca, true, 1);
                     lines.add(Component.literal("  ")
                             .append(CurrencyDisplays.format(findCurrency(ca.currencyId()), ca.currencyId(),
@@ -3665,7 +3662,7 @@ public class ShopScreen extends QShopScreen {
                 lines.add(Component.literal("  " + s.getCount() + "× ").append(s.getHoverName())
                         .withStyle(st -> st.withColor(0xAAFFAA)));
             }
-            for (CurrencyAmount ca : e.rewardCurrencies) {
+            for (CurrencyAmount ca : mergedCurrencyRows(e.rewardCurrencies)) {
                 double curAmt = dynamicAmount(e, ca, false, 1);
                 lines.add(Component.literal("  ")
                         .append(CurrencyDisplays.format(findCurrency(ca.currencyId()), ca.currencyId(),
@@ -3759,6 +3756,10 @@ public class ShopScreen extends QShopScreen {
     /** 悬停价格条:与下方价格条内容一一对应(纯出售显示完整收购价,多货币/多项时逐行换行) */
     private void renderPriceTooltip(GuiGraphics g, int index, int mouseX, int mouseY) {
         ClientShopEntry e = data.entries.get(index);
+        if (!e.dynamicQuoteReady) {
+            renderQShopTooltip(g, List.of(Component.translatable("qshop.msg.market_syncing")));
+            return;
+        }
         List<Component> lines = new ArrayList<>();
         if (isPureSell(e)) {
             if (e.rewardCurrencies.size() <= 1) {
@@ -3766,7 +3767,7 @@ public class ShopScreen extends QShopScreen {
                         .append(formatCurrencyList(e, e.rewardCurrencies, false, false, 0, 1)));
             } else {
                 lines.add(Component.translatable("qshop.gui.sell_price").append(":"));
-                for (CurrencyAmount ca : e.rewardCurrencies) {
+                for (CurrencyAmount ca : mergedCurrencyRows(e.rewardCurrencies)) {
                     lines.add(Component.literal("  ")
                             .append(formatSingleCurrency(e, ca, false, false, 0, 1)));
                 }
@@ -3777,7 +3778,7 @@ public class ShopScreen extends QShopScreen {
                         .append(formatCurrencyList(e, e.payCurrencies, true, false, 0, 1)));
             } else {
                 lines.add(Component.translatable("qshop.gui.buy_price").append(":"));
-                for (CurrencyAmount ca : e.payCurrencies) {
+                for (CurrencyAmount ca : mergedCurrencyRows(e.payCurrencies)) {
                     lines.add(Component.literal("  ")
                             .append(formatSingleCurrency(e, ca, true, false, 0, 1)));
                 }
@@ -3798,7 +3799,7 @@ public class ShopScreen extends QShopScreen {
                 for (ItemStack gs : e.payItems) {
                     lines.add(Component.literal("  " + gs.getCount() + "× ").append(gs.getHoverName()));
                 }
-                for (CurrencyAmount ca : e.payCurrencies) {
+                for (CurrencyAmount ca : mergedCurrencyRows(e.payCurrencies)) {
                     lines.add(Component.literal("  ")
                             .append(formatSingleCurrency(e, ca, true, false, 0, 1)));
                 }

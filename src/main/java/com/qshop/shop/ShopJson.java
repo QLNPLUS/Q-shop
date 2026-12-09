@@ -39,8 +39,41 @@ import java.util.UUID;
 public final class ShopJson {
 
     private static final Logger LOGGER = LogManager.getLogger("QShop");
-    private static final RegistryAccess REGISTRY_ACCESS =
-            RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+    /** Only item serialization needs registries; validating entry IDs/options is data-only. */
+    private static final class ItemCodecContext {
+        private static final RegistryAccess REGISTRIES =
+                RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+    }
+
+
+    // Shared by JSON files and the KubeJS options object; absent keys keep legacy behavior.
+    public static void readPricingOptions(JsonObject source, DynamicPricing dp) {
+        if (source.has("quoteSide")) dp.quoteSide = source.get("quoteSide").getAsString();
+        if (source.has("quoteCurrency")) dp.quoteCurrency = source.get("quoteCurrency").getAsString();
+        if (source.has("randomV2")) dp.randomV2 = source.get("randomV2").getAsBoolean();
+        if (source.has("referenceUnits")) dp.referenceUnits = source.get("referenceUnits").getAsLong();
+        if (source.has("maxPeriods")) dp.maxPeriods = source.get("maxPeriods").getAsInt();
+        if (source.has("maxImpactPercent")) dp.maxImpactPercent = source.get("maxImpactPercent").getAsDouble();
+        if (source.has("idleGrace")) dp.idleGrace = source.get("idleGrace").getAsInt();
+        if (source.has("idleGainPercent")) dp.idleGainPercent = source.get("idleGainPercent").getAsDouble();
+        if (source.has("idleCapPercent")) dp.idleCapPercent = source.get("idleCapPercent").getAsDouble();
+        if (source.has("periodCapPercent")) dp.periodCapPercent = source.get("periodCapPercent").getAsDouble();
+        if (source.has("totalCapPercent")) dp.totalCapPercent = source.get("totalCapPercent").getAsDouble();
+    }
+
+    private static void writePricingOptions(JsonObject target, DynamicPricing dp) {
+        target.addProperty("quoteSide", dp.quoteSide);
+        target.addProperty("quoteCurrency", dp.quoteCurrency);
+        target.addProperty("randomV2", dp.randomV2);
+        target.addProperty("referenceUnits", dp.referenceUnits);
+        target.addProperty("maxPeriods", dp.maxPeriods);
+        target.addProperty("maxImpactPercent", dp.maxImpactPercent);
+        target.addProperty("idleGrace", dp.idleGrace);
+        target.addProperty("idleGainPercent", dp.idleGainPercent);
+        target.addProperty("idleCapPercent", dp.idleCapPercent);
+        target.addProperty("periodCapPercent", dp.periodCapPercent);
+        target.addProperty("totalCapPercent", dp.totalCapPercent);
+    }
 
     private ShopJson() {
     }
@@ -51,7 +84,7 @@ public final class ShopJson {
         if (stack == null || stack.isEmpty()) {
             return "";
         }
-        CompoundTag tag = (CompoundTag) normalizeCustomData(stack.copy()).save(REGISTRY_ACCESS);
+        CompoundTag tag = (CompoundTag) normalizeCustomData(stack.copy()).save(ItemCodecContext.REGISTRIES);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
             NbtIo.writeCompressed(tag, out);
@@ -69,7 +102,7 @@ public final class ShopJson {
             byte[] bytes = Base64.getDecoder().decode(s);
             CompoundTag tag = NbtIo.readCompressed(new ByteArrayInputStream(bytes),
                     net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-            return normalizeCustomData(ItemStack.parseOptional(REGISTRY_ACCESS, tag));
+            return normalizeCustomData(ItemStack.parseOptional(ItemCodecContext.REGISTRIES, tag));
         } catch (Exception e) {
             return ItemStack.EMPTY;
         }
@@ -198,6 +231,7 @@ public final class ShopJson {
             dp.addProperty("reset", e.dynamicPricing.reset.name());
             dp.addProperty("randomInterval", e.dynamicPricing.randomInterval.name());
             dp.addProperty("randomVolumeImpactPercent", e.dynamicPricing.randomVolumeImpactPercent);
+            writePricingOptions(dp, e.dynamicPricing);
             o.add("dynamicPricing", dp);
         }
         if (!e.commands.isEmpty()) {
@@ -331,6 +365,7 @@ public final class ShopJson {
             if (dp.has("reset")) cfg.reset = DynamicPricing.ResetMode.fromName(dp.get("reset").getAsString());
             if (dp.has("randomInterval")) cfg.randomInterval = DynamicPricing.RandomInterval.fromName(dp.get("randomInterval").getAsString());
             if (dp.has("randomVolumeImpactPercent")) cfg.randomVolumeImpactPercent = dp.get("randomVolumeImpactPercent").getAsDouble();
+            readPricingOptions(dp, cfg);
             cfg.sanitize();
             e.dynamicPricing = cfg;
         }
@@ -357,6 +392,9 @@ public final class ShopJson {
         }
         e.showWhenRequirementsNotMet = o.has("showWhenRequirementsNotMet")
                 && o.get("showWhenRequirementsNotMet").getAsBoolean();
+        if (e.dynamicPricing != null && e.dynamicPricing.enabled && !EntryPricingRule.resolve(e).valid()) {
+            LOGGER.warn("QShop: entry {} has no unique dynamic quote; using fixed amounts until quoteSide and quoteCurrency are set", e.uuid);
+        }
         return e;
     }
 
@@ -520,7 +558,80 @@ public final class ShopJson {
         }
     }
 
-    /** 解析失败返回 null(文件级错误);单个条目失败会被跳过并警告 */
+    /** Only canonical tab entries participate; the top-level entries array can be a legacy mirror. */
+    static boolean seedMissingEntryIds(JsonObject doc) {
+        if (doc.has("tabs") && doc.get("tabs").isJsonArray() && doc.getAsJsonArray("tabs").size() > 0) {
+            JsonElement first = doc.getAsJsonArray("tabs").get(0);
+            boolean changed = first.isJsonObject() && syncLegacyMirror(doc, first.getAsJsonObject());
+            for (JsonElement tab : doc.getAsJsonArray("tabs")) {
+                if (tab.isJsonObject()) changed |= seedIdsIn(tab.getAsJsonObject());
+            }
+            return changed;
+        }
+        return seedIdsIn(doc);
+    }
+
+    /** When both formats describe the same row, retain an existing ID from either representation. */
+    private static boolean syncLegacyMirror(JsonObject doc, JsonObject firstTab) {
+        if (!doc.has("entries") || !doc.get("entries").isJsonArray()
+                || !firstTab.has("entries") || !firstTab.get("entries").isJsonArray()) return false;
+        JsonArray legacy = doc.getAsJsonArray("entries"), canonical = firstTab.getAsJsonArray("entries");
+        boolean changed = false;
+        for (int i = 0; i < Math.min(legacy.size(), canonical.size()); i++) {
+            if (!legacy.get(i).isJsonObject() || !canonical.get(i).isJsonObject()) continue;
+            JsonObject a = legacy.get(i).getAsJsonObject(), b = canonical.get(i).getAsJsonObject();
+            String aid = rawId(a), bid = rawId(b);
+            if (!aid.isEmpty() && !bid.isEmpty()) continue;
+            JsonObject left = a.deepCopy(), right = b.deepCopy();
+            left.remove("uuid"); right.remove("uuid");
+            if (!left.equals(right)) continue; // different entries at the same old slot are not aliases
+            String id = !bid.isEmpty() ? bid : !aid.isEmpty() ? aid : UUID.randomUUID().toString();
+            if (aid.isEmpty()) a.addProperty("uuid", id);
+            if (bid.isEmpty()) b.addProperty("uuid", id);
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static String rawId(JsonObject entry) {
+        JsonElement id = entry.get("uuid");
+        return id != null && id.isJsonPrimitive() ? id.getAsString().trim() : "";
+    }
+
+    private static boolean seedIdsIn(JsonObject container) {
+        if (!container.has("entries") || !container.get("entries").isJsonArray()) return false;
+        boolean changed = false;
+        for (JsonElement el : container.getAsJsonArray("entries")) {
+            if (!el.isJsonObject()) continue;
+            JsonObject entry = el.getAsJsonObject();
+            if (!entry.has("uuid") || entry.get("uuid").isJsonNull()
+                    || (entry.get("uuid").isJsonPrimitive() && entry.get("uuid").getAsString().isBlank())) {
+                entry.addProperty("uuid", UUID.randomUUID().toString());
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+
+    static void requireUniqueEntryId(String shopId, String entryId, java.util.Set<String> seen) {
+        if (entryId == null || entryId.isBlank() || !seen.add(entryId))
+            throw new IllegalArgumentException("Missing or duplicate entry ID in shop " + shopId + ": " + entryId);
+    }
+
+    static void validateEntryIds(Shop shop) {
+        if (shop.id == null || shop.id.isBlank() || shop.id.indexOf('|') >= 0) {
+            throw new IllegalArgumentException("Invalid shop id: the legacy scope separator | is reserved");
+        }
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (ShopTab tab : shop.tabs) {
+            for (ShopEntry entry : tab.entries) {
+                requireUniqueEntryId(shop.id, entry.uuid, ids);
+            }
+        }
+    }
+
+    /** Parse one shop, rejecting ambiguous persistent entry IDs before installation. */
     public static Shop shopFromJson(JsonObject o) {
         Shop shop = new Shop();
         shop.id = o.has("id") ? o.get("id").getAsString() : "";
@@ -614,6 +725,7 @@ public final class ShopJson {
             }
         }
         shop.ensureTabs();
+        validateEntryIds(shop);
         return shop;
     }
 }

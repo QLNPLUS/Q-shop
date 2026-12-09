@@ -133,10 +133,11 @@ public final class TradeService {
         }
 
         // ---- 按物品库存与货币余额(含动态价格)折算最大单位数 ----
-        long startDynamicVol = DynamicPricingService.getVolume(player.getServer(), player.getUUID(),
-                shop, tabIndex, entryIndex, e);
-        double marketMult = DynamicPricingService.getMarketMultiplier(player.getServer(),
-                shop, tabIndex, entryIndex, e);
+        var quote = DynamicPricingService.capture(player.getServer(),player.getUUID(),shop,tabIndex,entryIndex,e);
+        if (!quote.ready()) {
+            tell(player, Component.translatable("qshop.msg.market_syncing"));
+            return;
+        }
         for (ItemStack pi : payItems) {
             int byStock = ItemHelper.countItems(player, pi) / pi.getCount();
             units = Math.min(units, byStock);
@@ -146,8 +147,7 @@ public final class TradeService {
             }
         }
         for (CurrencyAmount pc : payCurrencies) {
-            int byBalance = DynamicPricingService.maxAffordableUnits(
-                    e, pc.currencyId(), wallet.getBalance(pc.currencyId()), pc.amount(), startDynamicVol, units, marketMult);
+            int byBalance = quote.affordable(pc.currencyId(), wallet.getBalance(pc.currencyId()), pc.amount(), units);
             units = Math.min(units, byBalance);
             if (units <= 0) {
                 tell(player, Component.translatable("qshop.msg.not_enough_currency"));
@@ -178,8 +178,7 @@ public final class TradeService {
         double actualPrimaryTotal = 0D;
         for (CurrencyAmount pc : payCurrencies) {
             oldPayBalances.put(pc.currencyId(), wallet.getBalance(pc.currencyId()));
-            double cost = DynamicPricingService.totalCurrencyAmount(
-                    e, pc.currencyId(), pc.amount(), true, startDynamicVol, units, marketMult);
+            double cost = quote.total(pc.currencyId(),pc.amount(),true,units);
             if (actualPrimaryTotal == 0D) {
                 actualPrimaryTotal = cost;
             }
@@ -214,8 +213,7 @@ public final class TradeService {
             ItemHelper.giveAll(player, scaledRewards);
         }
         for (CurrencyAmount rc : rewardCurrencies) {
-            double gain = DynamicPricingService.totalCurrencyAmount(
-                    e, rc.currencyId(), rc.amount(), false, startDynamicVol, units, marketMult);
+            double gain = quote.total(rc.currencyId(),rc.amount(),false,units);
             if (actualPrimaryTotal == 0D) {
                 actualPrimaryTotal = gain;
             }
@@ -240,7 +238,7 @@ public final class TradeService {
             }
         }
         DynamicPricingService.recordVolume(player.getServer(), player.getUUID(),
-                shop, tabIndex, entryIndex, e, finalUnits);
+                shop, tabIndex, entryIndex, e, finalUnits,quote);
 
         // ---- 购买指令 ----
         int commandRuns = e.type == ShopEntryType.COMMAND ? finalUnits : 1;
@@ -249,7 +247,7 @@ public final class TradeService {
         double primaryPrice = primaryUnitPrice(e, payCurrencies, rewardCurrencies);
         String primaryCurrency = primaryCurrencyId(e, payCurrencies, rewardCurrencies);
         double cmdPriceVal = e.type == ShopEntryType.COMMAND
-                ? DynamicPricingService.totalCurrencyAmount(e, primaryCurrency, primaryPrice, true, startDynamicVol, 1, marketMult)
+                ? quote.total(primaryCurrency,primaryPrice,!payCurrencies.isEmpty(),1)
                 : actualPrimaryTotal;
         String commandPrice = CurrencyRegistry.format(primaryCurrency, cmdPriceVal);
         for (int run = 0; run < commandRuns; run++) {
@@ -302,7 +300,7 @@ public final class TradeService {
         ShopManager.openShop(player, shop);
         if (e.dynamicPricing != null && e.dynamicPricing.isActive()
                 && (e.dynamicPricing.scope == DynamicPricing.Scope.GLOBAL
-                || e.dynamicPricing.hasRandomVolumeImpact())) {
+                || e.dynamicPricing.hasRandomVolumeImpact() || (e.dynamicPricing.isRandomMode() && e.dynamicPricing.randomV2))) {
             ShopManager.broadcastShopUpdateExcept(shop, player);
         }
     }
@@ -496,10 +494,10 @@ public final class TradeService {
                     "Trade cancelled by an event handler");
         }
 
-        long startDynamicVol = DynamicPricingService.getVolume(player.getServer(), player.getUUID(),
-                shop, tabIndex, entryIndex, e);
-        double marketMult = DynamicPricingService.getMarketMultiplier(player.getServer(),
-                shop, tabIndex, entryIndex, e);
+        var quote = DynamicPricingService.capture(player.getServer(),player.getUUID(),shop,tabIndex,entryIndex,e);
+        if (!quote.ready()) {
+            return TradeResult.failure(TradeResult.Status.FAILED,requestedUnits,"Market history is catching up; retry shortly");
+        }
         for (ItemStack pi : payItems) {
             units = Math.min(units, countHandlerItems(input, pi) / pi.getCount());
         }
@@ -508,8 +506,7 @@ public final class TradeService {
                     "Addon input inventory does not contain enough items");
         }
         for (CurrencyAmount pc : payCurrencies) {
-            int byBalance = DynamicPricingService.maxAffordableUnits(
-                    e, pc.currencyId(), wallet.getBalance(pc.currencyId()), pc.amount(), startDynamicVol, units, marketMult);
+            int byBalance = quote.affordable(pc.currencyId(), wallet.getBalance(pc.currencyId()), pc.amount(), units);
             units = Math.min(units, byBalance);
         }
         if (units <= 0) {
@@ -531,8 +528,7 @@ public final class TradeService {
         double primaryTotalPrice = 0D;
         for (CurrencyAmount pc : payCurrencies) {
             oldBalances.put(pc.currencyId(), wallet.getBalance(pc.currencyId()));
-            double cost = DynamicPricingService.totalCurrencyAmount(
-                    e, pc.currencyId(), pc.amount(), true, startDynamicVol, units, marketMult);
+            double cost = quote.total(pc.currencyId(),pc.amount(),true,units);
             if (primaryTotalPrice == 0D) primaryTotalPrice = cost;
             if (cost > 0D && !CurrencyService.INSTANCE.withdraw(player, pc.currencyId(), cost, source, sourcePos)) {
                 restoreAddonBalances(player, oldBalances, source, sourcePos);
@@ -585,8 +581,7 @@ public final class TradeService {
         }
 
         for (CurrencyAmount rc : rewardCurrencies) {
-            double gain = DynamicPricingService.totalCurrencyAmount(
-                    e, rc.currencyId(), rc.amount(), false, startDynamicVol, units, marketMult);
+            double gain = quote.total(rc.currencyId(),rc.amount(),false,units);
             if (primaryTotalPrice == 0D) primaryTotalPrice = gain;
             if (gain > 0D) {
                 CurrencyService.INSTANCE.deposit(player, rc.currencyId(), gain, source, sourcePos);
@@ -606,10 +601,10 @@ public final class TradeService {
             }
         }
         DynamicPricingService.recordVolume(player.getServer(), player.getUUID(),
-                shop, tabIndex, entryIndex, e, units);
+                shop, tabIndex, entryIndex, e, units,quote);
         if (e.dynamicPricing != null && e.dynamicPricing.isActive()
                 && (e.dynamicPricing.scope == DynamicPricing.Scope.GLOBAL
-                || e.dynamicPricing.hasRandomVolumeImpact())) {
+                || e.dynamicPricing.hasRandomVolumeImpact() || (e.dynamicPricing.isRandomMode() && e.dynamicPricing.randomV2))) {
             ShopManager.broadcastShopUpdate(shop);
         }
         QShopTradeEvents.postAfter(player, shop, tabIndex, entryIndex, e, units,
