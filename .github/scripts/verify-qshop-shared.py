@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate one committed QShop trial tree through its independent platform builds."""
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -24,6 +25,10 @@ P2_MARKET_RUNTIME_TEST = "common/src/test/java/com/qshop/market/EntryMarketRunti
 P2_MARKET_RUNTIME_CLASS = "com.qshop.market.EntryMarketRuntimeChecks"
 P2_NATIVE_INIT = ".github/scripts/qshop-native-persistence.init.gradle"
 P2_NATIVE_MARKER = "LegacyPayloadChecks PASS (v2): typed SNBT load/save, and pending V2 bucket replay"
+P2_NETWORK_SOURCE = "com/qshop/network/ShopSnapshot.java"
+P2_WIRE_BASELINE = "9c767dae57212f36902eb6e37f822fd97463231a"
+P2_WIRE_DIR = "common/src/test/fixtures/protocol6"
+P2_WIRE_FIELDS = ("trade", "raw-trade", "open", "open-default", "edit", "edit-default")
 TARGET_PATHS = {
     "forge120": "platforms/forge-1.20.1",
     "neo121": "platforms/neoforge-1.21.1",
@@ -101,6 +106,18 @@ def inputs(path):
             inside(root, shared["pureMarketRuntimeTest"])
             require(inside(root, config["nativePersistenceInit"]).is_file(),
                     "Missing tracked native persistence launcher")
+        require((P2_NETWORK_SOURCE in shared["pureJavaSources"]) == ("protocol6" in config),
+                "P2 shared network DTOs require frozen protocol-6 checks")
+        if "protocol6" in config:
+            wire = config["protocol6"]
+            hashes = wire["fixtureSha256Normalized"]
+            require(wire["baselineSource"] == P2_WIRE_BASELINE and
+                    wire["fixtureDirectory"] == P2_WIRE_DIR and
+                    type(wire["minimumChecks"]) is int and wire["minimumChecks"] > 0 and
+                    set(hashes) == set(TARGET_PATHS) and
+                    all(re.fullmatch(r"[0-9a-f]{64}", digest) for digest in hashes.values()),
+                    "Malformed frozen protocol-6 manifest")
+            inside(root, P2_WIRE_DIR)
     baseline = BASELINE["manifest_at"](inside(root, config["baselineManifest"]))
     by_id = {target["id"]: target for target in baseline["targets"]}
     return root, config, baseline, by_id
@@ -198,6 +215,28 @@ def check_common(root, config, evidence, source_sha):
         print(planner, end="")
 
 
+def check_protocol6(root, config, target, platform_name, log_text):
+    wire = config["protocol6"]
+    fixture = inside(root, Path(wire["fixtureDirectory"]) / (platform_name + ".hex"))
+    raw = fixture.read_bytes().replace(b"\r\n", b"\n")
+    digest = sha256(raw).hexdigest()
+    require(digest == wire["fixtureSha256Normalized"][target],
+            "Frozen protocol-6 fixture digest changed: " + platform_name)
+    lines = raw.decode("ascii").splitlines()
+    require(len(lines) == 1 + len(P2_WIRE_FIELDS) and
+            lines[0] == f"# QShop protocol-6 baseline {P2_WIRE_BASELINE} target={platform_name}" and
+            tuple(line.split("=", 1)[0] for line in lines[1:]) == P2_WIRE_FIELDS and
+            all(re.fullmatch(r"[^=]+=(?:[0-9a-f]{2})+", line) for line in lines[1:]),
+            "Unexpected frozen protocol-6 fixture body set")
+    marker = re.findall(r"(?m)^QSHOP_PROTOCOL6 PASS target=" + re.escape(platform_name) +
+                        r" checks=([1-9][0-9]*)\r?$", log_text)
+    require(len(marker) == 1 and int(marker[0]) >= wire["minimumChecks"] and
+            "QSHOP_PROTOCOL6 BASELINE_CAPTURE" not in log_text,
+            "Need actual frozen protocol-6 comparison, not baseline capture: " + platform_name)
+    return {"baselineSource": P2_WIRE_BASELINE, "checks": int(marker[0]),
+            "normalizedFixtureSha256": digest, "scope": "Native packet codecs, not a multiplayer handshake."}
+
+
 def check_target(root, config, baseline, target, row, args, legacy):
     platform = inside(root, row["path"])
     pure = set(shared_java(root, config, "java", "pureJavaSourceCount"))
@@ -268,6 +307,8 @@ def check_target(root, config, baseline, target, row, args, legacy):
         proof["trialPhase"] = config["trialPhase"]
         if "nativePersistenceInit" in config:
             proof["nativePersistenceFixture"] = "Typed SNBT load/save and pending V2 bucket replay; not a live world."
+        if "protocol6" in config:
+            proof["protocol6"] = check_protocol6(root, config, target["id"], platform.name, log_text)
     (args.evidence.resolve() / "golden.log").write_text(golden, encoding="utf-8")
     text = json.dumps(proof, indent=2) + "\n"
     (args.evidence.resolve() / "verification.json").write_text(text, encoding="utf-8")

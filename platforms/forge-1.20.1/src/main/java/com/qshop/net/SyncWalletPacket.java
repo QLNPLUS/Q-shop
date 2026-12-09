@@ -1,6 +1,5 @@
 package com.qshop.net;
 
-import com.qshop.client.ClientPacketHandler;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -41,7 +40,7 @@ public class SyncWalletPacket {
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         NetworkEvent.Context c = ctx.get();
         if (c.getDirection().getReceptionSide().isClient()) {
-            c.enqueueWork(() -> ClientPacketHandler.syncWallet(this));
+            c.enqueueWork(() -> QShopNetwork.clientReceivers().syncWallet().accept(this));
         }
         c.setPacketHandled(true);
     }

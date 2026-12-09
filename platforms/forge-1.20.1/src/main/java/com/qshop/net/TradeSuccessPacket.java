@@ -1,6 +1,5 @@
 package com.qshop.net;
 
-import com.qshop.client.ClientPacketHandler;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -19,7 +18,7 @@ public class TradeSuccessPacket {
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         NetworkEvent.Context c = ctx.get();
         if (c.getDirection().getReceptionSide().isClient()) {
-            c.enqueueWork(ClientPacketHandler::tradeSuccess);
+            c.enqueueWork(() -> QShopNetwork.clientReceivers().tradeSuccess().run());
         }
         c.setPacketHandled(true);
     }

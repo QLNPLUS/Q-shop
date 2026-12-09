@@ -2,12 +2,10 @@ package com.qshop.net;
 
 import com.qshop.QShopMod;
 
-import com.qshop.client.ClientPacketHandler;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -47,9 +45,6 @@ public class SyncWalletPacket implements CustomPacketPayload {
         return p;
     }
 
-    public void handle(IPayloadContext context) {
-        context.enqueueWork(() -> ClientPacketHandler.syncWallet(this));
-    }
     @Override
     public CustomPacketPayload.Type<SyncWalletPacket> type() {
         return TYPE;

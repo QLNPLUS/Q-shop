@@ -1,22 +1,36 @@
 package com.qshop.client;
 
+import com.qshop.QShopMod;
 import com.qshop.net.OpenShopPacket;
 import com.qshop.net.SyncWalletPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import com.qshop.net.TradeSuccessPacket;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 
 /**
  * 客户端数据包处理入口(仅在客户端加载)。
  */
+@EventBusSubscriber(modid = QShopMod.MODID, value = Dist.CLIENT)
 public final class ClientPacketHandler {
 
     private ClientPacketHandler() {
     }
 
+    @SubscribeEvent
+    public static void bindPayloads(RegisterClientPayloadHandlersEvent event) {
+        event.register(OpenShopPacket.TYPE, (packet, context) -> context.enqueueWork(() -> openShop(packet)));
+        event.register(SyncWalletPacket.TYPE, (packet, context) -> context.enqueueWork(() -> syncWallet(packet)));
+        event.register(TradeSuccessPacket.TYPE, (packet, context) -> context.enqueueWork(ClientPacketHandler::tradeSuccess));
+    }
+
     public static void openShop(OpenShopPacket pkt) {
         Minecraft mc = Minecraft.getInstance();
         Screen current = mc.screen;
-        if (current instanceof ShopScreen old && old.data.shopId.equals(pkt.shopId)) {
+        if (current instanceof ShopScreen old && old.view.sameShop(pkt.shopId)) {
             // 数据刷新会使交易条目的索引/物品失效，先打断旧交易窗再替换界面。
             old.interruptForDataRefresh();
             // 保留滚动/编辑模式/tab 状态;服务端刷新时交易窗口已经被打断

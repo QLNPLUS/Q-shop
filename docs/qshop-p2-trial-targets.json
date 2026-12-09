@@ -6,6 +6,16 @@
   "baselineManifest": "docs/qshop-p0-baseline-manifest.json",
   "previousValidation": "docs/qshop-multiversion-validation.md",
   "nativePersistenceInit": ".github/scripts/qshop-native-persistence.init.gradle",
+  "protocol6": {
+    "baselineSource": "9c767dae57212f36902eb6e37f822fd97463231a",
+    "fixtureDirectory": "common/src/test/fixtures/protocol6",
+    "minimumChecks": 37,
+    "fixtureSha256Normalized": {
+      "forge120": "b0f41bb2c82ca0a619bdfecfe6c4050861af01da76a58cee1e3333390b849e2a",
+      "neo121": "06a8cb15cf0322252bb3b21ac646339177f0d3b45bc73aa1f75e9783b27f8e01",
+      "neo126": "552857ff36ed857572258d291a4667ddddbd8a2c32b4eb13273126c26ec2f81c"
+    }
+  },
   "shared": {
     "java": "common/src/main/java",
     "platformCompatibilityJava": "common/src/platformCompat/java",
@@ -15,7 +25,7 @@
     "pureTradeCurrencyMathTest": "common/src/test/java/com/qshop/trade/core/TradeCurrencyMathTest.java",
     "pureMarketRuntimeTest": "common/src/test/java/com/qshop/market/EntryMarketRuntimeChecks.java",
     "pureJavaRelease": 17,
-    "pureJavaSourceCount": 14,
+    "pureJavaSourceCount": 17,
     "plannerMinimumChecks": 87,
     "tradeCurrencyMathMinimumChecks": 36350,
     "marketRuntimeMinimumChecks": 143,
@@ -25,6 +35,9 @@
       "com/qshop/api/RandomMarketEngine.java",
       "com/qshop/market/EntryMarketRuntime.java",
       "com/qshop/market/MarketClockMath.java",
+      "com/qshop/network/ShopSnapshot.java",
+      "com/qshop/network/ShopViewModel.java",
+      "com/qshop/network/TradeRequest.java",
       "com/qshop/shop/CurrencyAmount.java",
       "com/qshop/shop/DynamicPricing.java",
       "com/qshop/trade/core/EntryKey.java",

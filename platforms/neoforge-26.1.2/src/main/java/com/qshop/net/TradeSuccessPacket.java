@@ -1,12 +1,10 @@
 package com.qshop.net;
 
 import com.qshop.QShopMod;
-import com.qshop.client.ClientPacketHandler;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /** Server -> client: informs the local player that a shop trade completed. */
 public class TradeSuccessPacket implements CustomPacketPayload {
@@ -21,10 +19,6 @@ public class TradeSuccessPacket implements CustomPacketPayload {
 
     public static TradeSuccessPacket decode(FriendlyByteBuf buf) {
         return new TradeSuccessPacket();
-    }
-
-    public void handle(IPayloadContext context) {
-        context.enqueueWork(ClientPacketHandler::tradeSuccess);
     }
 
     @Override

@@ -17,6 +17,8 @@ import com.qshop.net.RemoveTabPacket;
 import com.qshop.net.ReorderEntryPacket;
 import com.qshop.net.SwapEntryPacket;
 import com.qshop.net.TradePacket;
+import com.qshop.network.ShopViewModel;
+import com.qshop.network.TradeRequest;
 import com.qshop.shop.CurrencyAmount;
 import com.qshop.shop.ShopEntryType;
 import com.qshop.trade.ItemHelper;
@@ -73,6 +75,7 @@ public class ShopScreen extends QShopScreen {
     private float tabScrollAnim = 0;
 
     final OpenShopPacket data;
+    final ShopViewModel view;
     private final List<ClientTab> visibleTabs = new ArrayList<>();
     int scroll = 0;
     boolean editMode = false;
@@ -204,31 +207,21 @@ public class ShopScreen extends QShopScreen {
     public ShopScreen(OpenShopPacket data) {
         super(QText.name(data.shopName, "qshop.shop." + data.shopId, data.shopId));
         this.data = data;
+        this.view = new ShopViewModel(data.snapshot());
         // 仅使用 8x4 布局（已注释停用 7x3 布局）
         // this.wideLayout = QShopCommonConfig.lastLayoutWide();
         this.wideLayout = true;
         this.searchActive = QShopCommonConfig.searchActive();
         // 全新打开:恢复记忆的编辑模式(生存模式 editing=false 时强制关闭,优先级更高)
-        this.editMode = data.editing && rememberedEditMode;
-        if (!data.tabs.isEmpty()) {
-            this.requestedServerTab = data.tabs.get(0).serverIndex;
-            String rememberedTabUuid = rememberedTabUuids.get(data.shopId);
-            if (rememberedTabUuid != null && !rememberedTabUuid.isEmpty()) {
-                for (ClientTab tab : data.tabs) {
-                    if (rememberedTabUuid.equals(tab.uuid)) {
-                        this.requestedServerTab = tab.serverIndex;
-                        break;
-                    }
-                }
-            }
-        }
+        this.editMode = view.editingAllowed() && rememberedEditMode;
+        this.requestedServerTab = view.initialServerTab(rememberedTabUuids.get(data.shopId));
     }
 
     public ShopScreen(OpenShopPacket data, int scroll, boolean editMode) {
         this(data);
         this.scroll = Math.max(0, scroll);
         // 编辑模式必须同时有服务端权限(创造+op),否则强制关闭;并更新记忆状态
-        this.editMode = editMode && data.editing;
+        this.editMode = editMode && view.editingAllowed();
         rememberedEditMode = this.editMode;
     }
 
@@ -454,13 +447,13 @@ public class ShopScreen extends QShopScreen {
         }
 
         // 顶行控件全部使用独立的 16x16 图标和独立布局偏移。
-        if (data.editing && editMode) {
+        if (view.editingAllowed() && editMode) {
             QIconButton addButton = new QIconButton(addButtonX(), addButtonY(), ShopTextures.Icon.ADD,
                     this::openAdd);
             addButton.setTooltip(Tooltip.create(Component.translatable("qshop.gui.add")));
             addRenderableWidget(addButton);
         }
-        if (data.editing) {
+        if (view.editingAllowed()) {
             QIconButton editButton = new QIconButton(editButtonX(), editButtonY(), ShopTextures.Icon.EDIT,
                     () -> {
                         int preferredTab = activeServerTabIndex();
@@ -1013,7 +1006,7 @@ public class ShopScreen extends QShopScreen {
         }
 
         // 编辑模式的添加按钮参与同一滚动内容，不再与最后一个 tab 重叠。
-        if (data.editing && editMode) {
+        if (view.editingAllowed() && editMode) {
             int ay = tabAddY();
             if (ay + 14 > ty0 && ay < endY) {
                 boolean ah = tabInteractive && mouseX >= x + 3 && mouseX <= x + 3 + tabBtnW
@@ -1072,7 +1065,7 @@ public class ShopScreen extends QShopScreen {
     private int maxTabScroll() {
         int count = visibleTabs.size();
         int tabsBottom = count == 0 ? 0 : (count - 1) * TAB_PITCH + TAB_H;
-        int addBottom = data.editing && editMode ? count * TAB_PITCH + 14 : 0;
+        int addBottom = view.editingAllowed() && editMode ? count * TAB_PITCH + 14 : 0;
         return Math.max(0, Math.max(tabsBottom, addBottom) - (TAB_LIST_H - TAB_MASK_H));
     }
 
@@ -1229,8 +1222,8 @@ public class ShopScreen extends QShopScreen {
     private void applyVisibleTabs(int preferredServerTab) {
         visibleTabs.clear();
         for (ClientTab tab : data.tabs) {
-            boolean requirementsVisible = !data.editing || editMode
-                    || tab.requirementsMet || tab.showWhenRequirementsNotMet;
+            boolean requirementsVisible = view.tabRequirementsVisible(editMode,
+                    tab.requirementsMet, tab.showWhenRequirementsNotMet);
             if (!requirementsVisible) {
                 continue;
             }
@@ -1284,7 +1277,7 @@ public class ShopScreen extends QShopScreen {
             return;
         }
         List<ClientShopEntry> all = visibleTabs.get(activeTab).entries;
-        if ((!data.editing || editMode) && !hasSearchQuery()) {
+        if ((!view.editingAllowed() || editMode) && !hasSearchQuery()) {
             data.entries = all;
             rebuildGridLayout();
             return;
@@ -1853,31 +1846,22 @@ public class ShopScreen extends QShopScreen {
 
     /** 动态价格方向: +1 涨价 / -1 降价 / 0 无变化或未启用 */
     private int dynamicTrendDirection(ClientShopEntry e, boolean isPaySide) {
-        if (e.dynamicPricing == null || !e.dynamicPricing.isActive() || !e.pricingRule().valid() || e.pricingRule().paySide() != isPaySide) {
+        if (e.dynamicPricing == null || !e.dynamicPricing.isActive()) return 0;
+        var rule = e.pricingRule();
+        if (!rule.valid() || rule.paySide() != isPaySide) {
             return 0;
         }
-        int sign = e.pricingRule().sign(e.dynamicPricing);
-        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume, e.dynamicMarketMultiplier);
-        if (Math.abs(mult - 1.0D) <= 0.0005D) {
-            return 0;
-        }
-        return mult > 1.0D ? 1 : -1;
+        return ShopViewModel.trend(e.dynamicPricing, rule.sign(e.dynamicPricing), e.dynamicVolume,
+                e.dynamicMarketMultiplier);
     }
 
     private double dynamicAmount(ClientShopEntry e, CurrencyAmount ca, boolean isPaySide, int units) {
         Currency cur = findCurrency(ca.currencyId());
         int dec = cur == null ? (QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.MAX_DECIMALS : 0) : cur.decimals;
-        if (e.dynamicPricing == null || !e.dynamicPricing.isActive() || !e.pricingRule().matches(isPaySide, ca.currencyId())) {
-            return units == 1 ? CurrencyMath.round(ca.amount(), dec)
-                    : CurrencyMath.multiply(ca.amount(), units, dec);
-        }
-        int sign = e.pricingRule().sign(e.dynamicPricing);
-        if (units <= 1) {
-            return DynamicPricingMath.currentUnitPrice(ca.amount(), dec, e.dynamicPricing, sign,
-                    e.dynamicVolume, e.dynamicMarketMultiplier);
-        }
-        return DynamicPricingMath.totalAmount(ca.amount(), dec, e.dynamicPricing, sign,
-                e.dynamicVolume, units, 1, e.dynamicMarketMultiplier);
+        var rule = e.dynamicPricing != null && e.dynamicPricing.isActive() ? e.pricingRule() : null;
+        boolean floating = rule != null && rule.matches(isPaySide, ca.currencyId());
+        return ShopViewModel.amount(ca.amount(), dec, units, floating, e.dynamicPricing,
+                floating ? rule.sign(e.dynamicPricing) : 0, e.dynamicVolume, e.dynamicMarketMultiplier);
     }
 
     private Component dynamicMultiplierBadge(ClientShopEntry e) {
@@ -2309,7 +2293,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private void reindexEditedEntries() {
-        if (!data.editing || !editMode) {
+        if (!view.editingAllowed() || !editMode) {
             return;
         }
         for (int i = 0; i < data.entries.size(); i++) {
@@ -2852,7 +2836,8 @@ public class ShopScreen extends QShopScreen {
         ClientShopEntry e = data.entries.get(tradeIndex);
         if (!e.dynamicQuoteReady || e.uuid == null || e.uuid.isBlank()) return;
         int units = parseTradeInput(tradeUnitsBox == null ? TRADE_UNITS_DEFAULT : tradeUnitsBox.getValue());
-        QShopNetwork.sendToServer(new TradePacket(data.shopId, serverTabIndex(activeTab), serverIndex(tradeIndex), units, e.uuid));
+        QShopNetwork.sendToServer(new TradePacket(new TradeRequest(data.shopId, serverTabIndex(activeTab),
+                serverIndex(tradeIndex), units, e.uuid)));
         closeTrade();
     }
 
@@ -2931,13 +2916,7 @@ public class ShopScreen extends QShopScreen {
                 && e.rewardItems.isEmpty() && e.rewardCurrencies.isEmpty() && e.commands.isEmpty()) {
             return 0;
         }
-        int max = Integer.MAX_VALUE;
-        if (e.globalLimit > 0) {
-            max = Math.min(max, Math.max(0, e.globalLimit - e.usedGlobal));
-        }
-        if (e.playerLimit > 0) {
-            max = Math.min(max, Math.max(0, e.playerLimit - e.usedPlayer));
-        }
+        int max = ShopViewModel.limitCap(e.globalLimit, e.usedGlobal, e.playerLimit, e.usedPlayer);
         // 合并相同物品后再计算可支持次数,防止条目重复列同种物品导致高估
         for (ItemStack req : mergeTradeStacks(e.payItems)) {
             if (req.getCount() <= 0) {
@@ -2953,15 +2932,10 @@ public class ShopScreen extends QShopScreen {
             double balance = data.balances.getOrDefault(ce.getKey(), 0D);
             Currency cur = findCurrency(ce.getKey());
             int dec = cur == null ? (QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.MAX_DECIMALS : 0) : cur.decimals;
-            int byBalance;
-            if (e.dynamicPricing != null && e.dynamicPricing.isActive() && e.pricingRule().matches(true, ce.getKey())) {
-                int sign = e.pricingRule().sign(e.dynamicPricing);
-                byBalance = DynamicPricingMath.maxAffordableUnits(balance, ce.getValue(), dec,
-                        e.dynamicPricing, sign, e.dynamicVolume, 1, max, e.dynamicMarketMultiplier);
-            } else {
-                long plain = CurrencyMath.maxAffordableUnits(balance, ce.getValue());
-                byBalance = (int) Math.min(max, Math.min(plain, Integer.MAX_VALUE));
-            }
+            var rule = e.dynamicPricing != null && e.dynamicPricing.isActive() ? e.pricingRule() : null;
+            boolean floating = rule != null && rule.matches(true, ce.getKey());
+            int byBalance = ShopViewModel.affordableUnits(balance, ce.getValue(), dec, max, floating,
+                    e.dynamicPricing, floating ? rule.sign(e.dynamicPricing) : 0, e.dynamicVolume, e.dynamicMarketMultiplier);
             max = Math.min(max, byBalance);
         }
         return Math.max(0, max);

@@ -12,6 +12,21 @@ public final class QShopNetwork {
     // Protocol 6 adds one-way quote rules, market readiness, and the trade entry UUID.
     private static final String PROTOCOL_VERSION = "6";
 
+    // Bound by the physical-client lifecycle, before any play payload can be received.
+    private static volatile ClientReceivers clientReceivers;
+
+    public record ClientReceivers(java.util.function.Consumer<OpenShopPacket> openShop,
+                                  java.util.function.Consumer<SyncWalletPacket> syncWallet,
+                                  Runnable tradeSuccess) {}
+
+    public static void bindClientReceivers(ClientReceivers receivers) {
+        clientReceivers = java.util.Objects.requireNonNull(receivers);
+    }
+
+    static ClientReceivers clientReceivers() {
+        return java.util.Objects.requireNonNull(clientReceivers, "QShop client payload receivers have not been bound");
+    }
+
     private QShopNetwork() {
     }
 

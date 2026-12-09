@@ -26,6 +26,21 @@ public final class QShopNetwork {
 
     private static int nextId = 0;
 
+    // Bound by the physical-client lifecycle, before any play payload can be received.
+    private static volatile ClientReceivers clientReceivers;
+
+    public record ClientReceivers(java.util.function.Consumer<OpenShopPacket> openShop,
+                                  java.util.function.Consumer<SyncWalletPacket> syncWallet,
+                                  Runnable tradeSuccess) {}
+
+    public static void bindClientReceivers(ClientReceivers receivers) {
+        clientReceivers = java.util.Objects.requireNonNull(receivers);
+    }
+
+    static ClientReceivers clientReceivers() {
+        return java.util.Objects.requireNonNull(clientReceivers, "QShop client payload receivers have not been bound");
+    }
+
     private QShopNetwork() {
     }
 

@@ -150,7 +150,8 @@ sourceSets.main.java {
 
 def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',
     'com/qshop/shop/EntryIdentityChecks.java', 'com/qshop/verification/EntryPricingAcceptance.java',
-    'com/qshop/api/PricingGoldenFixtures.java']
+    'com/qshop/api/PricingGoldenFixtures.java',
+    'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java']
 sourceSets {
     pricingChecks {
         java.srcDirs = ['src/test/java', new File(qshopCommonDir, 'src/test/java'),
@@ -178,4 +179,10 @@ def goldenCheck = addPricingCheck('qshopPricingGolden', 'com.qshop.api.PricingGo
 goldenCheck.configure {
     args new File(qshopCommonDir, 'src/test/fixtures/pricing-v2.2.0.jsonl').absolutePath
 }
-tasks.named('check') { dependsOn engineCheck, entryCheck, goldenCheck }
+
+def protocol6Check = addPricingCheck('qshopProtocol6Fixtures', 'com.qshop.net.Protocol6Fixtures')
+protocol6Check.configure {
+    workingDir = new File(buildDir, 'protocol6-verification')
+    args projectDir.name, new File(qshopCommonDir, "src/test/fixtures/protocol6/" + projectDir.name + ".hex").absolutePath
+}
+tasks.named('check') { dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check }

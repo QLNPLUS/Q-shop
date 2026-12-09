@@ -1,7 +1,6 @@
 package com.qshop.net;
 
 import com.qshop.QShopMod;
-import com.qshop.client.ClientPacketHandler;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -24,7 +23,7 @@ public class TradeSuccessPacket implements CustomPacketPayload {
     }
 
     public void handle(IPayloadContext context) {
-        context.enqueueWork(ClientPacketHandler::tradeSuccess);
+        context.enqueueWork(() -> QShopNetwork.clientReceivers().tradeSuccess().run());
     }
 
     @Override

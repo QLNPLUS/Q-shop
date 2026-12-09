@@ -2,9 +2,9 @@ package com.qshop.net;
 
 import com.qshop.QShopMod;
 
-import com.qshop.client.ClientPacketHandler;
 import com.qshop.config.QShopCommonConfig;
 import com.qshop.currency.Currency;
+import com.qshop.network.ShopSnapshot;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -69,6 +69,30 @@ public class OpenShopPacket implements CustomPacketPayload {
         this.editing = editing;
         this.dataVersion = dataVersion;
         this.refresh = refresh;
+    }
+
+    /** State shared with the UI; native item stacks and editable fields stay in this adapter. */
+    public ShopSnapshot snapshot() {
+        List<ShopSnapshot.Tab> views = new ArrayList<>(tabs.size());
+        for (ClientTab tab : tabs) {
+            List<ShopSnapshot.Entry> entries = new ArrayList<>(tab.entries.size());
+            for (ClientShopEntry e : tab.entries) {
+                entries.add(new ShopSnapshot.Entry(e.serverIndex, e.uuid, e.displayName, e.description,
+                        e.requirementsMet, e.showWhenRequirementsNotMet, e.payItems.size(), e.rewardItems.size(),
+                        e.payCurrencies, e.rewardCurrencies, !e.commands.isEmpty(),
+                        e.globalLimit, e.playerLimit, e.usedGlobal, e.usedPlayer,
+                        new ShopSnapshot.Price(e.dynamicQuoteReady, e.dynamicVolume,
+                                e.dynamicMarketMultiplier, e.dynamicPriceHistory)));
+            }
+            views.add(new ShopSnapshot.Tab(tab.serverIndex, tab.uuid, tab.name, tab.description,
+                    tab.requirementsMet, tab.showWhenRequirementsNotMet, tab.hideWhenEmpty, entries));
+        }
+        List<ShopSnapshot.CurrencyView> currencyViews = currencies.stream()
+                .map(c -> new ShopSnapshot.CurrencyView(c.id, c.displayName, c.nameKey, c.color, c.symbol,
+                        c.symbolPosition == Currency.SymbolPosition.PREFIX, c.symbolSpace, c.decimals))
+                .toList();
+        return new ShopSnapshot(shopId, shopName, shopCurrency, views, balances, currencyViews, editing,
+                dataVersion, refresh);
     }
 
     public static void encode(OpenShopPacket p, RegistryFriendlyByteBuf buf) {
@@ -138,7 +162,7 @@ public class OpenShopPacket implements CustomPacketPayload {
     }
 
     public void handle(IPayloadContext context) {
-        context.enqueueWork(() -> ClientPacketHandler.openShop(this));
+        context.enqueueWork(() -> QShopNetwork.clientReceivers().openShop().accept(this));
     }
     @Override
     public CustomPacketPayload.Type<OpenShopPacket> type() {

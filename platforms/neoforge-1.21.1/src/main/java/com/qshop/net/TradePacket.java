@@ -1,6 +1,7 @@
 package com.qshop.net;
 
 import com.qshop.QShopMod;
+import com.qshop.network.TradeRequest;
 import com.qshop.shop.ShopManager;
 import com.qshop.trade.TradeService;
 import net.minecraft.network.FriendlyByteBuf;
@@ -29,52 +30,57 @@ public class TradePacket implements CustomPacketPayload {
     }
 
     public TradePacket(String shopId, int tabIndex, int entryIndex, int units, String entryUuid) {
-        this.shopId = shopId;
-        this.tabIndex = tabIndex;
-        this.entryIndex = entryIndex;
-        this.units = units;
-        this.entryUuid = entryUuid == null ? "" : entryUuid;
+        this(new TradeRequest(shopId, tabIndex, entryIndex, units, entryUuid));
+    }
+
+    public TradePacket(TradeRequest request) {
+        this.shopId = request.shopId();
+        this.tabIndex = request.tabIndex();
+        this.entryIndex = request.entryIndex();
+        this.units = request.units();
+        this.entryUuid = request.entryUuid();
+    }
+
+    private TradeRequest request() {
+        return new TradeRequest(shopId, tabIndex, entryIndex, units, entryUuid);
     }
 
     public static void encode(TradePacket p, FriendlyByteBuf buf) {
-        buf.writeUtf(p.shopId);
-        buf.writeInt(p.tabIndex);
-        buf.writeInt(p.entryIndex);
-        buf.writeInt(p.units);
-        buf.writeUtf(p.entryUuid);
+        TradeRequest request = p.request();
+        buf.writeUtf(request.shopId());
+        buf.writeInt(request.tabIndex());
+        buf.writeInt(request.entryIndex());
+        buf.writeInt(request.units());
+        buf.writeUtf(request.entryUuid());
     }
 
     public static TradePacket decode(FriendlyByteBuf buf) {
-        TradePacket p = new TradePacket();
-        p.shopId = buf.readUtf();
-        p.tabIndex = buf.readInt();
-        p.entryIndex = buf.readInt();
-        p.units = buf.readInt();
-        p.entryUuid = buf.readUtf();
-        return p;
+        return new TradePacket(new TradeRequest(
+                buf.readUtf(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readUtf()));
     }
 
     public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player)) return;
-            var shop = ShopManager.get(shopId);
+            TradeRequest request = request();
+            var shop = ShopManager.get(request.shopId());
             if (shop == null) {
-                player.sendSystemMessage(Component.translatable("qshop.msg.shop_missing", shopId));
+                player.sendSystemMessage(Component.translatable("qshop.msg.shop_missing", request.shopId()));
                 return;
             }
             // Keep the slot and ID in agreement; an invalid tab must not fall back to the first one.
-            boolean valid = !entryUuid.isBlank() && tabIndex >= 0 && tabIndex < shop.tabs.size();
+            boolean valid = request.hasTab(shop.tabs.size());
             if (valid) {
-                var entries = shop.tabs.get(tabIndex).entries;
-                valid = entryIndex >= 0 && entryIndex < entries.size()
-                        && entryUuid.equals(entries.get(entryIndex).uuid);
+                var entries = shop.tabs.get(request.tabIndex()).entries;
+                valid = request.hasEntryIndex(entries.size())
+                        && request.matchesEntry(entries.get(request.entryIndex()).uuid);
             }
             if (!valid) {
                 player.sendSystemMessage(Component.translatable("qshop.msg.trade_entry_changed"));
                 ShopManager.openShop(player, shop, true);
                 return;
             }
-            TradeService.trade(player, shop.id, tabIndex, entryIndex, units);
+            TradeService.trade(player, shop.id, request.tabIndex(), request.entryIndex(), request.units());
         });
     }
     @Override

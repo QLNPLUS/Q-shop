@@ -21,16 +21,13 @@ public final class QShopNetwork {
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION);
-        registrar.playToClient(OpenShopPacket.TYPE, OpenShopPacket.STREAM_CODEC,
-                (packet, context) -> packet.handle(context));
+        registrar.playToClient(OpenShopPacket.TYPE, OpenShopPacket.STREAM_CODEC);
         registrar.playToServer(TradePacket.TYPE, TradePacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));
         registrar.playToServer(EditShopPacket.TYPE, EditShopPacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));
-        registrar.playToClient(SyncWalletPacket.TYPE, SyncWalletPacket.STREAM_CODEC,
-                (packet, context) -> packet.handle(context));
-        registrar.playToClient(TradeSuccessPacket.TYPE, TradeSuccessPacket.STREAM_CODEC,
-                (packet, context) -> packet.handle(context));
+        registrar.playToClient(SyncWalletPacket.TYPE, SyncWalletPacket.STREAM_CODEC);
+        registrar.playToClient(TradeSuccessPacket.TYPE, TradeSuccessPacket.STREAM_CODEC);
         registrar.playToServer(AddEntryPacket.TYPE, AddEntryPacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));
         registrar.playToServer(RemoveEntryPacket.TYPE, RemoveEntryPacket.STREAM_CODEC,

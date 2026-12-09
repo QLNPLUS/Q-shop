@@ -99,8 +99,8 @@ jobs:
           mkdir -p "$output"
           bash ./gradlew --no-daemon --console=plain \
             -I "$GITHUB_WORKSPACE/.github/scripts/qshop-native-persistence.init.gradle" \
-            check build qshopNativePersistenceFixture 2>&1 | tee "$output/build-check.log"
-      - name: Verify target JAR, shared asset bytes, code and prices
+            check build qshopNativePersistenceFixture qshopProtocol6Fixtures 2>&1 | tee "$output/build-check.log"
+      - name: Verify target JAR, shared assets, persistence and frozen protocol checks
         env:
           TARGET: ${{ matrix.target }}
         shell: bash
