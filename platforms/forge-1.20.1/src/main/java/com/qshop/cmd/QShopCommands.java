@@ -261,8 +261,11 @@ public final class QShopCommands {
             ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.currency_give",
                     player.getGameProfile().getName(), CurrencyRegistry.format(amount), CurrencyRegistry.displayNameComponent(currency)), true);
         } else {
-            CurrencyService.INSTANCE.withdraw(player, currency, amount,
-                    CurrencyService.SOURCE_COMMAND, null, trigger);
+            if (!CurrencyService.INSTANCE.withdraw(player, currency, amount,
+                    CurrencyService.SOURCE_COMMAND, null, trigger)) {
+                ctx.getSource().sendFailure(Component.translatable("qshop.msg.not_enough_currency"));
+                return 0;
+            }
             ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.currency_take",
                     player.getGameProfile().getName(), CurrencyRegistry.format(amount), CurrencyRegistry.displayNameComponent(currency)), true);
         }
