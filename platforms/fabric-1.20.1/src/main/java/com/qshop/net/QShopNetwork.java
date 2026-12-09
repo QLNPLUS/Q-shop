@@ -2,6 +2,7 @@ package com.qshop.net;
 
 import com.qshop.QShopMod;
 import com.qshop.api.CurrencyService;
+import com.qshop.net.jei.JeiCatalogNetwork;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.S2CPlayChannelEvents;
@@ -85,6 +86,7 @@ public final class QShopNetwork {
         ServerLoginConnectionEvents.DISCONNECT.register((handler, server) -> PENDING_LOGINS.remove(handler));
 
         SERVERBOUND.forEach(QShopNetwork::registerServerbound);
+        JeiCatalogNetwork.register();
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (isCurrent(handler) && WALLET_READY.joined(handler,
                     ServerPlayNetworking.canSend(handler.player, SYNC_WALLET.id()))) {

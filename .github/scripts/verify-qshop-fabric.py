@@ -34,7 +34,16 @@ PINS = {
 }
 FORBIDDEN_OLD_METADATA = frozenset(("META-INF/mods.toml", "META-INF/neoforge.mods.toml", "kubejs.plugins.txt"))
 FOREIGN_PACKAGE_PREFIXES = ("net/minecraft/", "net/fabricmc/", "net/minecraftforge/", "net/neoforged/")
+JEI_PLUGIN = "com.qshop.compat.jei.QShopJeiPlugin"
+JEI_VERSION = "15.20.0.129"
+JEI_ASSETS = frozenset((
+    "assets/qshop/textures/gui/jei_offer.png",
+    "assets/qshop_jei/lang/en_us.json",
+    "assets/qshop_jei/lang/zh_cn.json",
+))
 TEST_CLASSES = (
+    "com/qshop/jei/JeiPolicyChecks", "com/qshop/net/jei/JeiCatalogServerAcceptance",
+    "com/qshop/shop/JeiJsonChecks",
     "com/qshop/api/RandomMarketEngineTest", "com/qshop/api/PricingGoldenFixtures",
     "com/qshop/net/FabricProtocolFixtures", "com/qshop/net/Protocol6Fixtures",
     "com/qshop/net/Protocol6Target", "com/qshop/trade/FabricServerAcceptance",
@@ -76,15 +85,22 @@ def inputs(manifest):
     }
     require(config["lockedGradleProperties"] == properties, "Fabric Gradle property pins disagree")
     meta = config["metadata"]
+    entrypoint_keys = {"main", "client"}
+    jei = config.get("optionalJei")
+    if jei is not None:
+        entrypoint_keys.add("jei_mod_plugin")
+        require(jei["version"] == JEI_VERSION and frozenset(jei["assets"]) == JEI_ASSETS
+                and len(jei["assets"]) == len(JEI_ASSETS)
+                and meta["entrypoints"].get("jei_mod_plugin") == JEI_PLUGIN, "Wrong optional JEI contract")
     require(set(meta["depends"]) == set(REQUIRED_METADATA)
             and meta["depends"]["minecraft"] == PINS["minecraft"]
             and meta["depends"]["java"] == ">=17"
             and meta["depends"]["fabricloader"] == ">=0.16.14"
             and meta["depends"]["fabric-api"] == ">=0.92.12"
-            and set(meta["entrypoints"]) == {"main", "client"}
+            and set(meta["entrypoints"]) == entrypoint_keys
             and all(re.fullmatch(r"com\.qshop(?:\.[A-Za-z_][A-Za-z0-9_]*)+", name)
                     for name in meta["entrypoints"].values())
-            and len(set(meta["entrypoints"].values())) == 2, "Unexpected Fabric metadata contract")
+            and len(set(meta["entrypoints"].values())) == len(entrypoint_keys), "Unexpected Fabric metadata contract")
     tests = config["automatedTests"]
     require(isinstance(tests, list) and len(tests) >= 3
             and all(isinstance(t, str) and t.strip() == t and t for t in tests)
@@ -116,10 +132,14 @@ def check_toolchain(root, platform, config):
     require(re.search(r"""(?m)^\s*id\s+['"]fabric-loom['"]\s+version\s+['"]"""
                       + re.escape(build["loom"]) + r"""['"]\s*$""", gradle),
             "Fabric Loom version must be pinned in the target build")
+    if config.get("optionalJei") is not None:
+        require(re.search(r"(?m)^\s*def jeiVersion = '" + re.escape(JEI_VERSION) + r"'\s*$", gradle)
+                and "modCompileOnly " in gradle and "jei-1.20.1-fabric-api" in gradle,
+                "Fabric JEI must use the pinned optional build API")
     return java_version.splitlines()
 
 
-def archive_contract(jar, config, assets, shared_classes):
+def archive_contract(jar, config, assets, shared_classes, jei_assets):
     with zipfile.ZipFile(jar) as bundle:
         entries = bundle.infolist()
         names = set(bundle.namelist())
@@ -142,7 +162,7 @@ def archive_contract(jar, config, assets, shared_classes):
                 "Wrong Fabric mod id/version/environment")
         require(metadata["depends"] == pinned["depends"], "Fabric dependency declarations changed")
         require(metadata["entrypoints"] == {k: [v] for k, v in pinned["entrypoints"].items()},
-                "Wrong main/client Fabric entrypoints")
+                "Wrong Fabric main/client/optional plugin entrypoints")
         for entry in pinned["entrypoints"].values():
             require(entry.replace(".", "/") + ".class" in names, f"Missing Fabric entrypoint class: {entry}")
         require(shared_classes <= names, f"Missing shared classes: {sorted(shared_classes - names)}")
@@ -154,6 +174,18 @@ def archive_contract(jar, config, assets, shared_classes):
                 "Fabric artifact contains a test fixture class")
         for asset, source in assets.items():
             require(asset in names and bundle.read(asset) == source.read_bytes(), f"Wrong shared asset: {asset}")
+        require(not set(jei_assets) & set(assets), "Fabric JEI shadows a shared path")
+        for asset, source in jei_assets.items():
+            require(asset in names and bundle.read(asset) == source.read_bytes(), f"Wrong Fabric JEI asset: {asset}")
+        require(set(name for name in names if name.startswith("assets/qshop_jei/") and not name.endswith("/"))
+                == {name for name in jei_assets if name.startswith("assets/qshop_jei/")},
+                "Unexpected Fabric JEI localization overlay")
+        if jei_assets:
+            for locale in ("en_us", "zh_cn"):
+                name = f"assets/qshop_jei/lang/{locale}.json"
+                text = json_loads(bundle.read(name).decode("utf-8"))
+                require(len(text) == 18 and all(key.startswith("qshop.jei.") and isinstance(value, str) and value
+                                               for key, value in text.items()), f"Wrong JEI locale overlay: {locale}")
         for raw in metadata.get("mixins", ()):
             mixin = raw if isinstance(raw, str) else raw["config"]
             require(mixin in names and mixin.endswith(".json"), f"Missing declared mixin configuration: {mixin}")
@@ -214,7 +246,11 @@ def verify(root, config, shared, args):
 
     jar = inside(root, f"{PLATFORM_PATH}/build/libs/{PINS['jar']}")
     require(jar.is_file() and jar.stat().st_size < 32 * 1024 * 1024, "Missing or unexpected remapped Fabric JAR")
-    count = archive_contract(jar, config, assets, shared_classes)
+    jei_assets = {
+        name: inside(root, f"{PLATFORM_PATH}/src/jei/resources/{name}")
+        for name in config.get("optionalJei", {}).get("assets", ())
+    }
+    count = archive_contract(jar, config, assets, shared_classes, jei_assets)
     SHARED["confirm_source"](root, args.source_sha, True)
     evidence = inside(root, args.evidence.absolute().relative_to(root))
     require(evidence.is_relative_to(root / "build") and evidence != root / "build",
@@ -230,6 +266,7 @@ def verify(root, config, shared, args):
         "classCount": count,
         "fabricProtocolChecks": wire_checks,
         "sharedAssetsVerified": len(assets),
+        "optionalJeiAssetsVerified": len(jei_assets),
         "sharedClassesVerified": len(shared_classes),
         "scope": "Fabric alpha build/remapped package and automated markers; no runtime or release claim.",
     }

@@ -1,5 +1,6 @@
 package com.qshop.shop;
 
+import com.qshop.jei.JeiPolicy;
 import com.qshop.api.CurrencyMath;
 import net.minecraft.world.item.ItemStack;
 
@@ -19,6 +20,8 @@ import java.util.List;
  * {@link #effectiveRewardItems()}、{@link #effectiveRewardCurrencies()}。</p>
  */
 public class ShopEntry {
+    /** Configured JEI mode; visibility still depends on the server and ancestor policy. */
+    public JeiPolicy.Mode jeiMode = JeiPolicy.Mode.INHERIT;
 
     /** 稳定唯一标识(JSON 缺失时自动生成;复制条目时生成新 uuid)。限购计数仍按位置键记录。 */
     public String uuid = "";
@@ -399,6 +402,7 @@ public class ShopEntry {
     /** 深拷贝(右键菜单"复制"用;生成新 uuid,避免与源条目混淆) */
     public ShopEntry copy() {
         ShopEntry c = new ShopEntry();
+        c.jeiMode = jeiMode;
         c.uuid = java.util.UUID.randomUUID().toString();
         c.type = type;
         c.displayName = displayName;

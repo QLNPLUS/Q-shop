@@ -33,10 +33,22 @@
     },
     "entrypoints": {
       "main": "com.qshop.QShopMod",
-      "client": "com.qshop.client.QShopClient"
+      "client": "com.qshop.client.QShopClient",
+      "jei_mod_plugin": "com.qshop.compat.jei.QShopJeiPlugin"
     }
   },
+  "optionalJei": {
+    "version": "15.20.0.129",
+    "assets": [
+      "assets/qshop/textures/gui/jei_offer.png",
+      "assets/qshop_jei/lang/en_us.json",
+      "assets/qshop_jei/lang/zh_cn.json"
+    ]
+  },
   "automatedTests": [
+    "JeiPolicyChecks: 1257 checks passed",
+    "JeiJsonChecks: 34 checks passed",
+    "JEI catalog server acceptance passed: 46 checks",
     "RandomMarketEngineTest: 170 checks passed",
     "PricingGoldenFixtures: 11 scenarios, 53 observations passed",
     "TradePlannerTest: 87 checks passed",

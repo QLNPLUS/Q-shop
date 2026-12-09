@@ -1,5 +1,7 @@
 package com.qshop.config;
 
+import com.qshop.jei.JeiPolicy;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -27,6 +29,7 @@ public final class QShopCommonConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Logger LOGGER = Logger.getLogger("QShop");
     private static volatile JsonObject values = defaults();
+    private static volatile boolean validForJei;
     private static Path file;
     private static boolean writable;
 
@@ -36,6 +39,7 @@ public final class QShopCommonConfig {
     public static synchronized void load(Path configDir) {
         file = configDir.resolve(FILE_NAME);
         writable = false;
+        validForJei = false;
         values = defaults();
         try {
             Files.createDirectories(configDir);
@@ -53,6 +57,7 @@ public final class QShopCommonConfig {
                 }
             }
             writable = true;
+            validForJei = true;
         } catch (IOException | RuntimeException ex) {
             LOGGER.log(Level.WARNING, "Using QShop defaults; the existing Fabric config will not be rewritten", ex);
         }
@@ -107,6 +112,7 @@ public final class QShopCommonConfig {
                 {
                   "server": {
                     "messages": { "showTradeMessages": true, "tradeMessagesInActionBar": false },
+                    "jei": { "enabled": true, "defaultMode": "READ_ONLY" },
                     "inventory": { "allowOverflowPurchases": false },
                     "limitReset": { "worldTime": 18000 },
                     "currency": { "enableDecimalCurrency": false },
@@ -176,6 +182,28 @@ public final class QShopCommonConfig {
             } catch (NumberFormatException ignored) {}
         }
         return fallback;
+    }
+
+    /** Missing legacy keys default to read-only; malformed explicit policy fails closed. */
+    public static boolean jeiEnabled() {
+        if (!validForJei) return false;
+        JsonElement group = read("server", "jei");
+        if (group == null) return true;
+        if (!group.isJsonObject()) return false;
+        JsonElement enabled = group.getAsJsonObject().get("enabled");
+        return enabled == null || (enabled.isJsonPrimitive() && enabled.getAsJsonPrimitive().isBoolean()
+                && enabled.getAsBoolean());
+    }
+
+    public static JeiPolicy.Mode jeiDefaultMode() {
+        JsonElement group = read("server", "jei");
+        if (group == null) return JeiPolicy.Mode.READ_ONLY;
+        if (!group.isJsonObject()) return JeiPolicy.Mode.HIDDEN;
+        JsonElement configured = group.getAsJsonObject().get("defaultMode");
+        if (configured == null) return JeiPolicy.Mode.READ_ONLY;
+        if (!configured.isJsonPrimitive() || !configured.getAsJsonPrimitive().isString()) return JeiPolicy.Mode.HIDDEN;
+        JeiPolicy.Mode mode = JeiPolicy.Mode.fromName(configured.getAsString());
+        return mode == JeiPolicy.Mode.INHERIT ? JeiPolicy.Mode.HIDDEN : mode;
     }
 
     public static boolean loseCurrencyOnDeath() { return bool(false, "server", "death", "loseCurrencyOnDeath"); }

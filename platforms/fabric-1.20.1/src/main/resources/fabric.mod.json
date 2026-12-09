@@ -9,7 +9,8 @@
   "environment": "*",
   "entrypoints": {
     "main": ["com.qshop.QShopMod"],
-    "client": ["com.qshop.client.QShopClient"]
+    "client": ["com.qshop.client.QShopClient"],
+    "jei_mod_plugin": ["com.qshop.compat.jei.QShopJeiPlugin"]
   },
   "depends": {
     "fabricloader": ">=0.16.14",

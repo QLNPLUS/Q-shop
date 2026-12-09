@@ -2,8 +2,11 @@ package com.qshop.client;
 
 import com.qshop.net.OpenShopPacket;
 import com.qshop.net.SyncWalletPacket;
+import com.qshop.net.jei.StableEntryRef;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+
+import java.util.function.Predicate;
 
 /**
  * 客户端数据包处理入口(仅在客户端加载)。
@@ -17,6 +20,18 @@ public final class ClientPacketHandler {
         Minecraft mc = Minecraft.getInstance();
         Screen current = mc.screen;
         if (current instanceof ShopScreen old && old.view.sameShop(pkt.shopId)) {
+            StableEntryRef focus = old.jeiFocus();
+            if (focus != null) {
+                old.interruptForDataRefresh();
+                if (pkt.refresh) {
+                    ShopScreen narrowed = ShopScreen.fromJeiFocus(pkt, focus, false);
+                    if (narrowed == null) old.onClose();
+                    else mc.setScreen(narrowed);
+                } else {
+                    mc.setScreen(new ShopScreen(pkt));
+                }
+                return;
+            }
             // 数据刷新会使交易条目的索引/物品失效，先打断旧交易窗再替换界面。
             old.interruptForDataRefresh();
             // 保留滚动/编辑模式/tab 状态;服务端刷新时交易窗口已经被打断
@@ -29,6 +44,24 @@ public final class ClientPacketHandler {
         }
     }
 
+    /** Applies a correlated JEI response through the same native shop and trade-preview screen. */
+    public static boolean openJeiFocus(OpenShopPacket packet, StableEntryRef focus) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || packet.refresh) return false;
+        ShopScreen shop = ShopScreen.fromJeiFocus(packet, focus, true);
+        if (shop == null) return false;
+        mc.setScreen(shop);
+        return true;
+    }
+
+    /** Applies real optional-catalog revocation only to a view that was entered through JEI. */
+    public static void closeInvalidJeiFocus(Predicate<StableEntryRef> allowed) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof ShopScreen screen && screen.jeiFocus() != null && !allowed.test(screen.jeiFocus())) {
+            screen.interruptForDataRefresh();
+            screen.onClose();
+        }
+    }
     public static void syncWallet(SyncWalletPacket pkt) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof ShopScreen screen) {

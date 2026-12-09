@@ -14,6 +14,8 @@ import com.qshop.trade.DynamicPricingService;
 import com.qshop.trade.RequirementCheck;
 import com.qshop.net.OpenShopPacket;
 import com.qshop.net.QShopNetwork;
+import com.qshop.net.jei.JeiCatalogService;
+import com.qshop.net.jei.StableEntryRef;
 import com.qshop.wallet.IWallet;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
@@ -427,19 +429,33 @@ public final class ShopManager {
 
     /** 向在线客户端推送商店变化；客户端只会应用当前打开该商店的刷新包。 */
     public static void openShop(ServerPlayer player, Shop shop, boolean refresh) {
-        if (player == null || shop == null) {
-            return;
-        }
+        OpenShopPacket packet = buildShopView(player, shop, refresh, null);
+        if (packet != null) QShopNetwork.sendToPlayer(player, packet);
+    }
+
+    /**
+     * Prepare the canonical ordinary shop screen focused on the one authorized JEI offer.
+     * This never sends an unsolicited primary-channel open and never enables editing.
+     */
+    public static OpenShopPacket openShopFromJei(ServerPlayer player, Shop shop, StableEntryRef focus) {
+        if (!JeiCatalogService.mayOpen(player, shop, focus)) return null;
+        return buildShopView(player, shop, false, focus);
+    }
+
+    private static OpenShopPacket buildShopView(ServerPlayer player, Shop shop, boolean refresh,
+                                                StableEntryRef focus) {
+        if (player == null || shop == null) return null;
         IWallet wallet = CurrencyService.INSTANCE.getWallet(player);
         Map<String, Double> balances = wallet == null ? new HashMap<>() : wallet.snapshot();
         QShopSavedData data = null;
-        shop.ensureTabs();
-        boolean editing = player.hasPermissions(2) && player.isCreative();
+        if (focus == null) shop.ensureTabs();
+        final boolean editing = focus == null && player.hasPermissions(2) && player.isCreative();
         List<ClientTab> tabs = new ArrayList<>();
         for (int ti = 0; ti < shop.tabs.size(); ti++) {
             ShopTab tab = shop.tabs.get(ti);
+            if (focus != null && !focus.tabUuid().toString().equalsIgnoreCase(tab.uuid)) continue;
             boolean tabMet = RequirementCheck.satisfied(player, tab);
-            if (!tabMet && !editing && !tab.showWhenRequirementsNotMet) {
+            if (!tabMet && (focus != null || (!editing && !tab.showWhenRequirementsNotMet))) {
                 // 子商店的任务/阶段要求未满足且未开启显示:非编辑玩家看不到该子商店
                 continue;
             }
@@ -449,16 +465,19 @@ public final class ShopManager {
             ct.showWhenRequirementsNotMet = tab.showWhenRequirementsNotMet;
             ct.hideWhenEmpty = tab.hideWhenEmpty;
             ct.uuid = tab.uuid == null ? "" : tab.uuid;
-            ct.name = tab.name;
-            ct.description = tab.description == null ? "" : tab.description;
-            ct.icon = tab.icon.copy();
-            ct.requiredQuests.addAll(tab.requiredQuests);
-            ct.requiredStages.addAll(tab.requiredStages);
-            ct.requiredStageDescriptions.addAll(tab.requiredStageDescriptions);
+            ct.name = focus == null ? tab.name : JeiCatalogService.safeLabel(tab.name);
+            ct.description = focus != null || tab.description == null ? "" : tab.description;
+            ct.icon = focus == null ? tab.icon.copy() : cosmeticIcon(tab.icon);
+            if (focus == null) {
+                ct.requiredQuests.addAll(tab.requiredQuests);
+                ct.requiredStages.addAll(tab.requiredStages);
+                ct.requiredStageDescriptions.addAll(tab.requiredStageDescriptions);
+            }
             for (int i = 0; i < tab.entries.size(); i++) {
                 ShopEntry e = tab.entries.get(i);
+                if (focus != null && !focus.entryUuid().toString().equalsIgnoreCase(e.uuid)) continue;
                 boolean requirementsMet = RequirementCheck.satisfied(player, e);
-                if (!requirementsMet && !editing && !e.showWhenRequirementsNotMet) {
+                if (!requirementsMet && (focus != null || (!editing && !e.showWhenRequirementsNotMet))) {
                     continue;
                 }
                 int usedGlobal = 0;
@@ -495,18 +514,44 @@ public final class ShopManager {
                 ClientShopEntry clientEntry = ClientShopEntry.from(e, i, requirementsMet, usedGlobal, usedPlayer,
                         quote.volume(), quote.multiplier(), priceHistory);
                 clientEntry.dynamicQuoteReady = quote.ready();
+                if (focus != null) {
+                    clientEntry.displayName = JeiCatalogService.safeLabel(clientEntry.displayName);
+                    clientEntry.description = "";
+                    clientEntry.displayItem = cosmeticIcon(clientEntry.displayItem);
+                    clientEntry.commands.clear();
+                    clientEntry.requiredQuests.clear();
+                    clientEntry.requiredStages.clear();
+                    clientEntry.requiredStageDescriptions.clear();
+                }
                 ct.entries.add(clientEntry);
             }
             tabs.add(ct);
         }
+        // The limit rule above is the exact native normal-view visibility rule:
+        // a reached positive limit hides the target. Currency or item shortage does not.
+        if (focus != null && (tabs.size() != 1 || tabs.get(0).entries.size() != 1)) return null;
         List<Currency> currencies = CurrencyRegistry.all();
-        ItemStack icon = shop.icon;
+        ItemStack icon = focus == null ? shop.icon : cosmeticIcon(shop.icon);
         String displayCurrency = shop.currency == null || shop.currency.isEmpty()
                 ? (CurrencyRegistry.firstId() == null ? "" : CurrencyRegistry.firstId())
                 : shop.currency;
-        QShopNetwork.sendToPlayer(player, new OpenShopPacket(
-                shop.id, shop.displayNameOrKey(), displayCurrency, icon, tabs, balances, currencies, editing,
-                shop.dataVersion, refresh));
+        String shopName = shop.displayNameOrKey();
+        if (focus != null) {
+            shopName = JeiCatalogService.safeLabel(shopName);
+            var visible = tabs.get(0).entries.get(0);
+            java.util.Set<String> relevant = new java.util.LinkedHashSet<>();
+            visible.payCurrencies.forEach(c -> relevant.add(c.currencyId()));
+            visible.rewardCurrencies.forEach(c -> relevant.add(c.currencyId()));
+            balances.keySet().retainAll(relevant);
+            currencies = currencies.stream().filter(c -> relevant.contains(c.id)).toList();
+            if (!relevant.contains(displayCurrency)) displayCurrency = relevant.stream().findFirst().orElse("");
+        }
+        return new OpenShopPacket(shop.id, shopName, displayCurrency, icon, tabs, balances,
+                currencies, editing, shop.dataVersion, refresh);
+    }
+
+    private static ItemStack cosmeticIcon(ItemStack original) {
+        return original == null || original.isEmpty() ? ItemStack.EMPTY : new ItemStack(original.getItem());
     }
 
     /** 将一个已保存的商店变化主动推送给所有在线玩家。 */

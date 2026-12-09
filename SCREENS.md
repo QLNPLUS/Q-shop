@@ -22,6 +22,11 @@
 
 > 界面反馈请写明是新增还是编辑，以及具体页签和加载器。示例：NeoForge 26.1.2 的 `TRADE_SETTINGS` → Limits → 随机市场周期。
 
+### 可选 JEI 配方页（Fabric 1.20.1）
+
+`JEI_QSHOP_OFFER` 由 JEI 自己渲染，对应 Fabric 的 `compat/jei/JeiTradeCategory.java`，不是 QShop 的 F8 调试界面。
+真实物品可按 JEI 的 R／U 查找；货币和动态基础价仅供参考。服务器允许时可打开真实的 `TRADE_POPUP`，不会直接成交。
+
 ### 全局共享控件（改它们会同时影响所有界面）
 
 说"按钮文字"、"勾选框"、"滑块"这类问题时，命中的是下面这几个类，会一次性影响上表**全部**界面：

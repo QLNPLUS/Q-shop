@@ -24,6 +24,7 @@ public final class QShopClient implements ClientModInitializer {
         receive(QShopNetwork.OPEN_SHOP, ClientPacketHandler::openShop);
         receive(QShopNetwork.SYNC_WALLET, ClientPacketHandler::syncWallet);
         receive(QShopNetwork.TRADE_SUCCESS, packet -> ClientPacketHandler.tradeSuccess());
+        JeiCatalogClientTransport.init();
     }
 
     private static <T> void receive(QShopNetwork.Payload<T> payload, Consumer<T> handler) {

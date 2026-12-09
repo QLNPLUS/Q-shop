@@ -1,6 +1,7 @@
 package com.qshop.client;
 
 import com.qshop.api.CurrencyMath;
+import com.qshop.net.jei.StableEntryRef;
 import com.qshop.api.DynamicPricingMath;
 import com.qshop.currency.Currency;
 import com.qshop.currency.CurrencyDisplays;
@@ -42,6 +43,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.Set;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -93,6 +97,8 @@ public class ShopScreen extends QShopScreen {
 
     int activeTab = 0;
     private int requestedServerTab = 0;
+    private ClientShopEntry initialJeiEntry;
+    private StableEntryRef jeiFocus;
 
     private int left;
     private int top;
@@ -216,6 +222,72 @@ public class ShopScreen extends QShopScreen {
         this.requestedServerTab = view.initialServerTab(rememberedTabUuids.get(data.shopId));
     }
 
+    // JEI can only display an already-authorized native snapshot. Refuse ambiguous or filtered UUIDs.
+    static ShopScreen fromJeiFocus(OpenShopPacket data, StableEntryRef focus, boolean preview) {
+        if (!focus.shopId().equals(data.shopId)) return null;
+        ClientTab targetTab = null;
+        for (ClientTab tab : data.tabs) {
+            if (!matchesUuid(focus.tabUuid(), tab.uuid)) continue;
+            if (targetTab != null) return null;
+            targetTab = tab;
+        }
+        if (targetTab == null || targetTab.serverIndex < 0 || !targetTab.requirementsMet) return null;
+        ClientShopEntry targetEntry = null;
+        for (ClientShopEntry entry : targetTab.entries) {
+            if (!matchesUuid(focus.entryUuid(), entry.uuid)) continue;
+            if (targetEntry != null) return null;
+            targetEntry = entry;
+        }
+        if (targetEntry == null || targetEntry.serverIndex < 0 || !targetEntry.requirementsMet
+                || targetEntry.type == ShopEntryType.COMMAND || !targetEntry.commands.isEmpty()
+                || entryLimitReached(targetEntry)) return null;
+
+        // A primary refresh can contain the entire ordinary shop, possibly with admin editing.
+        // Keep a JEI-initiated session on the one authorized row. Only an explicit ordinary
+        // open may switch to the full shop, and a refresh never opens another trade modal.
+        ClientTab tab = new ClientTab();
+        tab.serverIndex = targetTab.serverIndex;
+        tab.uuid = targetTab.uuid;
+        tab.name = targetTab.name;
+        tab.icon = jeiIcon(targetTab.icon);
+        targetEntry.description = "";
+        targetEntry.displayItem = jeiIcon(targetEntry.displayItem);
+        targetEntry.requiredQuests.clear();
+        targetEntry.requiredStages.clear();
+        targetEntry.requiredStageDescriptions.clear();
+        tab.entries.add(targetEntry);
+
+        Set<String> visibleCurrencies = new LinkedHashSet<>();
+        targetEntry.payCurrencies.forEach(amount -> visibleCurrencies.add(amount.currencyId()));
+        targetEntry.rewardCurrencies.forEach(amount -> visibleCurrencies.add(amount.currencyId()));
+        Map<String, Double> balances = new HashMap<>();
+        for (String id : visibleCurrencies) {
+            if (data.balances.containsKey(id)) balances.put(id, data.balances.get(id));
+        }
+        String currency = visibleCurrencies.contains(data.shopCurrency)
+                ? data.shopCurrency : visibleCurrencies.stream().findFirst().orElse("");
+        OpenShopPacket narrow = new OpenShopPacket(data.shopId, data.shopName, currency, jeiIcon(data.icon),
+                List.of(tab), balances, data.currencies.stream().filter(c -> visibleCurrencies.contains(c.id)).toList(),
+                false, data.dataVersion, false);
+        ShopScreen screen = new ShopScreen(narrow);
+        screen.jeiFocus = focus;
+        screen.requestedServerTab = tab.serverIndex;
+        if (preview) screen.initialJeiEntry = targetEntry;
+        return screen;
+    }
+
+    StableEntryRef jeiFocus() {
+        return jeiFocus;
+    }
+
+    private static ItemStack jeiIcon(ItemStack original) {
+        return original == null || original.isEmpty() ? ItemStack.EMPTY : new ItemStack(original.getItem());
+    }
+
+    private static boolean matchesUuid(UUID expected, String candidate) {
+        if (expected == null || candidate == null || candidate.length() != 36) return false;
+        return expected.toString().equalsIgnoreCase(candidate);
+    }
     public ShopScreen(OpenShopPacket data, int scroll, boolean editMode) {
         this(data);
         this.scroll = Math.max(0, scroll);
@@ -255,6 +327,20 @@ public class ShopScreen extends QShopScreen {
         tabScrollAnim = tabScroll;
 
         layout();
+        if (initialJeiEntry != null) {
+            ClientShopEntry target = initialJeiEntry;
+            initialJeiEntry = null; // Screen resize/re-init must not re-open the preview.
+            int entryIndex = data.entries.indexOf(target);
+            if (entryIndex >= 0) {
+                for (PlacedCell cell : placedCells) {
+                    if (cell.entryIndex() != entryIndex) continue;
+                    scroll = Mth.clamp(cell.row() * stepY, 0, maxScroll());
+                    scrollAnim = scroll;
+                    break;
+                }
+                openTrade(entryIndex);
+            }
+        }
     }
 
     private void configureLayout() {
