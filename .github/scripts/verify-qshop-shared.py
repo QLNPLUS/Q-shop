@@ -14,6 +14,8 @@ import zipfile
 
 BASELINE = run_path(str(Path(__file__).with_name("verify-qshop-baseline.py")))
 require, run, sha = (BASELINE[n] for n in ("require", "run", "sha"))
+P2_PLANNER_TEST = "common/src/test/java/com/qshop/trade/core/TradePlannerTest.java"
+P2_PLANNER_CLASS = "com.qshop.trade.core.TradePlannerTest"
 TARGET_PATHS = {
     "forge120": "platforms/forge-1.20.1",
     "neo121": "platforms/neoforge-1.21.1",
@@ -49,13 +51,26 @@ def inputs(path):
     require(Path(run(root, "git", "rev-parse", "--show-toplevel").strip()).resolve() == root,
             "Manifest must be inside the exact checked-out repository")
     config = json.loads(path.read_text(encoding="utf-8"))
-    require(config["schemaVersion"] == 1 and config["mode"] == "local-trial-check-only" and
-            config["distribution"] == "disabled", "Not the local trial check-only manifest")
+    require(type(config["schemaVersion"]) is int and config["schemaVersion"] in (1, 2) and
+            config["mode"] == "local-trial-check-only" and config["distribution"] == "disabled",
+            "Not the local trial check-only manifest")
     require({t["id"]: t["path"] for t in config["targets"]} == TARGET_PATHS and
             len(config["targets"]) == 3, "Unexpected trial matrix paths")
-    require(config["shared"]["pureJavaRelease"] == 17, "P1 shared Java release must be 17")
+    shared = config["shared"]
+    require(shared["pureJavaRelease"] == 17, "Standalone common Java release must be 17")
     for key in ("java", "platformCompatibilityJava", "assets", "pureEngineTest", "goldenRunner", "goldenFixture"):
-        inside(root, config["shared"][key])
+        inside(root, shared[key])
+    if config["schemaVersion"] == 2:
+        expected = shared["pureJavaSources"]
+        require(config["trialPhase"] == "P2" and shared["purePlannerTest"] == P2_PLANNER_TEST,
+                "Expected the P2 check-only planner contract")
+        require(isinstance(expected, list) and all(isinstance(p, str) for p in expected) and
+                len(expected) == len(set(expected)) == shared["pureJavaSourceCount"],
+                "Expected one manifest entry for every P2 pure source")
+        require(inside(root, config["previousValidation"]).is_file(), "Missing previous validation")
+        minimum = shared["plannerMinimumChecks"]
+        require(type(minimum) is int and minimum > 0, "Invalid P2 planner check floor")
+        inside(root, shared["purePlannerTest"])
     baseline = BASELINE["manifest_at"](inside(root, config["baselineManifest"]))
     by_id = {target["id"]: target for target in baseline["targets"]}
     return root, config, baseline, by_id
@@ -83,38 +98,61 @@ def confirm_source(root, expected_sha, require_retired_root):
     return legacy
 
 
-def check_common(root, config, evidence):
+def shared_java(root, config, key, count_key):
     common = config["shared"]
-    source = inside(root, common["java"])
-    java_files = sorted(p for p in listed_files(source) if p.suffix == ".java")
-    require(len(java_files) == common["pureJavaSourceCount"] and common["pureJavaRelease"] == 17,
-            "Common Java 17 source count differs from the approved P1 slice")
-    require(not any("EntryPricingRule.java" == p.name for p in java_files),
+    folder = inside(root, common[key])
+    files = {path.relative_to(folder).as_posix(): path for path in listed_files(folder)
+             if path.suffix == ".java"}
+    require(len(files) == common[count_key], "Shared Java layer size differs: " + str(folder))
+    if config["schemaVersion"] == 2 and key == "java":
+        expected = set(common["pureJavaSources"])
+        require(set(files) == expected, "P2 pure Java paths differ; missing " +
+                repr(sorted(expected - set(files))) + ", unexpected " + repr(sorted(set(files) - expected)))
+    return files
+
+
+def check_common(root, config, evidence, source_sha):
+    common = config["shared"]
+    java_files = sorted(shared_java(root, config, "java", "pureJavaSourceCount").values())
+    require(not any(p.name == "EntryPricingRule.java" for p in java_files),
             "Platform compatibility facade must stay outside the standalone Java slice")
-    test = inside(root, common["pureEngineTest"])
+    engine = inside(root, common["pureEngineTest"])
+    tests = [engine]
+    if config["schemaVersion"] == 2:
+        tests.append(inside(root, common["purePlannerTest"]))
     evidence.mkdir(parents=True, exist_ok=True)
     classes = Path(tempfile.mkdtemp(prefix="pure-classes-", dir=evidence))
     javac, java = (BASELINE["jdk_command"](tool) for tool in ("javac", "java"))
     require(re.search(r'version\s+"17(?:[.+-]|")', run(root, java, "-version")),
             "Common-only tests must use JDK 17")
-    run(root, javac, "--release", 17, "-encoding", "UTF-8", "-cp", classes, "-d", classes, *java_files, test)
+    run(root, javac, "--release", 17, "-encoding", "UTF-8", "-cp", classes, "-d", classes, *java_files, *tests)
     result = run(root, java, "-cp", classes, "com.qshop.api.RandomMarketEngineTest")
     require("RandomMarketEngineTest: 170 checks passed" in result,
             "Common pricing engine did not reproduce the P0 checks")
     (evidence / "common-engine.log").write_text(result, encoding="utf-8")
     print(result, end="")
+    if config["schemaVersion"] == 2:
+        planner = run(root, java, "-cp", classes, P2_PLANNER_CLASS)
+        (evidence / "common-trade-planner.log").write_text(planner, encoding="utf-8")
+        marker = re.search(r"(?m)^TradePlannerTest: ([1-9][0-9]*) checks passed$", planner)
+        require(marker and int(marker.group(1)) >= common["plannerMinimumChecks"],
+                "Standalone Java 17 planner did not meet the P2 contract check floor")
+        proof = {
+            "checkedCommit": source_sha, "trialPhase": config["trialPhase"], "java": 17,
+            "pureSources": len(java_files), "frozenEngineChecks": 170,
+            "tradePlannerChecks": int(marker.group(1)), "distribution": "disabled",
+            "scope": "Bare-Java tests only; no loader, settlement, network or runtime claim.",
+        }
+        (evidence / "verification.json").write_text(json.dumps(proof, indent=2) + "\n", encoding="utf-8")
+        print(planner, end="")
 
 
 def check_target(root, config, baseline, target, row, args, legacy):
     platform = inside(root, row["path"])
-    source_paths = [inside(root, config["shared"][name])
-                    for name in ("java", "platformCompatibilityJava")]
-    owned_classes = set()
-    for folder, key in zip(source_paths, ("pureJavaSourceCount", "platformCompatibilitySourceCount"), strict=True):
-        paths = {entry.relative_to(folder).as_posix() for entry in listed_files(folder) if entry.suffix == ".java"}
-        require(len(paths) == config["shared"][key], "Shared Java layer size differs: " + str(folder))
-        require(not owned_classes.intersection(paths), "Duplicate shared type across the common source layers")
-        owned_classes.update(paths)
+    pure = set(shared_java(root, config, "java", "pureJavaSourceCount"))
+    compat = set(shared_java(root, config, "platformCompatibilityJava", "platformCompatibilitySourceCount"))
+    require(not pure.intersection(compat), "Duplicate shared type across the common source layers")
+    owned_classes = pure | compat
     for name in sorted(owned_classes):
         require(not (platform / "src/main/java" / name).exists(),
                 "A common type still exists in the active local source set: " + name)
@@ -173,6 +211,8 @@ def check_target(root, config, baseline, target, row, args, legacy):
         "buildLogSha256": sha(log), "fixtureSha256": sha(fixture), "golden": expected,
         "distribution": "disabled", "scope": "Same-commit package/build verification; no runtime claim.",
     }
+    if config["schemaVersion"] == 2:
+        proof["trialPhase"] = config["trialPhase"]
     (args.evidence.resolve() / "golden.log").write_text(golden, encoding="utf-8")
     text = json.dumps(proof, indent=2) + "\n"
     (args.evidence.resolve() / "verification.json").write_text(text, encoding="utf-8")
@@ -205,7 +245,7 @@ def main():
     args.evidence = inside(root, args.evidence.relative_to(root))
     legacy = confirm_source(root, args.source_sha, args.require_retired_root)
     if args.mode == "common":
-        check_common(root, config, args.evidence.resolve())
+        check_common(root, config, args.evidence.resolve(), args.source_sha)
     else:
         row = next(t for t in config["targets"] if t["id"] == args.target)
         check_target(root, config, baseline, by_id[args.target], row, args, legacy)

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 2,
+  "mode": "local-trial-check-only",
+  "distribution": "disabled",
+  "trialPhase": "P2",
+  "baselineManifest": "docs/qshop-p0-baseline-manifest.json",
+  "previousValidation": "docs/qshop-multiversion-validation.md",
+  "shared": {
+    "java": "common/src/main/java",
+    "platformCompatibilityJava": "common/src/platformCompat/java",
+    "assets": "common/src/main/resources/assets/qshop",
+    "pureEngineTest": "common/src/test/java/com/qshop/api/RandomMarketEngineTest.java",
+    "purePlannerTest": "common/src/test/java/com/qshop/trade/core/TradePlannerTest.java",
+    "pureJavaRelease": 17,
+    "pureJavaSourceCount": 11,
+    "plannerMinimumChecks": 87,
+    "pureJavaSources": [
+      "com/qshop/api/CurrencyMath.java",
+      "com/qshop/api/DynamicPricingMath.java",
+      "com/qshop/api/RandomMarketEngine.java",
+      "com/qshop/shop/CurrencyAmount.java",
+      "com/qshop/shop/DynamicPricing.java",
+      "com/qshop/trade/core/EntryKey.java",
+      "com/qshop/trade/core/PriceSnapshot.java",
+      "com/qshop/trade/core/Quote.java",
+      "com/qshop/trade/core/TradePlan.java",
+      "com/qshop/trade/core/TradePlanner.java",
+      "com/qshop/trade/core/TradeRequest.java"
+    ],
+    "platformCompatibilitySourceCount": 1,
+    "assetCount": 74,
+    "goldenRunner": "common/src/platformCompatTest/java/com/qshop/api/PricingGoldenFixtures.java",
+    "goldenFixture": "common/src/test/fixtures/pricing-v2.2.0.jsonl"
+  },
+  "targets": [
+    {
+      "id": "forge120",
+      "path": "platforms/forge-1.20.1",
+      "resourceOverrides": []
+    },
+    {
+      "id": "neo121",
+      "path": "platforms/neoforge-1.21.1",
+      "resourceOverrides": []
+    },
+    {
+      "id": "neo126",
+      "path": "platforms/neoforge-26.1.2",
+      "resourceOverrides": []
+    }
+  ],
+  "notes": [
+    "P2 adds a pure planner check on Java 17; it does not replace the P0 engine, entry or price golden checks.",
+    "Artifact and build checks are not runtime, codec, persistence, integration or publication claims.",
+    "Runtime coverage and approval gates are recorded separately. This matrix cannot publish.",
+    "For the historical P1 graph, use its own manifest and the recorded P1 source commit."
+  ]
+}
