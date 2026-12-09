@@ -1,16 +1,15 @@
-# QShop —— Forge 1.20.1 服务器商店模组
+# QShop｜本地多版本集成试验
 
-一个灵活的多功能商店模组:交易 GUI、多种非物品货币、购买/出售/以物换物、游戏内编辑、
-多商店(id / uuid)、KubeJS 集成、全服/个人限购、购买后执行指令。
+QShop 是一个服务器商店模组，支持买卖、以物换物和币币兑换，可在游戏内编辑条目、配置货币与限购。动态价格按实际成交份数统计；[条目定价与随机市场说明](docs/entry-pricing-v2.md)。
 
-当前版本：**1.6.1**（Forge 1.20.1）
+这个本地试验从 **2.2.0** 三个发行标签导入代码。共享定价逻辑和通用素材，保留三个平台自己的构建、游戏接线和 JAR。原发行分支和标签未切换，试验产物未发布。
 
 ## 功能清单
 
 | 需求 | 实现 |
 | --- | --- |
 | 1. 交易界面 | 客户端 GUI:网格布局(列×行),条目显示物品+价格;点击条目弹出**交易子窗口**,用**滑块+输入框**设置数量(滑块上限按余额/背包/限额自动计算) |
-| 2. 多种非物品货币 | 货币定义在 `serverconfig/qshop/currencies.json`,余额保存在玩家数据(Capability);每个商店可配置 `currency` 作为**默认展示货币**,主界面只显示该货币余额 |
+| 2. 多种非物品货币 | 货币定义在 `serverconfig/qshop/currencies.json`,余额保存在玩家数据（Forge capability 或 NeoForge attachment）;每个商店可配置 `currency` 作为**默认展示货币**,主界面只显示该货币余额 |
 | 3. 购买 / 出售 / 一次性数量 | 交易子窗口里通过滑块/输入框自由设置每次交易数量(单位数);条目物品的 `count` 表示一个交易单位包含的物品数量 |
 | 4. 以物换物 | `BARTER` 类型条目(give ⇄ receive,可附加货币费用),格子上显示需求物品数量+图标;另有 `COMMAND` 类型:支付货币后执行指令(无物品交换) |
 | 5. 游戏内编辑 | **仅创造模式**显示编辑模式(GUI):点击条目编辑价格/货币/数量/限购/重置周期/指令(提权、静默用**勾选框**);"添加条目"按钮支持购买/出售/交换/指令四种类型,字段随类型联动;垃圾桶图标删除条目;另有 `/qshop edit` 指令 |
@@ -21,36 +20,27 @@
 | 10. KubeJS 商店管理 | Builder-first: `QShop.entry(...).add()` / `QShop.tab(...).add()` / `QShop.getShop/getTab/getEntry` |
 | 11. 材质 GUI | 界面元素全部使用**拆分贴图**(`assets/qshop/textures/gui/` 下一个元素一个 PNG:面板/格子/按钮/输入框/滑块/勾选框/图标),可直接单独修改;带边框元素九宫格绘制不拉伸 |
 
-## 构建
+## 分平台构建
 
-- 需要 JDK 17(本机路径已写在 `gradle.properties` 的 `org.gradle.java.home`,不对请修改)
-- 首次构建需要联网下载依赖
+| 平台 | 工作目录（相对仓库根） | JDK | Gradle |
+| --- | --- | --- | --- |
+| Forge 1.20.1 | [platforms/forge-1.20.1](platforms/forge-1.20.1/) | 17 | 8.1.1 |
+| NeoForge 1.21.1 | [platforms/neoforge-1.21.1](platforms/neoforge-1.21.1/) | 21 | 8.8 |
+| NeoForge 26.1.2 | [platforms/neoforge-26.1.2](platforms/neoforge-26.1.2/) | 25 | 9.2.1 |
 
-```bash
-# 如果 gradle/wrapper/gradle-wrapper.jar 不存在,先下载(需要联网):
-curl -L -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.1.1/gradle/wrapper/gradle-wrapper.jar
+设好该目标的 `JAVA_HOME` 后，在上表目录运行：
 
-gradlew.bat build          # Windows
-# 产物在 build/libs/qshop-forge-1.20.1-1.6.1.jar
+```powershell
+.\gradlew.bat --no-daemon --console=plain check build
 ```
 
-也可以直接用 IntelliJ IDEA 打开 `build.gradle` 导入,运行 `runClient` / `runServer` 调试。
+Linux/macOS 使用 `bash ./gradlew`；首次构建需获取所需依赖。各目标正式包在自己的 `build/libs/`，Forge 会对发布 JAR 执行 reobf。根目录 `gradlew.bat check build` 仅委托 Forge，不能代替三平台验收。IDE 调试或执行 `runClient` / `runServer` 时，从对应目标目录进入；保留各自 JDK、映射和运行配置。
 
-## CurseForge 自动发布
+共用定价实现位于 [common/src/main/java](common/src/main/java/)，资源在 [common/src/main/resources/assets/qshop](common/src/main/resources/assets/qshop/)，其余按平台维护。[界面 ID](SCREENS.md) · [验证门槛与证据](docs/qshop-multiversion-validation.md)
 
-仓库包含 `.github/workflows/curseforge-publish.yml`。创建并发布 GitHub Release 后, GitHub Actions 会自动构建并上传 Forge 1.20.1 和 NeoForge 1.21.1 两个 JAR 到同一个 CurseForge 项目。NeoForge 默认从 `neoforge-1.21.1` 分支构建。也可以从 Actions 页面手动触发工作流补发指定 tag,并指定 NeoForge 分支或 tag。
+## 发布范围
 
-首次使用前,在 GitHub 仓库的 `Settings -> Secrets and variables -> Actions` 中配置:
-
-- Repository variable `CURSEFORGE_PROJECT_ID`: `1654563`
-- Repository secret `CURSEFORGE_TOKEN`: CurseForge API token
-
-`CF_DESCRIPTION.md` 是用于复制到 CurseForge 项目页面的文档, CurseForge API 发布文件时不会自动修改项目描述;项目描述仍需在 CurseForge 后台更新。
-
-> KubeJS 是可选依赖(坐标 `dev.latvian.mods:kubejs-forge`)。若依赖解析失败:
-> 注释 `build.gradle` 里 `compileOnly fg.deobf(...)` 两行,删除
-> `src/main/java/com/qshop/kubejs` 目录和
-> `src/main/resources/META-INF/services/dev.latvian.mods.kubejs.KubeJSPlugin` 文件即可(仅失去 KubeJS 功能)。
+`.github/workflows/check-shared-multiversion.yml` 是试验分支的只读检查候选，三个目标从同一个提交构建，保留 JAR 和验证证据，不向 CurseForge 上传。历史基线检查与现有 CurseForge 发布工作流仍保留；没有切换远端默认设置或启用新发布链路。可选 KubeJS、FTB、阶段提供器仍按各平台配置，未通过实机验证的组合不列为本次验收覆盖。
 
 ## 配置文件
 

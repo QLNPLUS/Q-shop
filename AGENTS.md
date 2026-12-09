@@ -1,8 +1,19 @@
 # QShop — 多版本开发约定
 
+## 本地共享源码试验分支（仅此布局）
+
+本节只适用于 `integration/qshop-multiversion-p1` 及在该布局上继续的本地集成试验分支；以下旧流程仍用于原始发行分支。未切换远端默认分支、未合并旧 worktree、未启用共享发布。
+
+- 通用 Java 17 逻辑放入 `common/src/main/java`。依赖各 loader 的兼容入口放入 `common/src/platformCompat/java`；游戏运行、网络、存档和渲染仍在对应 `platforms/<target>`。只改共享语义一次，不向三个平台手工复制，也不将试验提交 cherry-pick 到原发行分支。
+- 可共用的资源放入 `common/src/main/resources/assets/qshop`；loader 元数据、数据包格式、Datagen 生成物及平台专属资源留在对应平台。重复资源的覆盖需要在目标构建中显式登记。
+- 在三个目标目录使用各自的 wrapper 和 JDK 17 / 21 / 25 分别构建；仓库根 wrapper 只是 Forge 兼容入口。运行客户端、服务器或 IDE 项目时对准目标目录；Windows 测试本地串行，使用隔离 gameDir，不触碰已有世界。
+- 同一 SHA 的各目标独立通过后才记为本地验收；先核对 [验证说明](docs/qshop-multiversion-validation.md) 和 [界面 ID](SCREENS.md)。保留历史基线检查；试验工作流只构建并保留证据，不授权推送、发版、编辑远端分支设置或提交其他 worktree 的变更。
+
+## 原始发行分支流程（仅旧布局）
+
 本仓库是**一个 git 仓库、三条版本分支**，每条分支各有独立 worktree。改动默认为"先落一条分支、测试通过后再迁移到其他分支"。
 
-**本文件在三条分支上内容完全相同。** 修改时必须三条分支同步提交同一内容，否则各分支上的 AI 会读到不同约定。
+**下列旧布局约定在三个原始发行分支保持一致。** 试验分支不把本地切换说明或试验提交迁入原发行分支。
 
 ## 分支矩阵
 
