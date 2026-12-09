@@ -1,5 +1,6 @@
 package com.qshop.net;
 
+import com.qshop.net.jei.JeiCatalogNetwork;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
@@ -36,6 +37,7 @@ public final class QShopNetwork {
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION);
+        JeiCatalogNetwork.register(event);
         registrar.playToClient(OpenShopPacket.TYPE, OpenShopPacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));
         registrar.playToServer(TradePacket.TYPE, TradePacket.STREAM_CODEC,

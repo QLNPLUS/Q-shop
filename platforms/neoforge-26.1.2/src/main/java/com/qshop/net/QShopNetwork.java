@@ -50,6 +50,7 @@ public final class QShopNetwork {
                 (packet, context) -> packet.handle(context));
         registrar.playToServer(ResetDynamicVolumePacket.TYPE, ResetDynamicVolumePacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));
+        com.qshop.net.jei.JeiCatalogNetwork.register(event);
     }
 
     public static void sendToPlayer(ServerPlayer player, CustomPacketPayload message) {

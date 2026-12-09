@@ -1,5 +1,6 @@
 package com.qshop.config;
 
+import com.qshop.jei.JeiPolicy;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
@@ -14,6 +15,8 @@ public final class QShopCommonConfig {
     public static final double GUI_SCALE_STEP = 0.2D;
 
     public static final ModConfigSpec SPEC;
+    private static final ModConfigSpec.ConfigValue<Object> JEI_ENABLED;
+    private static final ModConfigSpec.ConfigValue<Object> JEI_DEFAULT_MODE;
     /** Whether to show the translucent tab list fade masks. */
     public static final ModConfigSpec.BooleanValue SHOW_FADE_MASKS;
     /** Hex RGB color used by the tab list fade masks. */
@@ -51,6 +54,15 @@ public final class QShopCommonConfig {
                 "QShop 通用设置 / QShop common settings",
                 "这些设置在单人和服务端环境中都生效 / These settings apply to client and server environments.")
                 .push("server");
+        b.comment("Optional JEI shop projection (server authoritative).").push("jei");
+        // Preserve malformed explicit values for the accessors to deny. Forge correction to a
+        // visible default would make a typo in HIDDEN unexpectedly expose descendants.
+        JEI_ENABLED = b.comment("An off switch. When false, no shop, tab or entry can appear in JEI.")
+                .define("enabled", (Object) Boolean.TRUE, value -> true);
+        JEI_DEFAULT_MODE = b.comment("Default inherited mode: HIDDEN, READ_ONLY, or JUMP.",
+                        "HIDDEN is a hard veto even if a descendant is configured as JUMP. Invalid values also hide.")
+                .define("defaultMode", (Object) "READ_ONLY", value -> true);
+        b.pop();
         b.comment(
                 "交易提示消息 / Trade feedback messages",
                 "这些选项只影响服务端行为 / These options affect server-side behavior.")
@@ -189,6 +201,25 @@ public final class QShopCommonConfig {
 
     public static boolean loseCurrencyOnDeath() {
         return LOSE_CURRENCY_ON_DEATH.get();
+    }
+
+    public static boolean jeiEnabled() {
+        try {
+            return Boolean.TRUE.equals(JEI_ENABLED.get());
+        } catch (IllegalStateException configNotLoaded) {
+            return false;
+        }
+    }
+
+    public static JeiPolicy.Mode jeiDefaultMode() {
+        try {
+            Object raw = JEI_DEFAULT_MODE.get();
+            if (!(raw instanceof String text)) return JeiPolicy.Mode.HIDDEN;
+            JeiPolicy.Mode mode = JeiPolicy.Mode.fromName(text);
+            return mode == JeiPolicy.Mode.INHERIT ? JeiPolicy.Mode.HIDDEN : mode;
+        } catch (IllegalStateException configNotLoaded) {
+            return JeiPolicy.Mode.READ_ONLY;
+        }
     }
 
     public static boolean showTradeMessages() {

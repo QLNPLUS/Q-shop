@@ -687,7 +687,9 @@ final class QShopBindings {
             if (e.type != ShopEntryType.COMMAND && e.isEmptyTrade()) {
                 return false;
             }
-            e.uuid = list.get(index).uuid; // Editing keeps limits, history and scheduled impacts.
+            ShopEntry previous = list.get(index);
+            e.uuid = previous.uuid; // Editing keeps limits, history and scheduled impacts.
+            if (!entryJson.has("jeiMode")) e.jeiMode = previous.jeiMode;
             list.set(index, e);
             ShopManager.save(shop);
             return true;
@@ -826,6 +828,7 @@ final class QShopBindings {
                 return false;
             }
             e.uuid = target.uuid; // 保留原 uuid,避免引用失效
+            if (!entryJson.has("jeiMode")) e.jeiMode = target.jeiMode;
             t.entries.set(t.entries.indexOf(target), e);
             ShopManager.save(shop);
             return true;

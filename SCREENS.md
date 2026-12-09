@@ -22,9 +22,9 @@
 
 > 界面反馈请写明是新增还是编辑，以及具体页签和加载器。示例：NeoForge 26.1.2 的 `TRADE_SETTINGS` → Limits → 随机市场周期。
 
-### 可选 JEI 配方页（Fabric 1.20.1）
+### 可选 JEI 配方页（Forge、NeoForge、Fabric）
 
-`JEI_QSHOP_OFFER` 由 JEI 自己渲染，对应 Fabric 的 `compat/jei/JeiTradeCategory.java`，不是 QShop 的 F8 调试界面。
+`JEI_QSHOP_OFFER` 由 JEI 自己渲染，不是 QShop 的 F8 调试界面。四个原生适配分别在 `platforms/forge-1.20.1`、`platforms/neoforge-1.21.1`、`platforms/neoforge-26.1.2`、`platforms/fabric-1.20.1` 的 `src/main/java/com/qshop/compat/jei/JeiTradeCategory.java`。
 真实物品可按 JEI 的 R／U 查找；货币和动态基础价仅供参考。服务器允许时可打开真实的 `TRADE_POPUP`，不会直接成交。
 
 ### 全局共享控件（改它们会同时影响所有界面）

@@ -351,6 +351,8 @@ public class EntryBuilder {
         entry.ensureUuid();
         for (int i = 0; i < target.entries.size(); i++) {
             if (entry.uuid.equals(target.entries.get(i).uuid)) {
+                // This builder has no JEI setting; a scripted upsert must not reset stored privacy.
+                entry.jeiMode = target.entries.get(i).jeiMode;
                 target.entries.set(i, entry);
                 ShopManager.save(shop);
                 return true;

@@ -45,6 +45,7 @@ public final class QShopNetwork {
     }
 
     public static void register() {
+        com.qshop.net.jei.JeiCatalogNetwork.register();
         CHANNEL.registerMessage(nextId++, OpenShopPacket.class,
                 OpenShopPacket::encode, OpenShopPacket::decode, OpenShopPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));

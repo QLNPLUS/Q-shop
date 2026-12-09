@@ -52,6 +52,19 @@ neoForge {
 }
 
 repositories {
+    // Dedicated local mirror for reproducible, offline development if supplied.
+    if (providers.gradleProperty('qshopJeiMaven').isPresent()) {
+        maven {
+            name = 'qshopJeiMirror'
+            url = uri(providers.gradleProperty('qshopJeiMaven').get())
+            content { includeGroup 'mezz.jei' }
+        }
+    }
+    maven {
+        name = 'qshopJeiUpstream'
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup 'mezz.jei' }
+    }
     mavenCentral()
     maven { name = 'NeoForge'; url = 'https://maven.neoforged.net/releases/' }
     maven { name = 'Latvian'; url = 'https://maven.latvian.dev/releases' }
@@ -74,6 +87,12 @@ def addOptionalMod = { String configuration, String notation, String pattern ->
 }
 
 dependencies {
+    // APIs compile the opt-in client bridge. No JEI dependency is imposed on users or servers.
+    compileOnly('mezz.jei:jei-' + minecraft_version + '-common-api:' + jei_version) { transitive = false }
+    compileOnly('mezz.jei:jei-' + minecraft_version + '-neoforge-api:' + jei_version) { transitive = false }
+    if (providers.gradleProperty('qshopDevJei').getOrElse('false') == 'true') {
+        runtimeOnly('mezz.jei:jei-' + minecraft_version + '-neoforge:' + jei_version) { transitive = false }
+    }
     addOptionalMod('compileOnly', "dev.latvian.mods:kubejs-neoforge:${kubejs_version}", 'kubejs-neoforge-*.jar')
     addOptionalMod('compileOnly', 'dev.latvian.mods:rhino:2101.2.7-build.85', 'rhino-*.jar')
     addOptionalMod('compileOnly', "dev.ftb.mods:ftb-quests-neoforge:${ftb_quests_version}", '*ftb-quests-neoforge-*.jar')
@@ -148,7 +167,9 @@ sourceSets.main.java {
 def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',
     'com/qshop/shop/EntryIdentityChecks.java', 'com/qshop/verification/EntryPricingAcceptance.java',
     'com/qshop/api/PricingGoldenFixtures.java',
-    'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java']
+    'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java',
+    'com/qshop/jei/JeiPolicyChecks.java', 'com/qshop/net/jei/JeiCatalogServerAcceptance.java',
+    'com/qshop/shop/JeiJsonChecks.java', 'com/qshop/verification/NeoJeiTestBootstrap.java']
 sourceSets {
     pricingChecks {
         java.srcDirs = ['src/test/java', new File(qshopCommonDir, 'src/test/java'),
@@ -164,6 +185,13 @@ def addPricingCheck = { String taskName, String entryPoint ->
         description = "Run " + entryPoint
         dependsOn tasks.named('pricingChecksClasses')
         classpath = sourceSets.pricingChecks.output + sourceSets.main.output + sourceSets.main.compileClasspath
+        if (taskName == 'qshopJeiServerCheck' || taskName == 'qshopJeiJsonCheck') {
+            // Vanilla bootstrap needs bundled Minecraft language/registry data. Keep optional
+            // runtime mods off the standalone verification classpath.
+            dependsOn tasks.named('createMinecraftArtifacts')
+            classpath += files(layout.buildDirectory.file(
+                    'moddev/artifacts/neoforge-' + neo_version + '-client-extra-aka-minecraft-resources.jar'))
+        }
         workingDir = new File(buildDir, "pricing-verification")
         doFirst { workingDir.mkdirs() }
         mainClass.set(entryPoint)
@@ -184,4 +212,9 @@ protocol6Check.configure {
     // The vanilla language/bootstrap data is split out by ModDevGradle for 1.21.1.
     classpath += files(layout.buildDirectory.file("moddev/artifacts/neoforge-${neo_version}-client-extra-aka-minecraft-resources.jar"))
 }
-tasks.named('check') { dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check }
+def jeiPolicyCheck = addPricingCheck('qshopJeiPolicyChecks', 'com.qshop.jei.JeiPolicyChecks')
+def jeiServerCheck = addPricingCheck('qshopJeiServerCheck', 'com.qshop.net.jei.JeiCatalogServerAcceptance')
+def jeiJsonCheck = addPricingCheck('qshopJeiJsonCheck', 'com.qshop.shop.JeiJsonChecks')
+tasks.named('check') {
+    dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check, jeiPolicyCheck, jeiServerCheck, jeiJsonCheck
+}

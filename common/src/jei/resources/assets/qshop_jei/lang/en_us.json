@@ -1,0 +1,20 @@
+{
+  "qshop.jei.category": "QShop Offers",
+  "qshop.jei.offer": "Offer",
+  "qshop.jei.subshop": "Subshop",
+  "qshop.jei.shop_scope": "Shop: %s",
+  "qshop.jei.tab_scope": "Subshop: %s",
+  "qshop.jei.pay": "You give",
+  "qshop.jei.reward": "You get",
+  "qshop.jei.none": "None",
+  "qshop.jei.base_price_only": "Base price",
+  "qshop.jei.price_tooltip": "Base price per trade, not the live quote. Check the shop for the current price, stock, and requirements.",
+  "qshop.jei.fixed_tooltip": "Amounts are for one trade. Stock and requirements are checked in the shop.",
+  "qshop.jei.open": "Open in QShop",
+  "qshop.jei.open_tooltip": "Open the live trade preview. Does not make a trade.",
+  "qshop.jei.read_only": "Browse only",
+  "qshop.jei.item_quantity": "Quantity per trade: %s",
+  "qshop.jei.item_overflow": "All item stacks (%s more than shown)",
+  "qshop.jei.item_leg": "%s x %s",
+  "qshop.jei.item_reference": "Base item shown. Check the shop for the required variant."
+}

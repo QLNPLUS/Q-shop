@@ -22,6 +22,18 @@ if (!qshopOverlays.containsKey(projectDir.name)) {
 }
 def qshopPlatformTree = fileTree('src/main/resources')
 def qshopSharedTree = fileTree('../../common/src/main/resources')
+// The three Forge-family adapters share these optional assets. Fabric keeps its own
+// already validated source set and never sees the common optional resource root.
+def qshopJeiOverlayRoot = file('../../common/src/jei/resources')
+def qshopJeiOverlayTree = projectDir.name == 'fabric-1.20.1' ? null : fileTree(qshopJeiOverlayRoot)
+def qshopExpectedJeiOverlay = [
+    'assets/qshop/textures/gui/jei_offer.png',
+    'assets/qshop_jei/lang/en_us.json',
+    'assets/qshop_jei/lang/zh_cn.json'
+] as Set
+if (qshopJeiOverlayTree != null) {
+    sourceSets.main.resources.srcDir(qshopJeiOverlayRoot)
+}
 def qshopResourcePaths = { tree ->
     def paths = [] as Set
     tree.visit { detail ->
@@ -35,6 +47,9 @@ def qshopVerifyResourceLayout = tasks.register('qshopVerifyResourceLayout') {
     group = 'verification'
     description = 'Check shared QShop assets and the exact per-platform resource overlay.'
     inputs.files(qshopPlatformTree, qshopSharedTree)
+    if (qshopJeiOverlayTree != null) {
+        inputs.files(qshopJeiOverlayTree)
+    }
     doLast {
         def shared = qshopResourcePaths(qshopSharedTree)
         if (shared.empty || shared.any { !it.startsWith('assets/qshop/') }) {
@@ -44,8 +59,15 @@ def qshopVerifyResourceLayout = tasks.register('qshopVerifyResourceLayout') {
         def missing = qshopExpectedOverlay - overlay
         def unexpected = overlay - qshopExpectedOverlay
         def collisions = shared.intersect(overlay)
+        if (qshopJeiOverlayTree != null) {
+            def optional = qshopResourcePaths(qshopJeiOverlayTree)
+            if (optional != qshopExpectedJeiOverlay) {
+                throw new GradleException("QShop JEI resource layout mismatch. Missing: ${qshopExpectedJeiOverlay - optional}; unexpected: ${optional - qshopExpectedJeiOverlay}")
+            }
+            collisions = collisions + optional.intersect(shared + overlay)
+        }
         if (collisions) {
-            throw new GradleException("QShop shared resource also found in platform overlay: ${collisions}")
+            throw new GradleException("QShop resource present in multiple source roots: ${collisions}")
         }
         if (missing || unexpected) {
             throw new GradleException("QShop resource overlay mismatch. Missing: ${missing}; unexpected: ${unexpected}")

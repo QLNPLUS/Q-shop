@@ -1,4 +1,4 @@
-name: QShop shared-source trial check
+name: QShop multiversion development check
 
 on:
   pull_request:
@@ -14,7 +14,10 @@ on:
       - docs/qshop-p2-trial-targets.json
       - docs/qshop-p0-baseline-manifest.json
       - .github/scripts/verify-qshop-fabric.py
+      - .github/scripts/verify-qshop-jei-multiversion.py
       - docs/qshop-p3-fabric-target.json
+  push:
+    branches: [integration/qshop-multiversion-p1]
   workflow_dispatch:
 
 permissions:
@@ -62,6 +65,12 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/verify-qshop-shared.py --manifest "$TRIAL_MANIFEST" \
             common --source-sha "$TRIAL_SHA" --evidence build/trial-evidence/common --require-retired-root
+      - name: Check four-loader JEI source and resource parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/verify-qshop-jei-multiversion.py --source-sha "$TRIAL_SHA" \
+            | tee build/trial-evidence/common/jei-source-parity.log
       - name: Retain common check log
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -101,7 +110,8 @@ jobs:
           mkdir -p "$output"
           bash ./gradlew --no-daemon --console=plain \
             -I "$GITHUB_WORKSPACE/.github/scripts/qshop-native-persistence.init.gradle" \
-            check build qshopNativePersistenceFixture qshopProtocol6Fixtures 2>&1 | tee "$output/build-check.log"
+            -PqshopDevJei=false check build qshopNativePersistenceFixture qshopProtocol6Fixtures \
+            qshopJeiPolicyChecks qshopJeiServerCheck 2>&1 | tee "$output/build-check.log"
       - name: Verify target JAR, shared assets, persistence and frozen protocol checks
         env:
           TARGET: ${{ matrix.target }}
@@ -112,6 +122,15 @@ jobs:
           python3 .github/scripts/verify-qshop-shared.py --manifest "$TRIAL_MANIFEST" \
             platform --target "$TARGET" --source-sha "$TRIAL_SHA" --require-retired-root \
             --build-log "$output/build-check.log" --evidence "$output"
+      - name: Verify the Forge-family optional JEI package and native fixtures
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="build/trial-evidence/$TARGET"
+          python3 .github/scripts/verify-qshop-jei-multiversion.py --source-sha "$TRIAL_SHA" \
+            --target "$TARGET" --build-log "$output/build-check.log" | tee "$output/jei-verification.log"
       - name: Retain trial evidence only
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -155,13 +174,20 @@ jobs:
           output="build/trial-evidence/fabric120"
           python3 .github/scripts/verify-qshop-fabric.py --manifest docs/qshop-p3-fabric-target.json \
             verify --source-sha "$TRIAL_SHA" --build-log "$output/build-check.log" --evidence "$output"
+      - name: Verify the unchanged Fabric optional JEI package
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="build/trial-evidence/fabric120"
+          python3 .github/scripts/verify-qshop-jei-multiversion.py --source-sha "$TRIAL_SHA" \
+            --target fabric120 --build-log "$output/build-check.log" | tee "$output/jei-verification.log"
       - name: Retain Fabric alpha validation evidence only
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: p3-fabric120-proof-${{ github.sha }}
           path: |
-            build/trial-evidence/fabric120/build-check.log
+            build/trial-evidence/fabric120/*.log
             build/trial-evidence/fabric120/verification.json
           if-no-files-found: warn
           retention-days: 14
@@ -172,3 +198,19 @@ jobs:
           path: platforms/fabric-1.20.1/build/libs/qshop-fabric-1.20.1-2.2.0-alpha.1.jar
           if-no-files-found: error
           retention-days: 14
+
+  matrix-gate:
+    name: QShop four-target development gate
+    runs-on: ubuntu-latest
+    needs: [common, platforms, fabric]
+    if: ${{ always() }}
+    env:
+      COMMON_RESULT: ${{ needs.common.result }}
+      NATIVE_RESULTS: ${{ needs.platforms.result }}
+      FABRIC_RESULT: ${{ needs.fabric.result }}
+    steps:
+      - name: Require all validation jobs from this commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$COMMON_RESULT/$NATIVE_RESULTS/$FABRIC_RESULT" = "success/success/success"

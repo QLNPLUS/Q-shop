@@ -52,6 +52,11 @@ neoForge {
 
 repositories {
     mavenCentral()
+    maven {
+        name = "qshopJeiUpstream"
+        url = uri(findProperty("qshopJeiLocalRepo") ?: "https://maven.blamejared.com/")
+        content { includeGroup "mezz.jei"; includeGroup "net.mezzdev.config" }
+    }
     maven { name = 'NeoForge'; url = 'https://maven.neoforged.net/releases/' }
     maven { name = 'Latvian'; url = 'https://maven.latvian.dev/releases' }
     maven { name = 'Architectury'; url = 'https://maven.architectury.dev/' }
@@ -73,6 +78,15 @@ def addOptionalMod = { String configuration, String notation, String pattern ->
 }
 
 dependencies {
+    // Native JEI integration originally ported in 98649cff61ee1cf174f1e61c5b7b762ae1fcf491.
+    def jeiVersion = "29.54.0.123"
+    compileOnly("mezz.jei:jei-26.1.2-common-api:$jeiVersion") { transitive = false }
+    compileOnly("mezz.jei:jei-26.1.2-neoforge-api:$jeiVersion") { transitive = false }
+    if (providers.gradleProperty("qshopDevJei").getOrElse("false") == "true") {
+        // Upstream NeoForge jar contains its own JEI implementation modules; no duplicate modules.
+        runtimeOnly("mezz.jei:jei-26.1.2-neoforge:$jeiVersion") { transitive = false }
+        runtimeOnly("net.mezzdev.config:mezz_config-26.1.2-neoforge:0.7.1") { transitive = false }
+    }
     addOptionalMod('compileOnly', "dev.latvian.mods:kubejs-neoforge:${kubejs_version}", 'kubejs-neoforge-*.jar')
     addOptionalMod('compileOnly', 'dev.latvian.mods:rhino:2101.2.7-build.85', 'rhino-*.jar')
     addOptionalMod('compileOnly', "dev.ftb.mods:ftb-quests-neoforge:${ftb_quests_version}", '*ftb-quests-neoforge-*.jar')
@@ -151,7 +165,9 @@ sourceSets.main.java {
 def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',
     'com/qshop/shop/EntryIdentityChecks.java', 'com/qshop/verification/EntryPricingAcceptance.java',
     'com/qshop/api/PricingGoldenFixtures.java',
-    'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java']
+    'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java',
+    'com/qshop/jei/JeiPolicyChecks.java', 'com/qshop/net/jei/JeiCatalogServerAcceptance.java',
+    'com/qshop/shop/JeiJsonChecks.java']
 sourceSets {
     pricingChecks {
         java.srcDirs = ['src/test/java', new File(qshopCommonDir, 'src/test/java'),
@@ -185,4 +201,6 @@ protocol6Check.configure {
     workingDir = new File(buildDir, 'protocol6-verification')
     args projectDir.name, new File(qshopCommonDir, "src/test/fixtures/protocol6/" + projectDir.name + ".hex").absolutePath
 }
-tasks.named('check') { dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check }
+def jeiPolicyCheck = addPricingCheck('qshopJeiPolicyChecks', 'com.qshop.jei.JeiPolicyChecks')
+def jeiServerCheck = addPricingCheck('qshopJeiServerCheck', 'com.qshop.net.jei.JeiCatalogServerAcceptance')
+tasks.named('check') { dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check, jeiPolicyCheck, jeiServerCheck }

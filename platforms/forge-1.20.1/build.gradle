@@ -85,6 +85,11 @@ apply from: '../../common/gradle/qshop-resource-policy.gradle'
 
 repositories {
     maven { url = 'https://maven.minecraftforge.net' }
+    maven {
+        name = 'qshopJeiUpstream'
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup 'mezz.jei' }
+    }
     mavenCentral()
     maven { url = 'https://maven.latvian.dev/releases' }      // KubeJS / Rhino
     maven { url = 'https://maven.architectury.dev/' }         // Architectury(KubeJS 传递依赖)
@@ -95,6 +100,19 @@ repositories {
 
 dependencies {
     minecraft "net.minecraftforge:forge:1.20.1-47.4.20"
+
+    // Optional JEI: compile against the API, not the full mod. A normal client
+    // or dedicated server does not need JEI. Turn it on only for a dev smoke run.
+    def jeiVersion = '15.20.0.129'
+    compileOnly(fg.deobf('mezz.jei:jei-1.20.1-common-api:' + jeiVersion)) { transitive = false }
+    compileOnly(fg.deobf('mezz.jei:jei-1.20.1-forge-api:' + jeiVersion)) { transitive = false }
+    if (project.providers.gradleProperty('qshopDevJei').getOrElse('false') == 'true') {
+        // ForgeGradle copies the original dependency into its remapper before returning it.
+        // Keep JEI's bundled modules from also resolving as separate runtime jars.
+        runtimeOnly(fg.deobf('mezz.jei:jei-1.20.1-forge:' + jeiVersion, { transitive = false })) {
+            transitive = false
+        }
+    }
 
     // ---------------- KubeJS 集成(可选,运行时不是必须的) ----------------
     // 如果这两个依赖在你的网络环境下解析失败,请:
@@ -171,7 +189,9 @@ sourceSets.main.java {
 def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',
     'com/qshop/shop/EntryIdentityChecks.java', 'com/qshop/verification/EntryPricingAcceptance.java',
     'com/qshop/api/PricingGoldenFixtures.java',
-    'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java']
+    'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java',
+    'com/qshop/jei/JeiPolicyChecks.java', 'com/qshop/net/jei/JeiCatalogServerAcceptance.java',
+    'com/qshop/shop/JeiJsonChecks.java']
 sourceSets {
     pricingChecks {
         java.srcDirs = ['src/test/java', new File(qshopCommonDir, 'src/test/java'),
@@ -205,4 +225,8 @@ protocol6Check.configure {
     workingDir = new File(buildDir, 'protocol6-verification')
     args projectDir.name, new File(qshopCommonDir, "src/test/fixtures/protocol6/" + projectDir.name + ".hex").absolutePath
 }
-tasks.named('check') { dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check }
+def jeiPolicyCheck = addPricingCheck('qshopJeiPolicyChecks', 'com.qshop.jei.JeiPolicyChecks')
+def jeiServerCheck = addPricingCheck('qshopJeiServerCheck', 'com.qshop.net.jei.JeiCatalogServerAcceptance')
+tasks.named('check') {
+    dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check, jeiPolicyCheck, jeiServerCheck
+}

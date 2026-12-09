@@ -1,5 +1,6 @@
 package com.qshop.shop;
 
+import com.qshop.jei.JeiPolicy;
 import com.qshop.util.QLang;
 import net.minecraft.world.item.ItemStack;
 
@@ -11,6 +12,8 @@ import java.util.UUID;
  * 一个商店。id 用于玩家/指令/KubeJS 引用,uuid 在文件缺失时自动生成并写回。
  */
 public class Shop {
+    /** Configured JEI mode; visibility still depends on the server and ancestor policy. */
+    public JeiPolicy.Mode jeiMode = JeiPolicy.Mode.INHERIT;
 
     /** 唯一 id(对应文件名) */
     public String id = "";
@@ -20,6 +23,9 @@ public class Shop {
 
     /** 显示名,留空则使用 id */
     public String displayName = "";
+
+    /** Explicit player-facing shop intro for JEI; generic legacy description/notes are never used. */
+    public String jeiDescription = "";
 
     /** 默认展示货币(界面只显示该货币余额),留空则使用第一种货币 */
     public String currency = "";
