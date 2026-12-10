@@ -16,10 +16,10 @@ SHARED = run_path(str(Path(__file__).with_name("verify-qshop-shared.py")))
 inside, listed_files, require = (SHARED[n] for n in ("inside", "listed_files", "require"))
 ROOT = Path(__file__).resolve().parents[2]
 PLATFORMS = {
-    "forge120": ("forge-1.20.1", "qshop-forge-1.20.1-2.2.0.jar", "META-INF/mods.toml", 43, 31),
-    "neo121": ("neoforge-1.21.1", "qshop-neoforge-1.21.1-2.2.0.jar", "META-INF/neoforge.mods.toml", 45, 31),
-    "neo126": ("neoforge-26.1.2", "qshop-neoforge-26.1.2-2.2.0.jar", "META-INF/neoforge.mods.toml", 43, None),
-    "fabric120": ("fabric-1.20.1", "qshop-fabric-1.20.1-2.2.0-alpha.1.jar", "fabric.mod.json", 46, 34),
+    "forge120": ("forge-1.20.1", "META-INF/mods.toml", 43, 31),
+    "neo121": ("neoforge-1.21.1", "META-INF/neoforge.mods.toml", 45, 31),
+    "neo126": ("neoforge-26.1.2", "META-INF/neoforge.mods.toml", 43, None),
+    "fabric120": ("fabric-1.20.1", "fabric.mod.json", 46, 34),
 }
 FABRIC = "platforms/fabric-1.20.1/"
 JEI_SHARED_RESOURCES = "common/src/jei/resources"
@@ -87,7 +87,7 @@ def check_sources(root):
             "Shared Forge-family JEI resources differ from Fabric")
     for relative in CONTRACT_SOURCES:
         expected = lf(inside(root, FABRIC + relative).read_bytes())
-        for target, _jar, _meta, _server, _json in PLATFORMS.values():
+        for target, _meta, _server, _json in PLATFORMS.values():
             require(lf(inside(root, f"platforms/{target}/{relative}").read_bytes()) == expected,
                     f"JEI pure contract drift: {target}/{relative}")
     return shared, fabric
@@ -146,7 +146,9 @@ def main(argv=None):
     SHARED["confirm_source"](ROOT, args.source_sha, True)
     shared, fabric = check_sources(ROOT)
     if args.target:
-        target, jar, metadata, server_floor, json_floor = PLATFORMS[args.target]
+        target, metadata, server_floor, json_floor = PLATFORMS[args.target]
+        current = SHARED["active_artifacts"](ROOT)[args.target]
+        require(current["path"] == f"platforms/{target}", "Active JEI target path differs")
         log_rel = args.build_log.absolute().relative_to(ROOT)
         require(log_rel.parts[:1] == ("build",), "JEI log must live in ignored build/")
         log = inside(ROOT, log_rel).read_text(encoding="utf-8", errors="replace")
@@ -155,7 +157,7 @@ def main(argv=None):
         server = marker(log, "JEI catalog server acceptance passed: ", server_floor)
         if json_floor is not None:
             marker(log, "JeiJsonChecks: ", json_floor)
-        path = inside(ROOT, f"platforms/{target}/build/libs/{jar}")
+        path = inside(ROOT, Path(current["path"]) / "build/libs" / current["jar"])
         archive(path, metadata, fabric if args.target == "fabric120" else shared)
         digest = sha256(path.read_bytes()).hexdigest()
         print(f"QSHOP_JEI_PACKAGE PASS target={target} sha={args.source_sha} "

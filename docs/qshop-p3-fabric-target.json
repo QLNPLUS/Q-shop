@@ -1,8 +1,9 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "mode": "local-trial-check-only",
   "distribution": "disabled",
   "p2Manifest": "docs/qshop-p2-trial-targets.json",
+  "activeArtifactManifest": "docs/qshop-active-artifacts.json",
   "build": {
     "target": "fabric120",
     "path": "platforms/fabric-1.20.1",
@@ -13,16 +14,13 @@
     "loom": "1.7.4",
     "loader": "0.16.14",
     "api": "0.92.12+1.20.1",
-    "version": "2.2.0-alpha.1",
-    "jar": "qshop-fabric-1.20.1-2.2.0-alpha.1.jar",
     "distributionSha256": "a4b4158601f8636cdeeab09bd76afb640030bb5b144aafe261a5e8af027dc612",
     "wrapperJarSha256": "cb0da6751c2b753a16ac168bb354870ebb1e162e9083f116729cec9c781156b8"
   },
   "lockedGradleProperties": {
     "minecraft_version": "1.20.1",
     "loader_version": "0.16.14",
-    "fabric_api_version": "0.92.12+1.20.1",
-    "mod_version": "2.2.0-alpha.1"
+    "fabric_api_version": "0.92.12+1.20.1"
   },
   "metadata": {
     "depends": {

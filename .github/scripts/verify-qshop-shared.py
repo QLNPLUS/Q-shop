@@ -51,6 +51,45 @@ def inside(root, path):
     return candidate
 
 
+ACTIVE_ARTIFACT_MANIFEST = "docs/qshop-active-artifacts.json"
+
+
+def active_artifacts(root):
+    """Build-output expectations for the current source, not frozen production fixtures."""
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            require(key not in result, "Duplicate active artifact key: " + key)
+            result[key] = value
+        return result
+
+    config = json.loads(inside(root, ACTIVE_ARTIFACT_MANIFEST).read_text(encoding="utf-8"),
+                        object_pairs_hook=unique_object)
+    require(set(config) == {"schemaVersion", "distribution", "stableVersion", "fabricAlpha"}
+            and type(config["schemaVersion"]) is int and config["schemaVersion"] == 1
+            and config["distribution"] == "disabled", "Expected a build-only active artifact manifest")
+    stable = config["stableVersion"]
+    alpha = config["fabricAlpha"]
+    require(isinstance(stable, str) and
+            re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", stable)
+            and type(alpha) is int and alpha > 0, "Invalid stable version or Fabric alpha sequence")
+
+    targets = {
+        "forge120": ("forge", "1.20.1", "17"),
+        "neo121": ("neoforge", "1.21.1", "21"),
+        "neo126": ("neoforge", "26.1.2", "25"),
+        "fabric120": ("fabric", "1.20.1", "17"),
+    }
+    active = {}
+    for target, (loader, minecraft, java) in targets.items():
+        version = f"{stable}-alpha.{alpha}" if loader == "fabric" else stable
+        active[target] = {"target": target, "path": f"platforms/{loader}-{minecraft}",
+                          "loader": loader, "minecraft": minecraft, "java": java,
+                          "version": version, "jar": f"qshop-{loader}-{minecraft}-{version}.jar",
+                          "channel": "alpha" if loader == "fabric" else "release"}
+    return active
+
+
 def listed_files(path):
     entries = list(path.rglob("*"))
     require(not any(linked(item) for item in entries), "Shared input contains linked files: " + str(path))
@@ -274,8 +313,12 @@ def check_target(root, config, baseline, target, row, args, legacy):
         require(line in log_text, "Platform build evidence missing: " + line)
     if "nativePersistenceInit" in config:
         require(P2_NATIVE_MARKER in log_text, "Platform native persistence fixture did not pass")
-    inside(root, Path(row["path"]) / "build/libs" / target["jar"])
-    jar = BASELINE["check_metadata"](platform, target, baseline["modVersion"])
+    current = active_artifacts(root)[target["id"]]
+    require((row["path"], target["loader"].lower(), target["minecraft"], str(target["jdk"])) ==
+            (current["path"], current["loader"], current["minecraft"], current["java"]),
+            "Active artifact target differs from the pinned loader or JDK")
+    inside(root, Path(row["path"]) / "build/libs" / current["jar"])
+    jar = BASELINE["check_metadata"](platform, {**target, "jar": current["jar"]}, current["version"])
     assets = inside(root, config["shared"]["assets"])
     require(assets.relative_to(root).as_posix().endswith("/assets/qshop"), "Unexpected shared assets root")
     overrides = set(row["resourceOverrides"])
@@ -308,7 +351,8 @@ def check_target(root, config, baseline, target, row, args, legacy):
     proof = {
         "checkedCommit": args.source_sha, "target": target["id"], "path": row["path"], "jdk": target["jdk"],
         "legacyRootForgeStillPresent": legacy,
-        "artifact": {"name": jar.name, "bytes": jar.stat().st_size, "sha256": sha(jar)},
+        "artifact": {"name": jar.name, "version": current["version"],
+                     "bytes": jar.stat().st_size, "sha256": sha(jar)},
         "sharedAssetsVerified": len(resources), "sharedClassesVerified": len(owned_classes),
         "buildLogSha256": sha(log), "fixtureSha256": sha(fixture), "golden": expected,
         "distribution": "disabled", "scope": "Same-commit package/build verification; no runtime claim.",
@@ -330,6 +374,7 @@ def main():
     parser.add_argument("--manifest", required=True, type=Path)
     sub = parser.add_subparsers(dest="mode", required=True)
     sub.add_parser("matrix")
+    sub.add_parser("artifacts", help="Print the current four-target build-only artifact contract")
     core = sub.add_parser("common")
     check = sub.add_parser("platform")
     for command in (core, check):
@@ -340,11 +385,16 @@ def main():
     check.add_argument("--build-log", type=Path, required=True)
     args = parser.parse_args()
     root, config, baseline, by_id = inputs(args.manifest)
-    if args.mode == "matrix":
-        print(json.dumps({"include": [
-            {"target": t["id"], "path": t["path"], "java": str(by_id[t["id"]]["jdk"]), "jar": by_id[t["id"]]["jar"]}
-            for t in config["targets"]
-        ]}, separators=(",", ":")))
+    if args.mode in ("matrix", "artifacts"):
+        current = active_artifacts(root)
+        for t in config["targets"]:
+            item = current[t["id"]]
+            pinned = by_id[t["id"]]
+            require((t["path"], pinned["loader"].lower(), pinned["minecraft"], str(pinned["jdk"])) ==
+                    (item["path"], item["loader"], item["minecraft"], item["java"]),
+                    "Active artifact matrix differs from the pinned loader or JDK")
+        rows = [current[t["id"]] for t in config["targets"]] if args.mode == "matrix" else list(current.values())
+        print(json.dumps({"include": rows}, separators=(",", ":")))
         return
     args.evidence = args.evidence.absolute()
     require(args.evidence.is_relative_to(root / "build"), "Evidence must be written inside ignored build/")

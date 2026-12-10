@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0 - Unreleased
+
+- Optional JEI shop listings with visibility and jump controls.
+- Added Requester visibility rules and a native read-only picker for the matching Forge Requester addon.
+- Rejected currency withdrawals no longer report success.
+
 ## 2.2.0 - 2026-12-09
 
 ### Added

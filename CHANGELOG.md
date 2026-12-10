@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.3.0 - Unreleased
+
+- Optional JEI shop listings across Forge, NeoForge and Fabric; only listings permitted to open a shop can jump to the matching trade.
+- Added independent Requester visibility at the shop, tab and offer levels. The native read-only Requester picker is available on Forge 1.20.1 and NeoForge 1.21.1 with a matching addon.
+- Currency withdrawal commands now report insufficient funds when the debit was rejected.
+- Forge and NeoForge use 2.3.0; the Fabric 1.20.1 build remains Alpha (2.3.0-alpha.1).
+
+### 中文
+
+- Forge、NeoForge 和 Fabric 支持可选的 JEI 商店展示；只有获准打开商店的条目才能跳转到对应交易。
+- 商店、子商店和交易条目可以独立设置 Requester 可见性；Forge 1.20.1 和 NeoForge 1.21.1 配合新版插件可用原生只读选择器。
+- 扣款失败时不再提示扣款成功。Fabric 1.20.1 仍为 Alpha。
+
 ## 2.2.0 - 2026-12-09
 
 ### Added

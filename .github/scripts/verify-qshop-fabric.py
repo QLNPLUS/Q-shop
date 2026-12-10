@@ -29,8 +29,6 @@ PINS = {
     "loom": "1.7.4",
     "loader": "0.16.14",
     "api": "0.92.12+1.20.1",
-    "version": "2.2.0-alpha.1",
-    "jar": "qshop-fabric-1.20.1-2.2.0-alpha.1.jar",
 }
 FORBIDDEN_OLD_METADATA = frozenset(("META-INF/mods.toml", "META-INF/neoforge.mods.toml", "kubejs.plugins.txt"))
 FOREIGN_PACKAGE_PREFIXES = ("net/minecraft/", "net/fabricmc/", "net/minecraftforge/", "net/neoforged/")
@@ -71,9 +69,14 @@ def inputs(manifest):
     require(Path(run(root, "git", "rev-parse", "--show-toplevel").strip()).resolve() == root,
             "Manifest must be in the exact checkout")
     config = json_loads(expected.read_text(encoding="utf-8"))
-    require(type(config["schemaVersion"]) is int and config["schemaVersion"] == 1
+    require(type(config["schemaVersion"]) is int and config["schemaVersion"] == 2
             and config["mode"] == "local-trial-check-only" and config["distribution"] == "disabled"
-            and config["p2Manifest"] == P2_MANIFEST, "Wrong P3 check-only policy")
+            and config["p2Manifest"] == P2_MANIFEST
+            and config["activeArtifactManifest"] == SHARED["ACTIVE_ARTIFACT_MANIFEST"],
+            "Wrong P3 check-only policy")
+    current = SHARED["active_artifacts"](root)[PINS["target"]]
+    require((current["path"], current["minecraft"], current["java"], current["channel"]) ==
+            (PINS["path"], PINS["minecraft"], str(PINS["jdk"]), "alpha"), "Wrong active Fabric target")
     require(all(config["build"].get(k) == v for k, v in PINS.items()), "Unexpected Fabric build pins")
     require(all(re.fullmatch(r"[0-9a-f]{64}", config["build"][key])
                 for key in ("distributionSha256", "wrapperJarSha256")), "Invalid Gradle SHA-256 pins")
@@ -81,7 +84,6 @@ def inputs(manifest):
         "minecraft_version": PINS["minecraft"],
         "loader_version": PINS["loader"],
         "fabric_api_version": PINS["api"],
-        "mod_version": PINS["version"],
     }
     require(config["lockedGradleProperties"] == properties, "Fabric Gradle property pins disagree")
     meta = config["metadata"]
@@ -108,10 +110,10 @@ def inputs(manifest):
     protocol_checks = config["fabricProtocolMinimumChecks"]
     require(type(protocol_checks) is int and protocol_checks >= 83, "Fabric protocol and lifecycle receipt needs at least 83 checks")
     _, shared, _, _ = SHARED["inputs"](inside(root, P2_MANIFEST))
-    return root, config, shared
+    return root, config, shared, current
 
 
-def check_toolchain(root, platform, config):
+def check_toolchain(root, platform, config, current):
     java_version = run(platform, jdk_command("java"), "-version")
     require(re.search(r'version\s+"17(?:[.+-]|")', java_version), "Fabric needs actual Java 17")
     build = config["build"]
@@ -125,7 +127,7 @@ def check_toolchain(root, platform, config):
     require([line for line in raw if line.startswith("distributionSha256Sum=")] ==
             [f"distributionSha256Sum={build['distributionSha256']}"], "Gradle distribution checksum changed")
     properties = inside(root, f"{PLATFORM_PATH}/gradle.properties").read_text(encoding="utf-8").splitlines()
-    for key, value in config["lockedGradleProperties"].items():
+    for key, value in {**config["lockedGradleProperties"], "mod_version": current["version"]}.items():
         require([line for line in properties if line.startswith(key + "=")] == [f"{key}={value}"],
                 f"Wrong Fabric toolchain property: {key}")
     gradle = inside(root, f"{PLATFORM_PATH}/build.gradle").read_text(encoding="utf-8")
@@ -139,7 +141,7 @@ def check_toolchain(root, platform, config):
     return java_version.splitlines()
 
 
-def archive_contract(jar, config, assets, shared_classes, jei_assets):
+def archive_contract(jar, config, current, assets, shared_classes, jei_assets):
     with zipfile.ZipFile(jar) as bundle:
         entries = bundle.infolist()
         names = set(bundle.namelist())
@@ -158,7 +160,7 @@ def archive_contract(jar, config, assets, shared_classes, jei_assets):
         metadata = json_loads(bundle.read("fabric.mod.json").decode("utf-8"))
         pinned = config["metadata"]
         require(type(metadata["schemaVersion"]) is int and metadata["schemaVersion"] == 1 and metadata["id"] == "qshop"
-                and metadata["version"] == PINS["version"] and metadata["environment"] == "*",
+                and metadata["version"] == current["version"] and metadata["environment"] == "*",
                 "Wrong Fabric mod id/version/environment")
         require(metadata["depends"] == pinned["depends"], "Fabric dependency declarations changed")
         require(metadata["entrypoints"] == {k: [v] for k, v in pinned["entrypoints"].items()},
@@ -220,11 +222,11 @@ def build_evidence(log, source_sha, config):
     return hashlib.sha256(log.read_bytes()).hexdigest(), int(wire_checks[0])
 
 
-def verify(root, config, shared, args):
+def verify(root, config, shared, current, args):
     SHARED["confirm_source"](root, args.source_sha, True)
     platform = inside(root, PLATFORM_PATH)
     require(platform.is_dir(), "Fabric target not yet on disk")
-    java = check_toolchain(root, platform, config)
+    java = check_toolchain(root, platform, config, current)
     log = inside(root, args.build_log.absolute().relative_to(root))
     require(log.is_relative_to(root / "build") and log.is_file(), "Use an ignored build log in build/")
     log_sha, wire_checks = build_evidence(log, args.source_sha, config)
@@ -244,13 +246,13 @@ def verify(root, config, shared, args):
                 "Fabric shadows shared Java type: " + name)
     shared_classes = {src.removesuffix(".java") + ".class" for src in production | compat}
 
-    jar = inside(root, f"{PLATFORM_PATH}/build/libs/{PINS['jar']}")
+    jar = inside(root, Path(PLATFORM_PATH) / "build/libs" / current["jar"])
     require(jar.is_file() and jar.stat().st_size < 32 * 1024 * 1024, "Missing or unexpected remapped Fabric JAR")
     jei_assets = {
         name: inside(root, f"{PLATFORM_PATH}/src/jei/resources/{name}")
         for name in config.get("optionalJei", {}).get("assets", ())
     }
-    count = archive_contract(jar, config, assets, shared_classes, jei_assets)
+    count = archive_contract(jar, config, current, assets, shared_classes, jei_assets)
     SHARED["confirm_source"](root, args.source_sha, True)
     evidence = inside(root, args.evidence.absolute().relative_to(root))
     require(evidence.is_relative_to(root / "build") and evidence != root / "build",
@@ -261,7 +263,8 @@ def verify(root, config, shared, args):
         "target": PINS["target"],
         "java": java,
         "distribution": "disabled",
-        "artifact": {"name": jar.name, "bytes": jar.stat().st_size, "sha256": sha(jar)},
+        "artifact": {"name": jar.name, "version": current["version"],
+                     "bytes": jar.stat().st_size, "sha256": sha(jar)},
         "buildLogSha256": log_sha,
         "classCount": count,
         "fabricProtocolChecks": wire_checks,
@@ -286,12 +289,11 @@ def main():
     check.add_argument("--build-log", required=True, type=Path)
     check.add_argument("--evidence", required=True, type=Path)
     args = parser.parse_args()
-    root, config, shared = inputs(args.manifest)
+    root, config, shared, current = inputs(args.manifest)
     if args.mode == "matrix":
-        print(json.dumps({"include": [{"target": PINS["target"], "path": PLATFORM_PATH,
-                                      "java": str(PINS["jdk"]), "jar": PINS["jar"]}]}, separators=(",", ":")))
+        print(json.dumps({"include": [current]}, separators=(",", ":")))
     else:
-        verify(root, config, shared, args)
+        verify(root, config, shared, current, args)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0 - Unreleased
+
+- Optional JEI shop listings with visibility and jump controls.
+- Stores, tabs and offers accept independent Requester visibility rules. This target does not include the native Requester picker.
+- Rejected currency withdrawals no longer report success.
+
 ## 2.2.0 - 2026-12-09
 
 ### Added
