@@ -21,6 +21,11 @@ public class QShopSavedData extends SavedData {
                 .computeIfAbsent(QShopSavedData::load, QShopSavedData::new, "qshop_data");
     }
 
+    /** Discovery must not create a market/stock ledger. */
+    public static QShopSavedData getIfPresent(MinecraftServer server) {
+        return server.overworld().getDataStorage().get(QShopSavedData::load, "qshop_data");
+    }
+
     public static QShopSavedData load(CompoundTag tag) {
         QShopSavedData data = new QShopSavedData();
         if (tag.contains("global")) {

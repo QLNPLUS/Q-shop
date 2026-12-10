@@ -30,9 +30,16 @@ public final class ClientPacketHandler {
         event.register(TradeSuccessPacket.TYPE, (packet, context) -> context.enqueueWork(ClientPacketHandler::tradeSuccess));
     }
 
+    private static boolean requesterPickerActive(Screen screen) {
+        return screen instanceof RequesterShopListScreen
+                || screen instanceof ShopScreen picker && picker.isRequesterPicker();
+    }
+
     public static void openShop(OpenShopPacket pkt) {
         Minecraft mc = Minecraft.getInstance();
         Screen current = mc.screen;
+        // An unsolicited normal shop refresh cannot replace the addon's read-only picker.
+        if (requesterPickerActive(current)) return;
         if (current instanceof ShopScreen old && old.view.sameShop(pkt.shopId)) {
             StableEntryRef focus = old.jeiFocus();
             if (focus != null) {
@@ -62,7 +69,7 @@ public final class ClientPacketHandler {
     /** Applies a correlated JEI response through the same native shop and trade-preview screen. */
     public static boolean openJeiFocus(OpenShopPacket packet, StableEntryRef focus) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || packet.refresh) return false;
+        if (mc.player == null || packet.refresh || requesterPickerActive(mc.screen)) return false;
         ShopScreen shop = ShopScreen.fromJeiFocus(packet, focus, true);
         if (shop == null) return false;
         mc.setScreen(shop);
@@ -79,7 +86,7 @@ public final class ClientPacketHandler {
     }
     public static void syncWallet(SyncWalletPacket pkt) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof ShopScreen screen) {
+        if (mc.screen instanceof ShopScreen screen && !screen.isRequesterPicker()) {
             screen.onWalletSync(pkt.balances);
         }
     }

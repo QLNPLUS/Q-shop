@@ -167,7 +167,8 @@ def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',
     'com/qshop/api/PricingGoldenFixtures.java',
     'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java',
     'com/qshop/jei/JeiPolicyChecks.java', 'com/qshop/net/jei/JeiCatalogServerAcceptance.java',
-    'com/qshop/shop/JeiJsonChecks.java', 'com/qshop/shop/RequesterVisibilityJsonChecks.java']
+    'com/qshop/shop/JeiJsonChecks.java', 'com/qshop/shop/RequesterVisibilityJsonChecks.java',
+    'com/qshop/shop/RequesterPickerChecks.java']
 sourceSets {
     pricingChecks {
         java.srcDirs = ['src/test/java', new File(qshopCommonDir, 'src/test/java'),
@@ -203,4 +204,5 @@ protocol6Check.configure {
 }
 def jeiPolicyCheck = addPricingCheck('qshopJeiPolicyChecks', 'com.qshop.jei.JeiPolicyChecks')
 def jeiServerCheck = addPricingCheck('qshopJeiServerCheck', 'com.qshop.net.jei.JeiCatalogServerAcceptance')
-tasks.named('check') { dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check, jeiPolicyCheck, jeiServerCheck }
+def requesterPickerCheck = addPricingCheck('qshopRequesterPickerChecks', 'com.qshop.shop.RequesterPickerChecks')
+tasks.named('check') { dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check, jeiPolicyCheck, jeiServerCheck, requesterPickerCheck }

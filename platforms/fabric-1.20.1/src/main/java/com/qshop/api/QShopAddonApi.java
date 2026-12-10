@@ -1,17 +1,24 @@
 package com.qshop.api;
 
 import com.qshop.currency.CurrencyDisplays;
+import com.qshop.net.OpenShopPacket;
 import com.qshop.shop.RequesterOfferAccess;
+import com.qshop.shop.RequesterPickerService;
+import com.qshop.shop.ShopEntry;
 import com.qshop.shop.ShopEntryType;
 import com.qshop.trade.TradeService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 
 import javax.annotation.Nullable;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Stable Java entry point for QShop addon mods.
@@ -35,9 +42,33 @@ public final class QShopAddonApi {
      * checked separately by the transaction path. Offline FTB proof comes from current
      * effective-team progress, never a remembered permission. No trade or preview is performed.
      */
-    public static boolean isRequesterOfferVisible(MinecraftServer server, java.util.UUID ownerId,
+    public static boolean isRequesterOfferVisible(MinecraftServer server, UUID ownerId,
                                                   String exactShopId, int tabIndex, int entryIndex) {
         return RequesterOfferAccess.eligible(server, ownerId, exactShopId, tabIndex, entryIndex);
+    }
+
+    /** Native Requester picker feature level, probed by Requester before exposing its selection flow. */
+    public static int requesterPickerProtocol() {
+        return 1;
+    }
+
+    /** Display metadata from the already-filtered Requester picker, not a trade authority. */
+    public record RequesterShop(String id, String displayName, ItemStack icon) {}
+
+    /** List only shops with at least one eligible offer for both the viewer and the Requester owner. */
+    public static List<RequesterShop> listRequesterPickerShops(ServerPlayer viewer, UUID ownerId,
+                                                               Predicate<ShopEntry> supportedOffer) {
+        return RequesterPickerService.shops(viewer, ownerId, supportedOffer);
+    }
+
+    /**
+     * Return a read-only, Requester-filtered picker snapshot or null. Addons transport this over
+     * their authenticated picker session; never send it as an ordinary QShop trade-screen open.
+     */
+    @Nullable
+    public static OpenShopPacket requesterPicker(ServerPlayer viewer, UUID ownerId, String exactShopId,
+                                                  Predicate<ShopEntry> supportedOffer) {
+        return RequesterPickerService.picker(viewer, ownerId, exactShopId, supportedOffer);
     }
 
     public static CurrencyService currency() {

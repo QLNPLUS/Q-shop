@@ -13,8 +13,9 @@ import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 
-final class Protocol6Target {
-    static void bootstrap() {
+/** Standalone fixture bootstrap shared with the Requester projection codec checks. */
+public final class Protocol6Target {
+    public static void bootstrap() {
         // This runs codec classes directly in a plain JavaExec, not in the game classloader.
         // Supply FancyModLoader's environment capsule and an empty mod list for vanilla bootstrap;
         // full discovery/module-layer creation and client subscription are runtime smoke territory.

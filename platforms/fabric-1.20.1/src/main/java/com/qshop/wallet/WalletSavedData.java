@@ -25,6 +25,11 @@ public final class WalletSavedData extends SavedData {
                 .computeIfAbsent(WalletSavedData::load, WalletSavedData::new, DATA_ID);
     }
 
+    /** Read an existing Fabric ledger without initializing a new one. */
+    public static WalletSavedData getIfPresent(MinecraftServer server) {
+        return server.overworld().getDataStorage().get(WalletSavedData::load, DATA_ID);
+    }
+
     /** Returns null for a UUID not initialized in this ledger. */
     public WalletImpl find(UUID uuid) {
         return wallets.get(Objects.requireNonNull(uuid, "uuid"));
