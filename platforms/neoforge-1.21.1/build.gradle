@@ -169,7 +169,8 @@ def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',
     'com/qshop/api/PricingGoldenFixtures.java',
     'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java',
     'com/qshop/jei/JeiPolicyChecks.java', 'com/qshop/net/jei/JeiCatalogServerAcceptance.java',
-    'com/qshop/shop/JeiJsonChecks.java', 'com/qshop/shop/RequesterVisibilityJsonChecks.java', 'com/qshop/verification/NeoJeiTestBootstrap.java']
+    'com/qshop/shop/JeiJsonChecks.java', 'com/qshop/shop/RequesterVisibilityJsonChecks.java',
+    'com/qshop/shop/RequesterPickerChecks.java', 'com/qshop/verification/NeoJeiTestBootstrap.java']
 sourceSets {
     pricingChecks {
         java.srcDirs = ['src/test/java', new File(qshopCommonDir, 'src/test/java'),
@@ -185,7 +186,7 @@ def addPricingCheck = { String taskName, String entryPoint ->
         description = "Run " + entryPoint
         dependsOn tasks.named('pricingChecksClasses')
         classpath = sourceSets.pricingChecks.output + sourceSets.main.output + sourceSets.main.compileClasspath
-        if (taskName == 'qshopJeiServerCheck' || taskName == 'qshopJeiJsonCheck') {
+        if (taskName == 'qshopJeiServerCheck' || taskName == 'qshopJeiJsonCheck' || taskName == 'qshopRequesterPickerChecks') {
             // Vanilla bootstrap needs bundled Minecraft language/registry data. Keep optional
             // runtime mods off the standalone verification classpath.
             dependsOn tasks.named('createMinecraftArtifacts')
@@ -215,6 +216,7 @@ protocol6Check.configure {
 def jeiPolicyCheck = addPricingCheck('qshopJeiPolicyChecks', 'com.qshop.jei.JeiPolicyChecks')
 def jeiServerCheck = addPricingCheck('qshopJeiServerCheck', 'com.qshop.net.jei.JeiCatalogServerAcceptance')
 def jeiJsonCheck = addPricingCheck('qshopJeiJsonCheck', 'com.qshop.shop.JeiJsonChecks')
+def requesterPickerCheck = addPricingCheck('qshopRequesterPickerChecks', 'com.qshop.shop.RequesterPickerChecks')
 tasks.named('check') {
-    dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check, jeiPolicyCheck, jeiServerCheck, jeiJsonCheck
+    dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check, jeiPolicyCheck, jeiServerCheck, jeiJsonCheck, requesterPickerCheck
 }

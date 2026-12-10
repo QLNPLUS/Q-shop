@@ -24,6 +24,11 @@ public class QShopSavedData extends SavedData {
                 .computeIfAbsent(FACTORY, "qshop_data");
     }
 
+    /** A read-only catalog view must not create or dirty a world ledger. */
+    public static QShopSavedData getIfPresent(MinecraftServer server) {
+        return server.overworld().getDataStorage().get(FACTORY, "qshop_data");
+    }
+
     public static QShopSavedData load(CompoundTag tag) {
         QShopSavedData data = new QShopSavedData();
         if (tag.contains("global")) {
