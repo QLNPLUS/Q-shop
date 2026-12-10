@@ -77,7 +77,13 @@ public final class RequesterShopListScreen extends QShopScreen {
     }
 
     @Override
-    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        // Minecraft 1.21 blurs the existing framebuffer in Screen.renderBackground.
+        // Flush the scene first, then draw roster content after blur and before the widgets.
+        g.flush();
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        g.flush();
+
         int x = left();
         int y = top();
         g.fill(x, y, x + WIDTH, y + HEIGHT, 0xf0242127);
@@ -91,7 +97,6 @@ public final class RequesterShopListScreen extends QShopScreen {
             if (!icon.isEmpty()) g.renderItem(icon, x + 12, y + 27 + i * 21);
         }
         g.drawCenteredString(font, (page + 1) + "/" + pages(), x + 58, y + HEIGHT - 26, 0xffffff);
-        super.renderContent(g, mouseX, mouseY, partialTick);
     }
 
     @Override
