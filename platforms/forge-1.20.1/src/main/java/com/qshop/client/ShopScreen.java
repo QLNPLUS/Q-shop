@@ -1168,7 +1168,7 @@ public class ShopScreen extends QShopScreen {
         }
 
         // 底部:余额(0.6 字号 + K/M 缩写;悬停显示完整余额 tooltip;支持 § 颜色)
-        Currency cur = displayCurrency();
+        Currency cur = isRequesterPicker() ? null : displayCurrency();
         if (cur != null) {
             double v = data.balances.getOrDefault(cur.id, 0D);
             String curName = cur.displayNameText();
