@@ -65,14 +65,13 @@ def active_artifacts(root):
 
     config = json.loads(inside(root, ACTIVE_ARTIFACT_MANIFEST).read_text(encoding="utf-8"),
                         object_pairs_hook=unique_object)
-    require(set(config) == {"schemaVersion", "distribution", "stableVersion", "fabricAlpha"}
-            and type(config["schemaVersion"]) is int and config["schemaVersion"] == 1
+    require(set(config) == {"schemaVersion", "distribution", "stableVersion"}
+            and type(config["schemaVersion"]) is int and config["schemaVersion"] == 2
             and config["distribution"] == "disabled", "Expected a build-only active artifact manifest")
     stable = config["stableVersion"]
-    alpha = config["fabricAlpha"]
     require(isinstance(stable, str) and
-            re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", stable)
-            and type(alpha) is int and alpha > 0, "Invalid stable version or Fabric alpha sequence")
+            re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", stable),
+            "Invalid stable QShop version")
 
     targets = {
         "forge120": ("forge", "1.20.1", "17"),
@@ -82,11 +81,10 @@ def active_artifacts(root):
     }
     active = {}
     for target, (loader, minecraft, java) in targets.items():
-        version = f"{stable}-alpha.{alpha}" if loader == "fabric" else stable
         active[target] = {"target": target, "path": f"platforms/{loader}-{minecraft}",
                           "loader": loader, "minecraft": minecraft, "java": java,
-                          "version": version, "jar": f"qshop-{loader}-{minecraft}-{version}.jar",
-                          "channel": "alpha" if loader == "fabric" else "release"}
+                          "version": stable, "jar": f"qshop-{loader}-{minecraft}-{stable}.jar",
+                          "channel": "release"}
     return active
 
 

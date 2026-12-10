@@ -56,7 +56,7 @@
     "LegacyPayloadChecks PASS (v2): typed SNBT load/save, and pending V2 bucket replay"
   ],
   "notes": [
-    "Check and retain a local Fabric alpha artifact only; do not deploy or attach to any release.",
+    "Check and retain the current local Fabric artifact only; version policy comes from the active artifact manifest. Do not deploy or attach to any release.",
     "Covers the exact pinned build, not compatibility for every allowed future loader/API.",
     "Real client, dedicated server, network refusal and save evidence are separate gates."
   ],

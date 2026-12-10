@@ -3,7 +3,7 @@
   "id": "qshop",
   "version": "${version}",
   "name": "QShop",
-  "description": "Configurable shops with dynamic pricing. Fabric alpha.",
+  "description": "Configurable shops with dynamic pricing for Fabric.",
   "authors": ["QLNPLUS"],
   "license": "All Rights Reserved",
   "environment": "*",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the same-commit Fabric alpha build; never publish or launch the game."""
+"""Validate the same-commit Fabric build; never publish or launch the game."""
 import argparse
 import hashlib
 import json
@@ -76,7 +76,7 @@ def inputs(manifest):
             "Wrong P3 check-only policy")
     current = SHARED["active_artifacts"](root)[PINS["target"]]
     require((current["path"], current["minecraft"], current["java"], current["channel"]) ==
-            (PINS["path"], PINS["minecraft"], str(PINS["jdk"]), "alpha"), "Wrong active Fabric target")
+            (PINS["path"], PINS["minecraft"], str(PINS["jdk"]), "release"), "Wrong active Fabric target")
     require(all(config["build"].get(k) == v for k, v in PINS.items()), "Unexpected Fabric build pins")
     require(all(re.fullmatch(r"[0-9a-f]{64}", config["build"][key])
                 for key in ("distributionSha256", "wrapperJarSha256")), "Invalid Gradle SHA-256 pins")
@@ -156,12 +156,15 @@ def archive_contract(jar, config, current, assets, shared_classes, jei_assets):
                 and not any(x.startswith(FOREIGN_PACKAGE_PREFIXES) for x in names)
                 and not any(x.endswith(".jar") or x.startswith("META-INF/services/dev.latvian.mods.kubejs")
                             for x in names),
-                "Fabric alpha must not bundle another loader, dependency, or development code")
+                "Fabric must not bundle another loader, dependency, or development code")
         metadata = json_loads(bundle.read("fabric.mod.json").decode("utf-8"))
         pinned = config["metadata"]
         require(type(metadata["schemaVersion"]) is int and metadata["schemaVersion"] == 1 and metadata["id"] == "qshop"
                 and metadata["version"] == current["version"] and metadata["environment"] == "*",
                 "Wrong Fabric mod id/version/environment")
+        description = metadata.get("description")
+        require(isinstance(description, str) and description.strip() and
+                not re.search(r"\balpha\b", description, re.I), "Fabric release still has Alpha metadata")
         require(metadata["depends"] == pinned["depends"], "Fabric dependency declarations changed")
         require(metadata["entrypoints"] == {k: [v] for k, v in pinned["entrypoints"].items()},
                 "Wrong Fabric main/client/optional plugin entrypoints")
@@ -271,7 +274,7 @@ def verify(root, config, shared, current, args):
         "sharedAssetsVerified": len(assets),
         "optionalJeiAssetsVerified": len(jei_assets),
         "sharedClassesVerified": len(shared_classes),
-        "scope": "Fabric alpha build/remapped package and automated markers; no runtime or release claim.",
+        "scope": "Fabric release-candidate build/remapped package and automated markers; no runtime or release claim.",
     }
     detail = json.dumps(proof, indent=2) + "\n"
     proof_path = inside(root, (evidence / "verification.json").relative_to(root))

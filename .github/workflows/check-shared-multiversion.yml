@@ -187,7 +187,7 @@ jobs:
           retention-days: 14
 
   fabric:
-    name: Check Fabric 1.20.1 alpha at the shared SHA
+    name: Check Fabric 1.20.1 at the shared SHA
     runs-on: ubuntu-latest
     needs: targets
     steps:
@@ -258,7 +258,7 @@ jobs:
           [[ "$ARCHIVE_ID" =~ ^[1-9][0-9]*$ && "$digest" =~ ^[0-9a-f]{64}$ && "$MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
           printf 'Candidate only: %s\nArtifact ID: %s\nOriginal ZIP SHA-256: %s\nProposed lock SHA-256: %s\n' \
             "$BUNDLE_NAME" "$ARCHIVE_ID" "$digest" "$MANIFEST_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Retain Fabric alpha validation evidence only
+      - name: Retain Fabric validation evidence only
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
@@ -268,7 +268,7 @@ jobs:
             build/trial-evidence/fabric120/verification.json
           if-no-files-found: warn
           retention-days: 14
-      - name: Retain verified remapped alpha JAR for CI inspection
+      - name: Retain verified remapped Fabric JAR for CI inspection
         uses: actions/upload-artifact@v4
         with:
           name: p3-fabric120-jar-${{ github.sha }}

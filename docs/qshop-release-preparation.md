@@ -2,8 +2,9 @@
 
 This is a **build/verification recipe, not release approval**. It covers exactly one QShop loader
 per Actions candidate. The active version contract is [qshop-active-artifacts.json](qshop-active-artifacts.json);
-its stable builds are Forge 1.20.1 and NeoForge 1.21.1/26.1.2 at 2.3.0. Fabric 1.20.1 is
-2.3.0-alpha.1 and remains an Alpha upload type. This does not supersede the frozen 2.2.0 checks.
+all four targets are stable 2.3.0 candidates: Forge 1.20.1, NeoForge 1.21.1 and 26.1.2, and
+Fabric 1.20.1. Fabric now uses the Release upload type, still requires Fabric API, and retains
+optional JEI. This does not supersede frozen 2.2.0 checks or historical Fabric Alpha evidence.
 
 ## Verify local preparation
 
