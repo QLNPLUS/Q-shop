@@ -14,6 +14,9 @@ on:
       - docs/qshop-p2-trial-targets.json
       - docs/qshop-p0-baseline-manifest.json
       - .github/scripts/verify-qshop-fabric.py
+      - .github/scripts/qshop-prepare-release-bundle.py
+      - .github/scripts/qshop-release-gate.py
+      - .github/scripts/qshop-release-origin.py
       - .github/scripts/verify-qshop-jei-multiversion.py
       - docs/qshop-p3-fabric-target.json
       - docs/qshop-active-artifacts.json
@@ -136,6 +139,41 @@ jobs:
           output="build/trial-evidence/$TARGET"
           python3 .github/scripts/verify-qshop-jei-multiversion.py --source-sha "$TRIAL_SHA" \
             --target "$TARGET" --build-log "$output/build-check.log" | tee "$output/jei-verification.log"
+      - name: Stage the exact checked QShop JAR and prepare-run receipt
+        if: ${{ github.event_name == 'push' && github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/integration/qshop-multiversion-p1' && vars.QSHOP_PREPARE_WORKFLOW_PATH == '.github/workflows/check-shared-multiversion.yml' && vars.QSHOP_PREPARE_WORKFLOW_ID != '' }}
+        id: prepare_bundle
+        env:
+          TARGET: ${{ matrix.target }}
+          PREPARE_WORKFLOW_ID: ${{ vars.QSHOP_PREPARE_WORKFLOW_ID }}
+          PREPARE_WORKFLOW_PATH: ${{ vars.QSHOP_PREPARE_WORKFLOW_PATH }}
+          PREPARE_BRANCH_FORGE120: ${{ vars.QSHOP_PREPARE_BRANCH_FORGE120 }}
+          PREPARE_BRANCH_NEO121: ${{ vars.QSHOP_PREPARE_BRANCH_NEO121 }}
+          PREPARE_BRANCH_NEO126: ${{ vars.QSHOP_PREPARE_BRANCH_NEO126 }}
+        run: python3 -B .github/scripts/qshop-prepare-release-bundle.py --target "$TARGET"
+      - name: Store the exact candidate bundle in GitHub Actions (never publish)
+        if: ${{ steps.prepare_bundle.outcome == 'success' }}
+        id: candidate_archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.prepare_bundle.outputs.bundle_name }}
+          path: ${{ steps.prepare_bundle.outputs.bundle_dir }}/
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 14
+      - name: Record the original envelope identity for separate review
+        if: ${{ steps.candidate_archive.outcome == 'success' }}
+        shell: bash
+        env:
+          BUNDLE_NAME: ${{ steps.prepare_bundle.outputs.bundle_name }}
+          MANIFEST_SHA: ${{ steps.prepare_bundle.outputs.manifest_sha256 }}
+          ARCHIVE_ID: ${{ steps.candidate_archive.outputs.artifact-id }}
+          ARCHIVE_SHA: ${{ steps.candidate_archive.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          digest="${ARCHIVE_SHA#sha256:}"
+          [[ "$ARCHIVE_ID" =~ ^[1-9][0-9]*$ && "$digest" =~ ^[0-9a-f]{64}$ && "$MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
+          printf 'Candidate only: %s\nArtifact ID: %s\nOriginal ZIP SHA-256: %s\nProposed lock SHA-256: %s\n' \
+            "$BUNDLE_NAME" "$ARCHIVE_ID" "$digest" "$MANIFEST_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Retain trial evidence only
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -187,6 +225,39 @@ jobs:
           output="build/trial-evidence/fabric120"
           python3 .github/scripts/verify-qshop-jei-multiversion.py --source-sha "$TRIAL_SHA" \
             --target fabric120 --build-log "$output/build-check.log" | tee "$output/jei-verification.log"
+      - name: Stage the exact checked QShop JAR and prepare-run receipt
+        if: ${{ github.event_name == 'push' && github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/integration/qshop-multiversion-p1' && vars.QSHOP_PREPARE_WORKFLOW_PATH == '.github/workflows/check-shared-multiversion.yml' && vars.QSHOP_PREPARE_WORKFLOW_ID != '' }}
+        id: prepare_bundle
+        env:
+          TARGET: fabric120
+          PREPARE_WORKFLOW_ID: ${{ vars.QSHOP_PREPARE_WORKFLOW_ID }}
+          PREPARE_WORKFLOW_PATH: ${{ vars.QSHOP_PREPARE_WORKFLOW_PATH }}
+          PREPARE_BRANCH_FABRIC120: ${{ vars.QSHOP_PREPARE_BRANCH_FABRIC120 }}
+        run: python3 -B .github/scripts/qshop-prepare-release-bundle.py --target "$TARGET"
+      - name: Store the exact candidate bundle in GitHub Actions (never publish)
+        if: ${{ steps.prepare_bundle.outcome == 'success' }}
+        id: candidate_archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.prepare_bundle.outputs.bundle_name }}
+          path: ${{ steps.prepare_bundle.outputs.bundle_dir }}/
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 14
+      - name: Record the original envelope identity for separate review
+        if: ${{ steps.candidate_archive.outcome == 'success' }}
+        shell: bash
+        env:
+          BUNDLE_NAME: ${{ steps.prepare_bundle.outputs.bundle_name }}
+          MANIFEST_SHA: ${{ steps.prepare_bundle.outputs.manifest_sha256 }}
+          ARCHIVE_ID: ${{ steps.candidate_archive.outputs.artifact-id }}
+          ARCHIVE_SHA: ${{ steps.candidate_archive.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          digest="${ARCHIVE_SHA#sha256:}"
+          [[ "$ARCHIVE_ID" =~ ^[1-9][0-9]*$ && "$digest" =~ ^[0-9a-f]{64}$ && "$MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
+          printf 'Candidate only: %s\nArtifact ID: %s\nOriginal ZIP SHA-256: %s\nProposed lock SHA-256: %s\n' \
+            "$BUNDLE_NAME" "$ARCHIVE_ID" "$digest" "$MANIFEST_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Retain Fabric alpha validation evidence only
         if: ${{ always() }}
         uses: actions/upload-artifact@v4

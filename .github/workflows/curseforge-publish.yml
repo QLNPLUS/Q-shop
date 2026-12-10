@@ -1,347 +1,129 @@
-name: Publish to CurseForge
+# TEMPLATE: stage with qshop-release-origin.py on an allowlisted prepare-only run first.
+# No release/push trigger. Verify mode never refers to an environment or a publish action.
+name: Verify or explicitly publish one accepted CurseForge artifact
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
-      tag:
-        description: Git tag to build and publish
+      mode:
+        description: Verify only (default), or request one protected upload
+        required: true
+        type: choice
+        default: verify
+        options: [verify, upload]
+      target:
+        description: Exact one loader/Minecraft target; only first two for add-ons
+        required: true
+        type: choice
+        options: [forge-1.20.1, neoforge-1.21.1, neoforge-26.1.2, fabric-1.20.1]
+      source_sha:
+        description: Exact successful prepare revision (40 lowercase hex)
         required: true
         type: string
-      neoforge_ref:
-        description: NeoForge branch or tag to build
-        required: false
-        default: neoforge-1.21.1
+      run_id:
+        description: Exact successful prepare run ID
+        required: true
         type: string
-      neoforge_126_ref:
-        description: NeoForge 26.1.2 branch or tag to build
-        required: false
-        default: neoforge-1.26.1.2
+      run_attempt:
+        description: Exact successful prepare attempt
+        required: true
         type: string
-      loader:
-        description: 'Loader to publish when running manually (neoforge-126 targets only the 26.1.2 job)'
+      artifact_id:
+        description: Exact original Actions ZIP artifact ID for that attempt
+        required: true
+        type: string
+      outer_sha256:
+        description: Independently pinned original Actions ZIP SHA-256
+        required: true
+        type: string
+      manifest_sha256:
+        description: Independently approved exact innermost lock SHA-256
+        required: true
+        type: string
+      confirm:
+        description: Exact APPROVE CF line from verified summary; required only for upload
         required: false
-        default: all
-        type: choice
-        options:
-          - all
-          - forge
-          - neoforge
-          - neoforge-126
+        type: string
 
 permissions:
-  contents: write
-
-concurrency:
-  group: curseforge-${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
-  cancel-in-progress: false
+  contents: read
+  actions: read
 
 env:
-  RELEASE_VERSION: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
-  NEOFORGE_REF: ${{ inputs.neoforge_ref || 'neoforge-1.21.1' }}
-  NEOFORGE_126_REF: ${{ inputs.neoforge_126_ref || 'neoforge-1.26.1.2' }}
+  PREPARE_WORKFLOW_PATH: ${{ vars.QSHOP_PREPARE_WORKFLOW_PATH }}
+  PREPARE_WORKFLOW_ID: ${{ vars.QSHOP_PREPARE_WORKFLOW_ID }}
+  PREPARE_BRANCH_FORGE120: ${{ vars.QSHOP_PREPARE_BRANCH_FORGE120 }}
+  PREPARE_BRANCH_NEO121: ${{ vars.QSHOP_PREPARE_BRANCH_NEO121 }}
+  PREPARE_BRANCH_NEO126: ${{ vars.QSHOP_PREPARE_BRANCH_NEO126 }}
+  PREPARE_BRANCH_FABRIC120: ${{ vars.QSHOP_PREPARE_BRANCH_FABRIC120 }}
+  TARGET: ${{ inputs.target }}
+  SOURCE_SHA: ${{ inputs.source_sha }}
+  RUN_ID: ${{ inputs.run_id }}
+  RUN_ATTEMPT: ${{ inputs.run_attempt }}
+  ARTIFACT_ID: ${{ inputs.artifact_id }}
+  OUTER_SHA: ${{ inputs.outer_sha256 }}
+  MANIFEST_SHA: ${{ inputs.manifest_sha256 }}
 
 jobs:
-  publish-forge:
-    if: (github.event_name == 'release' && contains(github.event.release.tag_name, '-forge-')) || inputs.loader == 'all' || inputs.loader == 'forge'
+  verify:
+    # A feature branch cannot substitute its own gate or publish template.
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
+    outputs:
+      approval: ${{ steps.gate.outputs.approval }}
     steps:
-      - name: Check out Forge release source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Remove local proxy settings
-        run: sed -i -E '/^systemProp\.(http|https)\.proxy(Host|Port)=|^org\.gradle\.java\.home=/d' gradle.properties
-
-      - name: Prepare CurseForge version
+          persist-credentials: false
+      - name: Verify exact original package (no configured secrets)
+        id: gate
         env:
-          RELEASE_VERSION: ${{ env.RELEASE_VERSION }}
-        run: |
-          version="${RELEASE_VERSION#v}"
-          if [[ "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-(forge|neoforge)-.*)?$ ]]; then
-            echo "CURSEFORGE_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
-          else
-            echo "Unsupported release tag: $RELEASE_VERSION"
-            exit 1
-          fi
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/qshop-release-verify-ci.sh
 
-      - name: Validate CurseForge configuration
-        env:
-          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
-          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-        run: |
-          test -n "$CURSEFORGE_PROJECT_ID" || {
-            echo "Missing repository variable CURSEFORGE_PROJECT_ID"
-            exit 1
-          }
-          test -n "$CURSEFORGE_TOKEN" || {
-            echo "Missing repository secret CURSEFORGE_TOKEN"
-            exit 1
-          }
-
-      - name: Build Forge mod
-        run: |
-          chmod +x gradlew
-          ./gradlew build --no-daemon
-
-      - name: Verify Forge artifact
-        env:
-          CURSEFORGE_VERSION: ${{ env.CURSEFORGE_VERSION }}
-        run: |
-          find build/libs -maxdepth 1 -type f -name '*.jar' -print
-          expected="qshop-forge-1.20.1-${CURSEFORGE_VERSION}.jar"
-          test -f "build/libs/$expected"
-          echo "CURSEFORGE_FILE=build/libs/$expected" >> "$GITHUB_ENV"
-
-      - name: Prepare current Forge changelog
-        env:
-          CURSEFORGE_VERSION: ${{ env.CURSEFORGE_VERSION }}
-        run: |
-          version="$CURSEFORGE_VERSION"
-          awk -v version="$version" '
-            /^##[[:space:]]+/ {
-              heading = $2
-              gsub(/^\[/, "", heading)
-              gsub(/\].*$/, "", heading)
-              if (found && heading != version) exit
-              if (heading == version) found = 1
-            }
-            found { print }
-          ' CHANGELOG.md > build/curseforge-changelog.md
-          test -s build/curseforge-changelog.md || {
-            echo "Missing CHANGELOG.md section for version $version"
-            exit 1
-          }
-
-      - name: Publish Forge mod file
-        uses: Kira-NT/mc-publish@v3
-        with:
-          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_ID }}
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          files: ${{ env.CURSEFORGE_FILE }}
-          version: ${{ env.CURSEFORGE_VERSION }}
-          name: qshop-forge-1.20.1-${{ env.CURSEFORGE_VERSION }}
-          version-type: release
-          changelog-file: build/curseforge-changelog.md
-          loaders: forge
-          game-versions: 1.20.1
-          java: 17
-
-  publish-neoforge:
-    if: (github.event_name == 'release' && contains(github.event.release.tag_name, '-neoforge-1.21.1')) || inputs.loader == 'all' || inputs.loader == 'neoforge'
+  publish:
+    needs: verify
+    if: ${{ inputs.mode == 'upload' && needs.verify.result == 'success' && inputs.confirm != '' && inputs.confirm == needs.verify.outputs.approval }}
+    # Configure required reviewers and allowed default-branch policy separately.
+    # Put both enabling variable and unique secret ONLY on this protected environment.
+    environment: curseforge-publish
     runs-on: ubuntu-latest
-
+    timeout-minutes: 12
+    concurrency:
+      group: qshop-curseforge-${{ inputs.target }}
+      cancel-in-progress: false
     steps:
-      - name: Check out NeoForge source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ env.NEOFORGE_REF }}
-          path: neoforge
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
+          persist-credentials: false
+      - name: Re-verify the same immutable archive after protection (no rebuild)
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QSHOP_UPLOAD_ENABLED: ${{ vars.QSHOP_CURSEFORGE_PUBLISH_ENABLED }}
+          REQUESTED_APPROVAL: ${{ inputs.confirm }}
+          REQUIRE_EXACT_APPROVAL: 'yes'
+        run: bash .github/scripts/qshop-release-verify-ci.sh
+      - name: Require protected environment-only credential
+        env:
+          CF_TOKEN: ${{ secrets.QSHOP_CURSEFORGE_ENV_TOKEN }}
+        run: test -n "$CF_TOKEN"
+      - name: Upload one verified exact JAR to the static CurseForge project
+        # No GitHub or Modrinth credential is passed to this uploader.
+        uses: Kira-NT/mc-publish@c23376546a97f5ba7984e94445da359459b14419 # v3.3
         with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Remove local proxy settings
-        working-directory: neoforge
-        run: sed -i -E '/^systemProp\.(http|https)\.proxy(Host|Port)=|^org\.gradle\.java\.home=/d' gradle.properties
-
-      - name: Prepare CurseForge version
-        env:
-          RELEASE_VERSION: ${{ env.RELEASE_VERSION }}
-        run: |
-          version="${RELEASE_VERSION#v}"
-          if [[ "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-(forge|neoforge)-.*)?$ ]]; then
-            echo "CURSEFORGE_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
-          else
-            echo "Unsupported release tag: $RELEASE_VERSION"
-            exit 1
-          fi
-
-      - name: Validate CurseForge configuration
-        env:
-          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
-          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-        run: |
-          test -n "$CURSEFORGE_PROJECT_ID" || {
-            echo "Missing repository variable CURSEFORGE_PROJECT_ID"
-            exit 1
-          }
-          test -n "$CURSEFORGE_TOKEN" || {
-            echo "Missing repository secret CURSEFORGE_TOKEN"
-            exit 1
-          }
-
-      - name: Build NeoForge mod
-        working-directory: neoforge
-        run: |
-          chmod +x gradlew
-          ./gradlew build --no-daemon
-
-      - name: Verify NeoForge artifact
-        env:
-          CURSEFORGE_VERSION: ${{ env.CURSEFORGE_VERSION }}
-        working-directory: neoforge
-        run: |
-          find build/libs -maxdepth 1 -type f -name '*.jar' -print
-          expected="qshop-neoforge-1.21.1-${CURSEFORGE_VERSION}.jar"
-          test -f "build/libs/$expected"
-          echo "CURSEFORGE_FILE=neoforge/build/libs/$expected" >> "$GITHUB_ENV"
-
-      - name: Prepare current NeoForge changelog
-        env:
-          CURSEFORGE_VERSION: ${{ env.CURSEFORGE_VERSION }}
-        working-directory: neoforge
-        run: |
-          version="$CURSEFORGE_VERSION"
-          awk -v version="$version" '
-            /^##[[:space:]]+/ {
-              heading = $2
-              gsub(/^\[/, "", heading)
-              gsub(/\].*$/, "", heading)
-              if (found && heading != version) exit
-              if (heading == version) found = 1
-            }
-            found { print }
-          ' CHANGELOG.md > build/curseforge-changelog.md
-          test -s build/curseforge-changelog.md || {
-            echo "Missing CHANGELOG.md section for version $version"
-            exit 1
-          }
-
-      - name: Publish NeoForge mod file
-        uses: Kira-NT/mc-publish@v3
-        with:
-          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_ID }}
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          files: ${{ env.CURSEFORGE_FILE }}
-          version: ${{ env.CURSEFORGE_VERSION }}
-          name: qshop-neoforge-1.21.1-${{ env.CURSEFORGE_VERSION }}
-          version-type: release
-          changelog-file: neoforge/build/curseforge-changelog.md
-          loaders: neoforge
-          game-versions: 1.21.1
-          java: 21
-
-  publish-neoforge-126:
-    # Selecting 'neoforge' in the manual dispatch must not also publish this 26.1.2
-    # build: 'all' and the explicit 'neoforge-126' choice are the only manual triggers.
-    if: (github.event_name == 'release' && contains(github.event.release.tag_name, '-neoforge-1.26.1.2')) || inputs.loader == 'all' || inputs.loader == 'neoforge-126'
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Check out NeoForge 26.1.2 source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ env.NEOFORGE_126_REF }}
-          path: neoforge-126
-
-      - name: Set up Java 25
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Remove local proxy settings
-        working-directory: neoforge-126
-        run: sed -i -E '/^systemProp\.(http|https)\.proxy(Host|Port)=|^org\.gradle\.java\.home=/d' gradle.properties
-
-      - name: Prepare CurseForge version
-        env:
-          RELEASE_VERSION: ${{ env.RELEASE_VERSION }}
-        run: |
-          version="${RELEASE_VERSION#v}"
-          if [[ "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-(forge|neoforge)-.*)?$ ]]; then
-            echo "CURSEFORGE_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
-          else
-            echo "Unsupported release tag: $RELEASE_VERSION"
-            exit 1
-          fi
-
-      - name: Validate CurseForge configuration
-        env:
-          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
-          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-        run: |
-          test -n "$CURSEFORGE_PROJECT_ID" || {
-            echo "Missing repository variable CURSEFORGE_PROJECT_ID"
-            exit 1
-          }
-          test -n "$CURSEFORGE_TOKEN" || {
-            echo "Missing repository secret CURSEFORGE_TOKEN"
-            exit 1
-          }
-
-      - name: Build NeoForge 26.1.2 mod
-        working-directory: neoforge-126
-        run: |
-          chmod +x gradlew
-          ./gradlew build --no-daemon
-
-      - name: Verify NeoForge 26.1.2 artifact
-        env:
-          CURSEFORGE_VERSION: ${{ env.CURSEFORGE_VERSION }}
-        working-directory: neoforge-126
-        run: |
-          find build/libs -maxdepth 1 -type f -name '*.jar' -print
-          expected="qshop-neoforge-26.1.2-${CURSEFORGE_VERSION}.jar"
-          test -f "build/libs/$expected"
-          echo "CURSEFORGE_FILE=neoforge-126/build/libs/$expected" >> "$GITHUB_ENV"
-
-      - name: Prepare current NeoForge 26.1.2 changelog
-        env:
-          CURSEFORGE_VERSION: ${{ env.CURSEFORGE_VERSION }}
-        working-directory: neoforge-126
-        run: |
-          version="$CURSEFORGE_VERSION"
-          awk -v version="$version" '
-            /^##[[:space:]]+/ {
-              heading = $2
-              gsub(/^\[/, "", heading)
-              gsub(/\].*$/, "", heading)
-              if (found && heading != version) exit
-              if (heading == version) found = 1
-            }
-            found { print }
-          ' CHANGELOG.md > build/curseforge-changelog.md
-          test -s build/curseforge-changelog.md || {
-            echo "Missing CHANGELOG.md section for version $version"
-            exit 1
-          }
-
-      - name: Publish NeoForge 26.1.2 mod file
-        uses: Kira-NT/mc-publish@v3
-        with:
-          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_ID }}
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          files: ${{ env.CURSEFORGE_FILE }}
-          version: ${{ env.CURSEFORGE_VERSION }}
-          name: qshop-neoforge-26.1.2-${{ env.CURSEFORGE_VERSION }}
-          version-type: release
-          changelog-file: neoforge-126/build/curseforge-changelog.md
-          loaders: neoforge
-          game-versions: 26.1.2
-          java: 25
+          curseforge-id: ${{ steps.gate.outputs.project_id }}
+          curseforge-token: ${{ secrets.QSHOP_CURSEFORGE_ENV_TOKEN }}
+          curseforge-files: ${{ steps.gate.outputs.artifact_path }}
+          curseforge-name: ${{ steps.gate.outputs.artifact_name }}
+          curseforge-version: ${{ steps.gate.outputs.artifact_version }}
+          curseforge-version-type: ${{ steps.gate.outputs.version_type }}
+          curseforge-changelog-file: ${{ steps.gate.outputs.changelog_file }}
+          curseforge-loaders: ${{ steps.gate.outputs.loader }}
+          curseforge-game-versions: ${{ steps.gate.outputs.minecraft }}
+          curseforge-game-version-filter: none
+          curseforge-java: ${{ steps.gate.outputs.java }}
+          curseforge-dependencies: ${{ steps.gate.outputs.dependencies }}
+          retry-attempts: 1
+          fail-mode: fail

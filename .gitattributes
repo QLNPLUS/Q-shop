@@ -1,0 +1,5 @@
+# Preserve byte identity for reviewed release-gate files on every checkout.
+.github/scripts/qshop-release-gate.py text eol=lf
+.github/scripts/qshop-release-origin.py text eol=lf
+.github/scripts/qshop-release-verify-ci.sh text eol=lf
+.github/workflows/curseforge-publish.yml text eol=lf
