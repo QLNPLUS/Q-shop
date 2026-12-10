@@ -5,6 +5,7 @@ import com.qshop.jei.JeiPolicy;
 import com.qshop.util.QLang;
 import net.minecraft.world.item.ItemStack;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +59,11 @@ public class Shop {
     public void ensureTabs() {
         if (tabs.isEmpty()) {
             ShopTab t = new ShopTab();
+            // A flat legacy shop has no persisted tab object. Keep its only
+            // tab identity stable across reloads without rewriting its layout.
+            if (id != null && !id.isBlank()) {
+                t.uuid = UUID.nameUUIDFromBytes(("qshop:default-tab:" + id).getBytes(StandardCharsets.UTF_8)).toString();
+            }
             t.name = displayNameOrKey();
             t.icon = ItemStack.EMPTY;
             t.entries.addAll(entries);

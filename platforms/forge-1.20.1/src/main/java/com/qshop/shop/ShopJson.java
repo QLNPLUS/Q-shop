@@ -604,7 +604,14 @@ public final class ShopJson {
             JsonElement first = doc.getAsJsonArray("tabs").get(0);
             boolean changed = first.isJsonObject() && syncLegacyMirror(doc, first.getAsJsonObject());
             for (JsonElement tab : doc.getAsJsonArray("tabs")) {
-                if (tab.isJsonObject()) changed |= seedIdsIn(tab.getAsJsonObject());
+                if (tab.isJsonObject()) {
+                    JsonObject row = tab.getAsJsonObject();
+                    if (rawId(row).isEmpty()) {
+                        row.addProperty("uuid", UUID.randomUUID().toString());
+                        changed = true;
+                    }
+                    changed |= seedIdsIn(row);
+                }
             }
             return changed;
         }

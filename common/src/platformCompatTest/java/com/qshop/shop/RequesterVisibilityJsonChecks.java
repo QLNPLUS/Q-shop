@@ -16,13 +16,15 @@ public final class RequesterVisibilityJsonChecks {
     public static void run() {
         JsonObject source = JsonParser.parseString("""
                 {"id":"requester_fixture","jeiMode":"READ_ONLY","tabs":[
-                  {"name":"Public","entries":[{"type":"BUY","price":1,"jeiMode":"JUMP"}]},
+                  {"name":"Public","entries":[{"type":"BUY","item":"minecraft:stone","currency":"coins","price":1,"jeiMode":"JUMP"}]},
                   {"name":"Hidden","requesterVisibility":"HIDDEN","entries":[
-                    {"type":"BUY","price":2,"requesterVisibility":"SHOWN"}
+                    {"type":"BUY","item":"minecraft:stone","currency":"coins","price":2,"requesterVisibility":"SHOWN"}
                   ]}
                 ]}
                 """).getAsJsonObject();
+        check(ShopJson.seedMissingEntryIds(source), "modern missing tab and entry IDs are seeded in existing fields");
         Shop shop = ShopJson.shopFromJson(source);
+        check(shop.tabs.get(0).uuid.equals(ShopJson.shopFromJson(source).tabs.get(0).uuid), "modern tab stable across reload");
         var publicTab = shop.tabs.get(0);
         var publicEntry = publicTab.entries.get(0);
         var hiddenTab = shop.tabs.get(1);
@@ -82,9 +84,10 @@ public final class RequesterVisibilityJsonChecks {
     private static void checkPersistence() {
         var raw = JsonParser.parseString("""
                 {"id":"legacy","uuid":"01234567-89ab-4def-8123-456789abcdef","custom":{"keep":true},
-                 "entries":[{"uuid":"e2a34567-89ab-4def-8123-456789abcdef","type":"BUY","customEntry":[4,5]}]}
+                 "entries":[{"uuid":"e2a34567-89ab-4def-8123-456789abcdef","type":"BUY","item":"minecraft:stone","currency":"coins","price":1,"customEntry":[4,5]}]}
                 """).getAsJsonObject();
         Shop shop = ShopJson.shopFromJson(raw);
+        check(shop.tabs.get(0).uuid.equals(ShopJson.shopFromJson(raw).tabs.get(0).uuid), "implicit tab stable across reload");
         ShopTab tab = shop.tabs.get(0);
         ShopEntry entry = tab.entries.get(0);
         tab.requesterVisibility = Mode.HIDDEN;
