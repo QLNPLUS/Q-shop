@@ -167,7 +167,7 @@ def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',
     'com/qshop/api/PricingGoldenFixtures.java',
     'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java',
     'com/qshop/jei/JeiPolicyChecks.java', 'com/qshop/net/jei/JeiCatalogServerAcceptance.java',
-    'com/qshop/shop/JeiJsonChecks.java']
+    'com/qshop/shop/JeiJsonChecks.java', 'com/qshop/shop/RequesterVisibilityJsonChecks.java']
 sourceSets {
     pricingChecks {
         java.srcDirs = ['src/test/java', new File(qshopCommonDir, 'src/test/java'),

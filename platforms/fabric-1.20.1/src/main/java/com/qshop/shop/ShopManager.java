@@ -292,6 +292,7 @@ public final class ShopManager {
                             idsChanged = true;
                         }
                         if (idsChanged) writeIdentityMigration(p, obj);
+                        shop.sourceFile = p;
                         SHOPS.put(shop.id, shop);
                         BY_UUID.put(shop.uuid, shop);
                     } catch (Exception e) {
@@ -353,10 +354,34 @@ public final class ShopManager {
             Files.createDirectories(dir);
             JsonObject obj = ShopJson.shopToJson(shop);
             Gson gson = new GsonBuilder().setPrettyPrinting().create();
-            Files.writeString(dir.resolve(shop.id + ".json"), gson.toJson(obj));
+            Path file = dir.resolve(shop.id + ".json");
+            Files.writeString(file, gson.toJson(obj));
+            if (shop.sourceFile == null) shop.sourceFile = file;
         } catch (IOException e) {
             LOGGER.error("QShop: 保存商店 {} 失败", shop.id, e);
         }
+    }
+
+    /** Checked commit for the Requester policy command; no successful reply on I/O failure. */
+    public static boolean saveRequesterVisibility(Shop shop, int tab, int entry) {
+        if (server == null || shop == null || SHOPS.get(shop.id) != shop) return false;
+        try {
+            Path dir = shopsDir();
+            Files.createDirectories(dir);
+            Path file = shop.sourceFile;
+            if (file == null || !file.normalize().getParent().equals(dir.normalize())
+                    || !Files.isRegularFile(file) || Files.isSymbolicLink(file)) return false;
+            JsonObject source = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+            if (!RequesterVisibilityDocument.update(source, shop, tab, entry)) return false;
+            writeIdentityMigration(file, source);
+        } catch (IOException | RuntimeException e) {
+            LOGGER.error("QShop: failed to save Requester visibility for {}", shop.id, e);
+            return false;
+        }
+        shop.dataVersion++;
+        // Not an ordinary shop update. Existing selectors re-authorize on use,
+        // and visibility authoring must not advance markets via broadcast quotes.
+        return true;
     }
 
     public static boolean deleteShop(String id) {

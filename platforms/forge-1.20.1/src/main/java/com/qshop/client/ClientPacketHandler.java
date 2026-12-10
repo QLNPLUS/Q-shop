@@ -32,6 +32,9 @@ public final class ClientPacketHandler {
     public static void openShop(OpenShopPacket pkt) {
         Minecraft mc = Minecraft.getInstance();
         Screen current = mc.screen;
+        // Picker payloads arrive on the authenticated addon session, never this ordinary route.
+        if (current instanceof RequesterShopListScreen
+                || current instanceof ShopScreen picker && picker.isRequesterPicker()) return;
         if (current instanceof ShopScreen old && old.view.sameShop(pkt.shopId)) {
             StableEntryRef focus = old.jeiFocus();
             if (focus != null) {
@@ -77,7 +80,7 @@ public final class ClientPacketHandler {
     }
     public static void syncWallet(SyncWalletPacket pkt) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof ShopScreen screen) {
+        if (mc.screen instanceof ShopScreen screen && !screen.isRequesterPicker()) {
             screen.onWalletSync(pkt.balances);
         }
     }

@@ -50,6 +50,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * 商店主界面:可切换 7x3 / 8x4 的列 x 行网格,平滑滚动动画;
@@ -207,6 +209,52 @@ public class ShopScreen extends QShopScreen {
             g.pose().translate(SEARCH_TEXT_X_OFFSET, SEARCH_TEXT_Y_OFFSET, 0.0D);
             super.renderWidget(g, mouseX, mouseY, partialTick);
             g.pose().popPose();
+        }
+    }
+
+    private Consumer<PickerSelection> requesterSelection;
+    private Runnable requesterCancel;
+    private boolean requesterFinished;
+
+    /** Stable selections; the original indexes are advisory, not trade or edit authority. */
+    public record PickerSelection(String shopId, String tabUuid, String entryUuid, int tabIndex, int entryIndex) {}
+
+    /**
+     * Displays the native QShop tab/offer grid in selection-only mode. The addon owns the
+     * originating screen and must re-authorize every selection before applying it.
+     */
+    public static ShopScreen requesterPicker(OpenShopPacket data, Consumer<PickerSelection> selected, Runnable cancelled) {
+        if (data.editing || data.refresh || data.tabs.isEmpty()) {
+            throw new IllegalArgumentException("Expected a filtered Requester picker snapshot");
+        }
+        ShopScreen screen = new ShopScreen(data);
+        screen.requesterSelection = Objects.requireNonNull(selected);
+        screen.requesterCancel = Objects.requireNonNull(cancelled);
+        return screen;
+    }
+
+    boolean isRequesterPicker() {
+        return requesterSelection != null;
+    }
+
+    private void pickRequesterOffer(int index) {
+        if (requesterFinished || activeTab < 0 || activeTab >= visibleTabs.size()
+                || index < 0 || index >= data.entries.size()) return;
+        ClientTab tab = visibleTabs.get(activeTab);
+        ClientShopEntry offer = data.entries.get(index);
+        if (tab.uuid.isBlank() || offer.uuid.isBlank() || !tab.requirementsMet || !offer.requirementsMet) return;
+        requesterFinished = true;
+        requesterSelection.accept(new PickerSelection(data.shopId, tab.uuid, offer.uuid,
+                tab.serverIndex, offer.serverIndex));
+    }
+
+    @Override
+    public void onClose() {
+        if (!isRequesterPicker()) {
+            super.onClose();
+        } else if (!requesterFinished) {
+            requesterFinished = true;
+            requesterCancel.run();
         }
     }
 
@@ -572,7 +620,7 @@ public class ShopScreen extends QShopScreen {
 
     private void toggleSearch() {
         searchActive = !searchActive;
-        QShopCommonConfig.setSearchActive(searchActive);
+        if (!isRequesterPicker()) QShopCommonConfig.setSearchActive(searchActive);
         if (!searchActive) {
             searchQuery = "";
         }
@@ -2218,6 +2266,13 @@ public class ShopScreen extends QShopScreen {
         PlacedCell clickedCell = placedCellAt(mouseX, mouseY);
         if (clickedCell != null) {
             int index = clickedCell.entryIndex;
+            if (isRequesterPicker()) {
+                if (button == 0) {
+                    QShopSoundEffects.playButtonClick();
+                    pickRequesterOffer(index);
+                }
+                return true;
+            }
             int gx = gridX();
             int gy = gridY();
             int cellX = gx + clickedCell.col * stepX;
@@ -2389,6 +2444,10 @@ public class ShopScreen extends QShopScreen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (isRequesterPicker() && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            onClose();
+            return true;
+        }
         if (keyCode == GLFW.GLFW_KEY_F8 && ShopLayoutDebug.isConfiguredEnabled()) {
             ShopLayoutDebug.toggle();
             syncTradeDebugScreen();
@@ -2704,6 +2763,7 @@ public class ShopScreen extends QShopScreen {
 
     /** 打开交易悬浮窗(统一 200×174 悬浮窗,不替换主商店界面) */
     void openTrade(int entryIndex) {
+        if (isRequesterPicker()) return;
         if (tradeIndex >= 0) {
             closeTrade();
         }
@@ -2918,6 +2978,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private void confirmTrade() {
+        if (isRequesterPicker()) return;
         if (tradeIndex < 0 || tradeIndex >= data.entries.size() || tradeMaxUnits <= 0) return;
         ClientShopEntry e = data.entries.get(tradeIndex);
         if (!e.dynamicQuoteReady || e.uuid == null || e.uuid.isBlank()) return;

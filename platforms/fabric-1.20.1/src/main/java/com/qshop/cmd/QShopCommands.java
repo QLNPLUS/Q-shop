@@ -133,6 +133,7 @@ public final class QShopCommands {
                                                                 .executes(ctx -> currencySet(ctx,
                                                                         BoolArgumentType.getBool(ctx, "trigger")))))))))
                 // ---------------- 商店管理 ----------------
+                .then(RequesterVisibilityCommands.node(s -> s.hasPermission(2)))
                 .then(Commands.literal("shop")
                         .then(Commands.literal("list").executes(QShopCommands::list))
                         .then(Commands.literal("create").requires(s -> s.hasPermission(2))

@@ -1,4 +1,13 @@
 {
+  "qshop.requester.picker.shops": "Select a shop for Requester",
+  "qshop.requester.picker.empty": "No available offers",
+  "qshop.requester.cmd.target_missing": "Shop, tab or trade entry not found.",
+  "qshop.requester.cmd.invalid_mode": "Choose inherit, shown or hidden.",
+  "qshop.requester.cmd.save_failed": "Could not save Requester visibility.",
+  "qshop.requester.cmd.updated": "Requester visibility for %s: %s",
+  "qshop.requester.mode.inherit": "Inherit",
+  "qshop.requester.mode.shown": "Shown",
+  "qshop.requester.mode.hidden": "Hidden",
   "qshop.gui.balance": "Balance",
   "qshop.gui.edit": "Edit Mode",
   "qshop.gui.close": "✕",

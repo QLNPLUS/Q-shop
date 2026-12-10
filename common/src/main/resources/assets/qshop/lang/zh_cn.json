@@ -1,4 +1,13 @@
 {
+  "qshop.requester.picker.shops": "为请求器选择商店",
+  "qshop.requester.picker.empty": "没有可选择的交易",
+  "qshop.requester.cmd.target_missing": "找不到该商店、子商店或交易条目。",
+  "qshop.requester.cmd.invalid_mode": "请选择 inherit、shown 或 hidden。",
+  "qshop.requester.cmd.save_failed": "无法保存请求器可见性。",
+  "qshop.requester.cmd.updated": "%s 的请求器可见性：%s",
+  "qshop.requester.mode.inherit": "继承",
+  "qshop.requester.mode.shown": "显示",
+  "qshop.requester.mode.hidden": "隐藏",
   "qshop.gui.balance": "余额",
   "qshop.gui.edit": "编辑模式",
   "qshop.gui.close": "✕",

@@ -5,6 +5,7 @@ import com.qshop.util.ItemStackData;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.qshop.api.RequesterVisibility;
 import com.qshop.jei.JeiPolicy;
 import com.qshop.util.QLang;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -189,12 +190,27 @@ public final class ShopJson {
         }
     }
 
+    private static RequesterVisibility.Mode readRequesterVisibility(JsonObject source) {
+        JsonElement value = source.get(RequesterVisibility.JSON_KEY);
+        if (value == null) return RequesterVisibility.Mode.INHERIT;
+        return value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
+                ? RequesterVisibility.Mode.fromName(value.getAsString()) : RequesterVisibility.Mode.HIDDEN;
+    }
+
+    private static void writeRequesterVisibility(JsonObject target, RequesterVisibility.Mode mode) {
+        if (mode != RequesterVisibility.Mode.INHERIT) {
+            target.addProperty(RequesterVisibility.JSON_KEY,
+                    mode == null ? RequesterVisibility.Mode.HIDDEN.name() : mode.name());
+        }
+    }
+
     public static JsonObject entryToJson(ShopEntry e) {
         JsonObject o = new JsonObject();
         e.ensureUuid();
         o.addProperty("uuid", e.uuid);
         o.addProperty("type", e.type.name());
         writeJeiMode(o, e.jeiMode);
+        writeRequesterVisibility(o, e.requesterVisibility);
         if (e.displayName != null && !e.displayName.isEmpty()) {
             o.addProperty("displayName", e.displayName);
         }
@@ -296,6 +312,7 @@ public final class ShopJson {
     public static ShopEntry entryFromJson(JsonObject o) {
         ShopEntry e = new ShopEntry();
         e.jeiMode = readJeiMode(o);
+        e.requesterVisibility = readRequesterVisibility(o);
         if (o.has("uuid") && !o.get("uuid").getAsString().isBlank()) {
             e.uuid = o.get("uuid").getAsString().trim();
         }
@@ -497,6 +514,7 @@ public final class ShopJson {
         JsonObject o = new JsonObject();
         o.addProperty("id", shop.id);
         writeJeiMode(o, shop.jeiMode);
+        writeRequesterVisibility(o, shop.requesterVisibility);
         if (shop.jeiDescription != null && !shop.jeiDescription.isBlank()) {
             o.addProperty(JEI_SHOP_DESCRIPTION_KEY, shop.jeiDescription);
         }
@@ -514,6 +532,7 @@ public final class ShopJson {
         for (ShopTab t : shop.tabs) {
             JsonObject to = new JsonObject();
             writeJeiMode(to, t.jeiMode);
+            writeRequesterVisibility(to, t.requesterVisibility);
             t.ensureUuid();
             to.addProperty("uuid", t.uuid);
             if (t.name != null && !t.name.isEmpty()) {
@@ -662,6 +681,7 @@ public final class ShopJson {
     public static Shop shopFromJson(JsonObject o) {
         Shop shop = new Shop();
         shop.jeiMode = readJeiMode(o);
+        shop.requesterVisibility = readRequesterVisibility(o);
         JsonElement catalogDescription = o.get(JEI_SHOP_DESCRIPTION_KEY);
         if (catalogDescription != null && catalogDescription.isJsonPrimitive()
                 && catalogDescription.getAsJsonPrimitive().isString()) {
@@ -710,6 +730,7 @@ public final class ShopJson {
                 JsonObject to = el.getAsJsonObject();
                 ShopTab t = new ShopTab();
                 t.jeiMode = readJeiMode(to);
+                t.requesterVisibility = readRequesterVisibility(to);
                 if (to.has("uuid") && !to.get("uuid").getAsString().isBlank()) {
                     t.uuid = to.get("uuid").getAsString().trim();
                 }

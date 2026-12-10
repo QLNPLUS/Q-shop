@@ -1,5 +1,6 @@
 package com.qshop.shop;
 
+import com.qshop.api.RequesterVisibility;
 import com.qshop.jei.JeiPolicy;
 import com.qshop.api.CurrencyMath;
 import net.minecraft.world.item.ItemStack;
@@ -22,6 +23,9 @@ import java.util.List;
 public class ShopEntry {
     /** Configured JEI mode; visibility still depends on the server and ancestor policy. */
     public JeiPolicy.Mode jeiMode = JeiPolicy.Mode.INHERIT;
+
+    /** Independent Requester visibility; HIDDEN is final for descendants. */
+    public RequesterVisibility.Mode requesterVisibility = RequesterVisibility.Mode.INHERIT;
 
     /** 稳定唯一标识(JSON 缺失时自动生成;复制条目时生成新 uuid)。限购计数仍按位置键记录。 */
     public String uuid = "";
@@ -403,6 +407,7 @@ public class ShopEntry {
     public ShopEntry copy() {
         ShopEntry c = new ShopEntry();
         c.jeiMode = jeiMode;
+        c.requesterVisibility = requesterVisibility;
         c.uuid = java.util.UUID.randomUUID().toString();
         c.type = type;
         c.displayName = displayName;

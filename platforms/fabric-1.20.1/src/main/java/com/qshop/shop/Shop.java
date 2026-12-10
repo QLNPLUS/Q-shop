@@ -1,9 +1,11 @@
 package com.qshop.shop;
 
+import com.qshop.api.RequesterVisibility;
 import com.qshop.jei.JeiPolicy;
 import com.qshop.util.QLang;
 import net.minecraft.world.item.ItemStack;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -14,6 +16,12 @@ import java.util.UUID;
 public class Shop {
     /** Configured JEI mode; visibility still depends on the server and ancestor policy. */
     public JeiPolicy.Mode jeiMode = JeiPolicy.Mode.INHERIT;
+
+    /** Independent Requester visibility; HIDDEN is final for descendants. */
+    public RequesterVisibility.Mode requesterVisibility = RequesterVisibility.Mode.INHERIT;
+
+    /** Authoritative source selected during reload (may differ from a legacy shop ID). Not serialized. */
+    Path sourceFile;
 
     /** 唯一 id(对应文件名) */
     public String id = "";

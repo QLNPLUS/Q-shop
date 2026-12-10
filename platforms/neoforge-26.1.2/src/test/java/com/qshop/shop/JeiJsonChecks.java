@@ -18,6 +18,7 @@ public final class JeiJsonChecks {
     }
 
     public static void run() {
+        RequesterVisibilityJsonChecks.run();
         String commandEntry = """
                 {"type":"COMMAND","currency":"coins","price":100,
                  "commands":[{"command":"say synthetic test only; never executed"}]}

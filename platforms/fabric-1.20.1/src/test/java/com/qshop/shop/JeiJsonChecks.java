@@ -24,6 +24,7 @@ public final class JeiJsonChecks {
     }
 
     public static void run() throws IOException {
+        RequesterVisibilityJsonChecks.run();
         String commandEntry = """
                 {"type":"COMMAND","currency":"coins","price":100,
                  "commands":[{"command":"say synthetic test only; never executed"}]}

@@ -1,4 +1,13 @@
 {
+  "qshop.requester.picker.shops": "Shop für den Requester wählen",
+  "qshop.requester.picker.empty": "Keine verfügbaren Angebote",
+  "qshop.requester.cmd.target_missing": "Shop, Registerkarte oder Angebot nicht gefunden.",
+  "qshop.requester.cmd.invalid_mode": "Wähle inherit, shown oder hidden.",
+  "qshop.requester.cmd.save_failed": "Requester-Sichtbarkeit konnte nicht gespeichert werden.",
+  "qshop.requester.cmd.updated": "Requester-Sichtbarkeit für %s: %s",
+  "qshop.requester.mode.inherit": "Vererben",
+  "qshop.requester.mode.shown": "Sichtbar",
+  "qshop.requester.mode.hidden": "Ausgeblendet",
   "qshop.gui.balance": "Guthaben",
   "qshop.gui.edit": "Bearbeitungsmodus",
   "qshop.gui.close": "✕",

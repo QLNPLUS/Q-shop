@@ -172,6 +172,8 @@ def check_common(root, config, evidence, source_sha):
             tests.append(inside(root, common["pureTradeCurrencyMathTest"]))
         if "pureMarketRuntimeTest" in common:
             tests.append(inside(root, common["pureMarketRuntimeTest"]))
+    if "pureRequesterVisibilityTest" in common:
+        tests.append(inside(root, common["pureRequesterVisibilityTest"]))
     evidence.mkdir(parents=True, exist_ok=True)
     classes = Path(tempfile.mkdtemp(prefix="pure-classes-", dir=evidence))
     javac, java = (BASELINE["jdk_command"](tool) for tool in ("javac", "java"))
@@ -211,6 +213,14 @@ def check_common(root, config, evidence, source_sha):
                     "Standalone Java 17 market lifecycle check floor not met")
             proof["entryMarketRuntimeChecks"] = int(marker.group(1))
             print(market, end="")
+        if "pureRequesterVisibilityTest" in common:
+            visibility = run(root, java, "-cp", classes, "com.qshop.api.RequesterVisibilityChecks")
+            (evidence / "common-requester-visibility.log").write_text(visibility, encoding="utf-8")
+            marker = re.search(r"(?m)^RequesterVisibilityChecks: ([1-9][0-9]*) checks passed$", visibility)
+            require(marker and int(marker.group(1)) >= common["requesterVisibilityMinimumChecks"],
+                    "Requester visibility policy checks did not pass")
+            proof["requesterVisibilityChecks"] = int(marker.group(1))
+            print(visibility, end="")
         (evidence / "verification.json").write_text(json.dumps(proof, indent=2) + "\n", encoding="utf-8")
         print(planner, end="")
 

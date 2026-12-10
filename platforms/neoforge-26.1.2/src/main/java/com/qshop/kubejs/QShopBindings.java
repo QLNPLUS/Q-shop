@@ -690,6 +690,7 @@ final class QShopBindings {
             ShopEntry previous = list.get(index);
             e.uuid = previous.uuid; // Editing keeps limits, history and scheduled impacts.
             if (!entryJson.has("jeiMode")) e.jeiMode = previous.jeiMode;
+            if (!entryJson.has(com.qshop.api.RequesterVisibility.JSON_KEY)) e.requesterVisibility = previous.requesterVisibility;
             list.set(index, e);
             ShopManager.save(shop);
             return true;
@@ -829,6 +830,7 @@ final class QShopBindings {
             }
             e.uuid = target.uuid; // 保留原 uuid,避免引用失效
             if (!entryJson.has("jeiMode")) e.jeiMode = target.jeiMode;
+            if (!entryJson.has(com.qshop.api.RequesterVisibility.JSON_KEY)) e.requesterVisibility = target.requesterVisibility;
             t.entries.set(t.entries.indexOf(target), e);
             ShopManager.save(shop);
             return true;

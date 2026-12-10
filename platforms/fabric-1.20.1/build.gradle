@@ -103,7 +103,7 @@ def pricingCheckFiles = [
     'com/qshop/wallet/FabricWalletPersistenceChecks.java',
     'com/qshop/jei/JeiPolicyChecks.java',
     'com/qshop/net/jei/JeiCatalogServerAcceptance.java',
-    'com/qshop/shop/JeiJsonChecks.java',
+    'com/qshop/shop/JeiJsonChecks.java', 'com/qshop/shop/RequesterVisibilityJsonChecks.java',
     'LegacyPayloadChecks.java'
 ]
 sourceSets {

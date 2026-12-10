@@ -1,5 +1,6 @@
 package com.qshop.shop;
 
+import com.qshop.api.RequesterVisibility;
 import com.qshop.jei.JeiPolicy;
 import net.minecraft.world.item.ItemStack;
 
@@ -16,6 +17,9 @@ import java.util.List;
 public class ShopTab {
     /** Configured JEI mode; visibility still depends on the server and ancestor policy. */
     public JeiPolicy.Mode jeiMode = JeiPolicy.Mode.INHERIT;
+
+    /** Independent Requester visibility; HIDDEN is final for descendants. */
+    public RequesterVisibility.Mode requesterVisibility = RequesterVisibility.Mode.INHERIT;
 
     /** 稳定唯一标识(JSON 缺失时自动生成) */
     public String uuid = "";

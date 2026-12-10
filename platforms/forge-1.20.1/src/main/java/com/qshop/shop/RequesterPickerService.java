@@ -1,0 +1,196 @@
+package com.qshop.shop;
+
+import com.qshop.api.CurrencyService;
+import com.qshop.api.QShopAddonApi.RequesterShop;
+import com.qshop.currency.CurrencyRegistry;
+import com.qshop.data.QShopSavedData;
+import com.qshop.net.ClientShopEntry;
+import com.qshop.net.ClientTab;
+import com.qshop.net.OpenShopPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/** Forge picker projection. Never opens an ordinary shop or advances a pricing market. */
+public final class RequesterPickerService {
+    private static final int MAX_SHOPS = 128;
+    private static final int MAX_SHOPS_SCANNED = 256;
+    private static final int MAX_TABS = 32;
+    private static final int MAX_ENTRIES = 128;
+    private static final int MAX_LEGS = 24;
+    private static final int MAX_SCAN = 4096;
+
+    private record Scope(MinecraftServer server, ServerPlayer viewer, UUID ownerId, ServerPlayer owner) {
+        static Scope create(ServerPlayer viewer, UUID ownerId) {
+            if (viewer == null || ownerId == null) return null;
+            MinecraftServer server = viewer.getServer();
+            if (server == null || !server.isSameThread() || server.getPlayerList().getPlayer(viewer.getUUID()) != viewer) {
+                return null;
+            }
+            return new Scope(server, viewer, ownerId, server.getPlayerList().getPlayer(ownerId));
+        }
+    }
+
+    private RequesterPickerService() {}
+
+    public static List<RequesterShop> shops(ServerPlayer viewer, UUID ownerId, Predicate<ShopEntry> supported) {
+        Scope scope = Scope.create(viewer, ownerId);
+        if (scope == null || supported == null) return List.of();
+        List<RequesterShop> rows = new ArrayList<>();
+        int scanned = 0;
+        for (Shop shop : ShopManager.all()) {
+            if (++scanned > MAX_SHOPS_SCANNED || rows.size() >= MAX_SHOPS) break;
+            if (scan(scope, shop, supported, true) != null) {
+                rows.add(new RequesterShop(shop.id, bounded(shop.displayNameOrId(), 256), icon(shop.icon)));
+            }
+        }
+        return List.copyOf(rows);
+    }
+
+    public static OpenShopPacket picker(ServerPlayer viewer, UUID ownerId, String shopId, Predicate<ShopEntry> supported) {
+        Scope scope = Scope.create(viewer, ownerId);
+        if (scope == null || supported == null || shopId == null) return null;
+        Shop shop = ShopManager.get(shopId);
+        return shop == null || !shopId.equals(shop.id) ? null : scan(scope, shop, supported, false);
+    }
+
+    private static OpenShopPacket scan(Scope scope, Shop shop, Predicate<ShopEntry> supported, boolean firstOnly) {
+        if (shop == null || shop.id == null || shop.id.isBlank() || shop.id.length() > 128
+                || !RequesterOfferAccess.showShop(shop)) return null;
+        List<ClientTab> tabs = new ArrayList<>();
+        Set<String> currencyIds = new LinkedHashSet<>();
+        Map<String, Integer> tabIds = occurrences(shop.tabs.stream().limit(MAX_SCAN).map(t -> t.uuid).toList());
+        int entryCount = 0;
+        int scanned = 0;
+        for (int ti = 0; ti < Math.min(MAX_SCAN, shop.tabs.size()) && tabs.size() < MAX_TABS; ti++) {
+            ShopTab tab = shop.tabs.get(ti);
+            String tabId = key(tab.uuid);
+            if (tabId == null || tabIds.get(tabId) != 1 || !RequesterOfferAccess.showTab(shop, tab)
+                    || !RequesterOfferAccess.ownerRequirements(scope.server, scope.ownerId, scope.owner, tab)
+                    || (scope.viewer != scope.owner && !RequesterOfferAccess.nativeRequirements(scope.viewer, tab))) {
+                continue;
+            }
+            ClientTab row = new ClientTab();
+            row.serverIndex = ti;
+            row.uuid = tabId;
+            row.name = bounded(tab.displayName(), 256);
+            row.description = bounded(tab.description, 512);
+            row.icon = icon(tab.icon);
+            row.requirementsMet = true;
+            Map<String, Integer> entryIds = occurrences(tab.entries.stream().limit(MAX_SCAN).map(e -> e.uuid).toList());
+            for (int ei = 0; ei < tab.entries.size() && ei < MAX_SCAN && scanned++ < MAX_SCAN
+                    && entryCount < MAX_ENTRIES; ei++) {
+                ShopEntry entry = tab.entries.get(ei);
+                String entryId = key(entry.uuid);
+                if (entryId == null || entryIds.get(entryId) != 1 || !RequesterOfferAccess.showEntry(shop, tab, entry)
+                        || !RequesterOfferAccess.ownerRequirements(scope.server, scope.ownerId, scope.owner, entry)
+                        || (scope.viewer != scope.owner && !RequesterOfferAccess.nativeRequirements(scope.viewer, entry))
+                        || entry.isEmptyTrade() || !supported.test(entry)
+                        || !withinBounds(entry) || !nativeStockVisible(scope, shop, entry)) continue;
+                if (firstOnly) return new OpenShopPacket(); // marker only; never transmitted
+                ClientShopEntry offer = ClientShopEntry.from(entry, ei, true, 0, 0);
+                offer.uuid = entryId;
+                offer.displayName = bounded(offer.displayName, 256);
+                offer.description = bounded(offer.description, 512);
+                offer.displayItem = icon(offer.displayItem);
+                offer.item = cosmeticStack(offer.item);
+                offer.give.replaceAll(RequesterPickerService::cosmeticStack);
+                offer.receive.replaceAll(RequesterPickerService::cosmeticStack);
+                offer.payItems.replaceAll(RequesterPickerService::cosmeticStack);
+                offer.rewardItems.replaceAll(RequesterPickerService::cosmeticStack);
+                offer.commands.clear();
+                offer.requiredQuests.clear();
+                offer.requiredStages.clear();
+                offer.requiredStageDescriptions.clear();
+                offer.showWhenRequirementsNotMet = false;
+                // Eligibility was checked with actual counts; do not show another owner's
+                // counters or fabricate remaining stock from zeroed display values.
+                offer.playerLimit = -1;
+                offer.globalLimit = -1;
+                offer.payCurrencies.forEach(a -> currencyIds.add(a.currencyId()));
+                offer.rewardCurrencies.forEach(a -> currencyIds.add(a.currencyId()));
+                row.entries.add(offer);
+                entryCount++;
+            }
+            if (!row.entries.isEmpty()) tabs.add(row);
+            if (scanned >= MAX_SCAN || entryCount >= MAX_ENTRIES) break;
+        }
+        if (tabs.isEmpty()) return null;
+        var currencies = CurrencyRegistry.all().stream().filter(c -> currencyIds.contains(c.id)).toList();
+        String displayCurrency = currencyIds.contains(shop.currency) ? shop.currency : currencyIds.stream().findFirst().orElse("");
+        return new OpenShopPacket(shop.id, bounded(shop.displayNameOrKey(), 256), displayCurrency,
+                icon(shop.icon), tabs, Map.of(), currencies, false, shop.dataVersion, false);
+    }
+
+    private static boolean nativeStockVisible(Scope scope, Shop shop, ShopEntry entry) {
+        if (entry.globalLimit <= 0 && entry.playerLimit <= 0) return true;
+        String id = shop.id + "|" + entry.uuid;
+        String period = entry.reset.periodKey(scope.server);
+        if (entry.globalLimit > 0) {
+            // Use vanilla get (not computeIfAbsent) so viewing the picker cannot create saved data.
+            QShopSavedData counts = scope.server.overworld().getDataStorage().get(QShopSavedData::load, "qshop_data");
+            if (counts != null && counts.globalCounts.getCount(id, period) >= entry.globalLimit) return false;
+        }
+        return entry.playerLimit <= 0 ||
+                (CurrencyService.INSTANCE.getLimitCount(scope.server, scope.ownerId, id, period) < entry.playerLimit
+                    && (scope.viewer == scope.owner || CurrencyService.INSTANCE.getLimitCount(scope.server,
+                        scope.viewer.getUUID(), id, period) < entry.playerLimit));
+    }
+
+    private static boolean withinBounds(ShopEntry entry) {
+        return entry.give.size() <= MAX_LEGS && entry.receive.size() <= MAX_LEGS
+                && entry.payItems.size() <= MAX_LEGS && entry.rewardItems.size() <= MAX_LEGS
+                && entry.payCurrencies.size() <= MAX_LEGS && entry.rewardCurrencies.size() <= MAX_LEGS
+                && entry.commands.size() <= MAX_LEGS && length(entry.currencyId) <= 128
+                && entry.effectivePayCurrencies().stream().allMatch(a -> length(a.currencyId()) <= 128)
+                && entry.effectiveRewardCurrencies().stream().allMatch(a -> length(a.currencyId()) <= 128);
+    }
+
+    private static Map<String, Integer> occurrences(List<String> values) {
+        Map<String, Integer> counts = new HashMap<>();
+        for (String value : values) {
+            String key = key(value);
+            if (key != null) counts.merge(key, 1, Integer::sum);
+        }
+        return counts;
+    }
+
+    /** Strict, canonical UUIDs for packets and selection; a corrupt identity never aliases another offer. */
+    private static String key(String s) {
+        if (s == null || s.length() != 36) return null;
+        try {
+            String uuid = UUID.fromString(s).toString();
+            return uuid.equals(s.toLowerCase(Locale.ROOT)) ? uuid : null;
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
+    private static ItemStack icon(ItemStack stack) {
+        return stack == null || stack.isEmpty() ? ItemStack.EMPTY : new ItemStack(stack.getItem());
+    }
+
+    private static ItemStack cosmeticStack(ItemStack stack) {
+        return stack == null || stack.isEmpty() ? ItemStack.EMPTY : new ItemStack(stack.getItem(), stack.getCount());
+    }
+
+    private static int length(String text) {
+        return text == null ? 0 : text.length();
+    }
+
+    private static String bounded(String text, int max) {
+        if (text == null) return "";
+        int end = text.offsetByCodePoints(0, Math.min(max, text.codePointCount(0, text.length())));
+        return text.substring(0, end);
+    }
+}

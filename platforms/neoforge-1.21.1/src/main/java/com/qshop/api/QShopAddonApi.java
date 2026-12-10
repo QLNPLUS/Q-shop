@@ -1,10 +1,12 @@
 package com.qshop.api;
 
 import com.qshop.currency.CurrencyDisplays;
+import com.qshop.shop.RequesterOfferAccess;
 import com.qshop.shop.ShopEntryType;
 import com.qshop.trade.TradeService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.items.IItemHandler;
 
@@ -21,6 +23,18 @@ public final class QShopAddonApi {
     public static final String API_VERSION = CurrencyService.API_VERSION;
 
     private QShopAddonApi() {
+    }
+
+    /**
+     * Requester-specific policy and native quest/stage access for the actual owner.
+     * Call on the server thread at discovery and immediately before work. A false result
+     * makes the target unavailable; inventory, price, currency and trade limits are
+     * checked separately by the transaction path. Offline FTB proof comes from current
+     * effective-team progress, never a remembered permission. No trade or preview is performed.
+     */
+    public static boolean isRequesterOfferVisible(MinecraftServer server, java.util.UUID ownerId,
+                                                  String exactShopId, int tabIndex, int entryIndex) {
+        return RequesterOfferAccess.eligible(server, ownerId, exactShopId, tabIndex, entryIndex);
     }
 
     public static CurrencyService currency() {
