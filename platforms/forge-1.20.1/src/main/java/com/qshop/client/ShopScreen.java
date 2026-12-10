@@ -243,7 +243,8 @@ public class ShopScreen extends QShopScreen {
         ClientTab tab = visibleTabs.get(activeTab);
         ClientShopEntry offer = data.entries.get(index);
         if (tab.uuid.isBlank() || offer.uuid.isBlank() || !tab.requirementsMet || !offer.requirementsMet) return;
-        requesterFinished = true;
+        // The addon's server may decline a stale selection. Leave Back and
+        // retry usable; the addon owns the in-flight request guard.
         requesterSelection.accept(new PickerSelection(data.shopId, tab.uuid, offer.uuid,
                 tab.serverIndex, offer.serverIndex));
     }

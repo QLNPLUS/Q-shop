@@ -16,9 +16,9 @@ public final class RequesterVisibilityJsonChecks {
     public static void run() {
         JsonObject source = JsonParser.parseString("""
                 {"id":"requester_fixture","jeiMode":"READ_ONLY","tabs":[
-                  {"name":"Public","entries":[{"type":"BUY","item":"minecraft:stone","currency":"coins","price":1,"jeiMode":"JUMP"}]},
+                  {"name":"Public","entries":[{"type":"COMMAND","commands":[{"command":"say synthetic visibility fixture; never executed"}],"currency":"coins","price":1,"jeiMode":"JUMP"}]},
                   {"name":"Hidden","requesterVisibility":"HIDDEN","entries":[
-                    {"type":"BUY","item":"minecraft:stone","currency":"coins","price":2,"requesterVisibility":"SHOWN"}
+                    {"type":"COMMAND","commands":[{"command":"say synthetic visibility fixture; never executed"}],"currency":"coins","price":2,"requesterVisibility":"SHOWN"}
                   ]}
                 ]}
                 """).getAsJsonObject();
@@ -84,7 +84,7 @@ public final class RequesterVisibilityJsonChecks {
     private static void checkPersistence() {
         var raw = JsonParser.parseString("""
                 {"id":"legacy","uuid":"01234567-89ab-4def-8123-456789abcdef","custom":{"keep":true},
-                 "entries":[{"uuid":"e2a34567-89ab-4def-8123-456789abcdef","type":"BUY","item":"minecraft:stone","currency":"coins","price":1,"customEntry":[4,5]}]}
+                 "entries":[{"uuid":"e2a34567-89ab-4def-8123-456789abcdef","type":"COMMAND","commands":[{"command":"say synthetic visibility fixture; never executed"}],"currency":"coins","price":1,"customEntry":[4,5]}]}
                 """).getAsJsonObject();
         Shop shop = ShopJson.shopFromJson(raw);
         check(shop.tabs.get(0).uuid.equals(ShopJson.shopFromJson(raw).tabs.get(0).uuid), "implicit tab stable across reload");

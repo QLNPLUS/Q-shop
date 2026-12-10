@@ -71,7 +71,8 @@ public final class RequesterShopListScreen extends QShopScreen {
 
     private void select(RequesterShop shop) {
         if (finished) return;
-        finished = true;
+        // Selection starts an async request. Back must be able to reuse this
+        // exact screen with its current page; only Cancel closes it for good.
         onSelected.accept(shop);
     }
 
