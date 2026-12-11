@@ -2,6 +2,7 @@ package com.qshop;
 
 import com.qshop.config.QShopCommonConfig;
 import com.qshop.net.QShopNetwork;
+import com.qshop.ftb.QShopFtb;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
@@ -23,6 +24,7 @@ public final class QShopMod implements ModInitializer {
         Registry.register(BuiltInRegistries.SOUND_EVENT, TRADE_SUCCESS_ID, TRADE_SUCCESS_SOUND);
         QShopCommonConfig.load(FabricLoader.getInstance().getConfigDir());
         QShopNetwork.init();
+        QShopFtb.register();
         QShopServerLifecycle.register();
     }
 }

@@ -15,6 +15,9 @@
     ],
     "client": [
       "com.qshop.client.QShopClient"
+    ],
+    "jei_mod_plugin": [
+      "com.qshop.compat.jei.QShopJeiPlugin"
     ]
   },
   "depends": {
@@ -23,5 +26,11 @@
     "java": ">=25",
     "fabric-api": ">=0.155.3+26.1.2"
   },
-  "accessWidener": "qshop.classtweaker"
+  "accessWidener": "qshop.classtweaker",
+  "suggests": {
+    "ftbquests": "26.1.2.10",
+    "ftblibrary": "26.1.2.12",
+    "ftbteams": "26.1.2.5",
+    "jei": "29.54.0.123"
+  }
 }

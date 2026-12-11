@@ -2,12 +2,23 @@ plugins { id 'net.fabricmc.fabric-loom' version '1.17.21' }
 group = 'com.qshop'
 version = project.mod_version
 base { archivesName = 'qshop-fabric-26.1.2' }
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.ftb.dev/releases'; content { includeGroup 'dev.ftb.mods' } }
+    maven { url = 'https://maven.blamejared.com/'; content { includeGroup 'mezz.jei' } }
+}
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+    [
+        'dev.ftb.mods:ftb-quests-fabric:26.1.2.10',
+        'dev.ftb.mods:ftb-library-fabric:26.1.2.12',
+        'dev.ftb.mods:ftb-teams-fabric:26.1.2.5',
+        'de.marhali:json5-java:3.0.0',
+        'mezz.jei:jei-26.1.2-common-api:29.54.0.123'
+    ].each { coordinate -> compileOnly(coordinate) { transitive = false } }
 }
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
@@ -65,3 +76,14 @@ def generatedGui = tasks.register('generateFabricGui') {
 }
 tasks.named('compileJava') { dependsOn generatedGui; source fabricGuiDir }
 loom { accessWidenerPath = file('src/main/resources/qshop.classtweaker') }
+def jeiGuiSource = file('../neoforge-26.1.2/src/main/java/com/qshop/compat/jei/JeiTradeCategory.java')
+generatedGui.configure {
+    inputs.file(jeiGuiSource)
+    doLast {
+        def p = fabricGuiDir.get().dir('com/qshop/compat/jei').asFile; p.mkdirs()
+        def t = jeiGuiSource.getText('UTF-8')
+        def patchedNeo = 'Item.TooltipContext.of(mc.level, mc.player)'
+        if (t.count(patchedNeo) != 1) throw new GradleException('Unexpected JEI vanilla TooltipContext source seam')
+        new File(p,'JeiTradeCategory.java').setText(t.replace(patchedNeo, 'Item.TooltipContext.of(mc.level)'), 'UTF-8')
+    }
+}

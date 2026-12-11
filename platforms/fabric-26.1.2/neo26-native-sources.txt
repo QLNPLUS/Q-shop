@@ -11,6 +11,7 @@ client/ShopInfoDialog.java
 client/ShopLayoutDebug.java
 client/ShopTextures.java
 client/TabEditDialog.java
+compat/jei/JeiTrade.java
 data/EntryMarkets.java
 data/MarketPriceHistory.java
 shop/LimitReset.java
