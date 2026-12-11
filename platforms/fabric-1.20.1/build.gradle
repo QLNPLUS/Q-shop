@@ -10,6 +10,9 @@ base {
 
 repositories {
     mavenCentral()
+    maven { url = 'https://maven.ftb.dev/releases'; content { includeGroup 'dev.ftb.mods' } }
+    maven { url = 'https://maven.latvian.dev/releases'; content { includeGroup 'dev.latvian.mods' } }
+    maven { url = 'https://maven.architectury.dev/'; content { includeGroup 'dev.architectury' } }
     maven {
         name = 'qshopJeiUpstream'
         url = 'https://maven.blamejared.com/'
@@ -23,6 +26,17 @@ dependencies {
     compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    // Optional integrations: compile against real Fabric APIs, never bundle these mods.
+    // Avoid pulling alternative loaders, recipe viewers and launcher dependencies into the build.
+    def optional = [
+        'dev.ftb.mods:ftb-quests-fabric:2001.4.22',
+        'dev.ftb.mods:ftb-library-fabric:2001.2.13',
+        'dev.ftb.mods:ftb-teams-fabric:2001.3.1',
+        'dev.latvian.mods:kubejs-fabric:2001.6.5-build.14',
+        'dev.latvian.mods:rhino-fabric:2001.2.2-build.18',
+        'dev.architectury:architectury-fabric:9.1.12'
+    ]
+    optional.each { coordinate -> modCompileOnly(coordinate) { transitive = false } }
     // Its Maven POM selects the Common API in Fabric's intermediary namespace.
     def jeiVersion = '15.20.0.129'
     modCompileOnly "mezz.jei:jei-1.20.1-fabric-api:${jeiVersion}"

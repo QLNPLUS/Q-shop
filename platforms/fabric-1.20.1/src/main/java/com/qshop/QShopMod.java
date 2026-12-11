@@ -22,6 +22,9 @@ public final class QShopMod implements ModInitializer {
     public void onInitialize() {
         Registry.register(BuiltInRegistries.SOUND_EVENT, TRADE_SUCCESS_ID, TRADE_SUCCESS_SOUND);
         QShopCommonConfig.load(FabricLoader.getInstance().getConfigDir());
+        if (FabricLoader.getInstance().isModLoaded("ftbquests")) {
+            com.qshop.ftb.QShopFtb.register();
+        }
         QShopNetwork.init();
         QShopServerLifecycle.register();
     }

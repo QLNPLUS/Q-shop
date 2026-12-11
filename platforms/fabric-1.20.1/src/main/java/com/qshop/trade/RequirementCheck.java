@@ -1,6 +1,8 @@
 package com.qshop.trade;
 
 import com.qshop.shop.ShopEntry;
+import com.qshop.shop.OfflineFtbQuestAccess;
+import net.fabricmc.loader.api.FabricLoader;
 import com.qshop.shop.ShopTab;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -8,7 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Fabric has no verified quest/stage provider yet. Authored requirements therefore fail closed. */
+/** Resolve live player requirements using the actual loaded providers; unknown is never eligible. */
 public final class RequirementCheck {
     private RequirementCheck() {}
 
@@ -22,9 +24,32 @@ public final class RequirementCheck {
 
     public static List<String> missing(ServerPlayer player, List<String> quests, List<String> stages) {
         List<String> missing = new ArrayList<>();
-        if (quests != null) for (String quest : quests) missing.add("quest:" + label(quest));
-        if (stages != null) for (String stage : stages) missing.add("stage:" + label(stage));
+        if (quests != null) for (String quest : quests) {
+            if (player == null || quest == null || quest.isBlank() || !OfflineFtbQuestAccess.allCompleted(
+                    player.getServer(), player.getUUID(), List.of(quest))) missing.add("quest:" + label(quest));
+        }
+        if (stages != null) for (String stage : stages) {
+            if (!hasStage(player, stage)) missing.add("stage:" + label(stage));
+        }
         return missing;
+    }
+
+    private static boolean hasStage(ServerPlayer player, String id) {
+        if (player == null || id == null || id.isBlank() || !FabricLoader.getInstance().isModLoaded("kubejs")) return false;
+        try {
+            return KjsStages.has(player, id);
+        } catch (LinkageError | RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    // Nothing links KubeJS until the optional provider is present. Ask the actual stage
+    // backend (which a modpack may replace), never a guessed NBT field/cache.
+    private static final class KjsStages {
+        static boolean has(ServerPlayer player, String id) {
+            var stages = dev.latvian.mods.kubejs.stages.Stages.get(player);
+            return stages != null && stages.has(id);
+        }
     }
 
     private static String label(String value) {

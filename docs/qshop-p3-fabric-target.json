@@ -43,6 +43,11 @@
       "assets/qshop_jei/lang/zh_cn.json"
     ]
   },
+  "optionalQuestAndScriptProviders": {
+    "kubejsPlugin": "com.qshop.kubejs.QShopKubeJSPlugin",
+    "suggests": { "ftbquests": "*", "kubejs": "*" },
+    "ftbClasses": ["QShopFtb", "QShopMoneyTask", "QShopMoneyReward"]
+  },
   "automatedTests": [
     "JeiPolicyChecks: 1257 checks passed",
     "JeiJsonChecks: 34 checks passed",

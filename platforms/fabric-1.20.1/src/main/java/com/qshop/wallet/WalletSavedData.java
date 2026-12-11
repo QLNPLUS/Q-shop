@@ -40,6 +40,11 @@ public final class WalletSavedData extends SavedData {
         return wallets.computeIfAbsent(Objects.requireNonNull(uuid, "uuid"), key -> new WalletImpl(this::setDirty));
     }
 
+    /** Remove only this limit from existing accounts; never create player records. */
+    public void clearLimitCountsForAll(String key) {
+        wallets.values().forEach(wallet -> wallet.clearLimitCount(key));
+    }
+
     public static WalletSavedData load(CompoundTag tag) {
         WalletSavedData data = new WalletSavedData();
         CompoundTag saved = tag.getCompound(WALLETS_KEY);
