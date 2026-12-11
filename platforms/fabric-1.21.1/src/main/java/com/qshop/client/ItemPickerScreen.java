@@ -1,0 +1,723 @@
+package com.qshop.client;
+
+import com.qshop.config.QShopCommonConfig;
+import com.qshop.util.ItemStackData;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.InputStream;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * 物品选择界面:全物品模式(全部已注册物品 + 常见 NBT 变体 + TACZ 枪械/配件)与背包模式。
+ * 搜索支持:普通文字按名称、#标签(如 #minecraft:planks)、@命名空间(如 @tacz)。
+ * 网格带平滑滚动动画;选择后通过回调返回 ItemStack;返回/关闭均回到上一个界面。
+ */
+public class ItemPickerScreen extends QShopScreen {
+
+    public interface Picker {
+        void onPick(ItemStack stack);
+    }
+
+    private static final int GUI_W = 250;
+    private static final int GUI_H = 214;
+    private static final int COLS = 8;
+    private static final int ROWS = 5;
+    private static final int CELL = 28;
+
+    private final Screen previous;
+    private final Picker picker;
+    private final List<ItemStack> allItems = new ArrayList<>();
+    private final List<ItemStack> visible = new ArrayList<>();
+
+    private boolean allMode = true;
+    private String search = "";
+    private int scroll = 0;
+    private float scrollAnim = 0;
+    private boolean draggingScrollbar = false;
+    private int left;
+    private int top;
+    private EditBox searchBox;
+
+    public ItemPickerScreen(Screen previous, Picker picker) {
+        super(Component.translatable("qshop.gui.pick_item"));
+        this.previous = previous;
+        this.picker = picker;
+        this.allMode = QShopCommonConfig.itemPickerAllMode();
+    }
+
+    @Override
+    protected int qshopContentWidth() {
+        return GUI_W;
+    }
+
+    @Override
+    protected int qshopContentHeight() {
+        return GUI_H;
+    }
+
+    @Override
+    protected void init() {
+        ShopLayoutDebug.beginScreen(ShopLayoutDebug.DebugScreen.ITEM_PICKER);
+        this.left = (this.width - GUI_W) / 2;
+        this.top = (this.height - GUI_H) / 2;
+        if (allItems.isEmpty()) {
+            for (Item item : BuiltInRegistries.ITEM) {
+                if (item == Items.AIR) {
+                    continue;
+                }
+                allItems.add(new ItemStack(item));
+                addNbtVariants(allItems, item);
+            }
+            addTaczItems(allItems);
+        }
+        rebuild();
+    }
+
+    /** 为"同名不同 NBT"的物品补充常用变体(药水/喷溅/滞留/药箭/附魔书) */
+    private static void addNbtVariants(List<ItemStack> list, Item item) {
+        if (item == Items.POTION || item == Items.SPLASH_POTION || item == Items.LINGERING_POTION || item == Items.TIPPED_ARROW) {
+            for (var potion : BuiltInRegistries.POTION.holders().toList()) {
+                ItemStack stack = new ItemStack(item);
+                stack.set(DataComponents.POTION_CONTENTS,
+                        new net.minecraft.world.item.alchemy.PotionContents(potion));
+                list.add(stack);
+            }
+        } else if (item == Items.ENCHANTED_BOOK) {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.level != null) {
+                minecraft.level.registryAccess().lookup(Registries.ENCHANTMENT).ifPresent(lookup ->
+                        lookup.listElements().forEach(enchantment -> {
+                            int max = enchantment.value().getMaxLevel();
+                            for (int level = 1; level <= max; level++) {
+                                list.add(net.minecraft.world.item.EnchantedBookItem.createForEnchantment(
+                                        new net.minecraft.world.item.enchantment.EnchantmentInstance(enchantment, level)));
+                            }
+                        }));
+            }
+        }
+    }
+
+    /**
+     * TACZ(永恒枪械工坊)兼容。优先读取 TACZ 的 TimelessAPI，因为服务器数据包内容
+     * 会在登录后同步到 TACZ 的客户端缓存，而不是 Minecraft 客户端资源管理器的 custom 路径。
+     */
+    private static void addTaczItems(List<ItemStack> list) {
+        if (!FabricLoader.getInstance().isModLoaded("tacz")) {
+            return;
+        }
+        if (addTaczApiItems(list)) {
+            return;
+        }
+        addTaczResourceItems(list);
+    }
+
+    /**
+     * 通过反射调用 TACZ 的公开 API，避免把 TACZ 变成 QShop 的强制依赖。
+     * Builder 会根据 index 的 item_type 创建正确的枪械物品，并写入完整 NBT。
+     */
+    private static boolean addTaczApiItems(List<ItemStack> list) {
+        int before = list.size();
+        try {
+            Class<?> api = Class.forName("com.tacz.guns.api.TimelessAPI");
+            Class<?> gunBuilder = Class.forName("com.tacz.guns.api.item.builder.GunItemBuilder");
+            addTaczGunIndexes(list, invokeStatic(api, "getAllCommonGunIndex"), gunBuilder);
+
+            addTaczSimpleIndexes(list, invokeStatic(api, "getAllCommonAttachmentIndex"),
+                    Class.forName("com.tacz.guns.api.item.builder.AttachmentItemBuilder"));
+            addTaczSimpleIndexes(list, invokeStatic(api, "getAllCommonAmmoIndex"),
+                    Class.forName("com.tacz.guns.api.item.builder.AmmoItemBuilder"));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
+        return list.size() > before;
+    }
+
+    private static void addTaczGunIndexes(List<ItemStack> list, Object indexes, Class<?> builderClass)
+            throws ReflectiveOperationException {
+        if (!(indexes instanceof Iterable<?> iterable)) {
+            return;
+        }
+        for (Object value : iterable) {
+            if (!(value instanceof Map.Entry<?, ?> entry) || !(entry.getKey() instanceof ResourceLocation id)) {
+                continue;
+            }
+            try {
+                Object index = entry.getValue();
+                Object data = invoke(index, "getGunData");
+                Object modes = invoke(data, "getFireModeSet");
+                if (!(modes instanceof List<?> fireModes) || fireModes.isEmpty()) {
+                    continue;
+                }
+                Object builder = invokeStatic(builderClass, "create");
+                builder = invoke(builder, "setId", id);
+                builder = invoke(builder, "setFireMode", fireModes.get(0));
+                builder = invoke(builder, "setAmmoCount", ((Number) invoke(data, "getAmmoAmount")).intValue());
+                builder = invoke(builder, "setHeatData", invoke(data, "hasHeatData"));
+                builder = invoke(builder, "setAmmoInBarrel", true);
+                Object result = invoke(builder, "build");
+                if (result instanceof ItemStack stack && !stack.isEmpty()) {
+                    list.add(stack);
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // 单个损坏的 index 不应阻止其他数据包物品显示。
+            }
+        }
+    }
+
+    private static void addTaczSimpleIndexes(List<ItemStack> list, Object indexes, Class<?> builderClass)
+            throws ReflectiveOperationException {
+        if (!(indexes instanceof Iterable<?> iterable)) {
+            return;
+        }
+        for (Object value : iterable) {
+            if (!(value instanceof Map.Entry<?, ?> entry) || !(entry.getKey() instanceof ResourceLocation id)) {
+                continue;
+            }
+            try {
+                Object builder = invokeStatic(builderClass, "create");
+                builder = invoke(builder, "setId", id);
+                Object result = invoke(builder, "build");
+                if (result instanceof ItemStack stack && !stack.isEmpty()) {
+                    list.add(stack);
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // 单个损坏的 index 不应阻止其他数据包物品显示。
+            }
+        }
+    }
+
+    private static Object invokeStatic(Class<?> type, String name, Object... args) throws ReflectiveOperationException {
+        return findMethod(type, name, args).invoke(null, args);
+    }
+
+    private static Object invoke(Object target, String name, Object... args) throws ReflectiveOperationException {
+        return findMethod(target.getClass(), name, args).invoke(target, args);
+    }
+
+    private static Method findMethod(Class<?> type, String name, Object... args) throws NoSuchMethodException {
+        for (Method method : type.getMethods()) {
+            Class<?>[] parameterTypes = method.getParameterTypes();
+            if (!method.getName().equals(name) || parameterTypes.length != args.length) {
+                continue;
+            }
+            boolean compatible = true;
+            for (int i = 0; i < args.length; i++) {
+                if (args[i] == null ? parameterTypes[i].isPrimitive()
+                        : !wrapPrimitive(parameterTypes[i]).isInstance(args[i])) {
+                    compatible = false;
+                    break;
+                }
+            }
+            if (compatible) {
+                return method;
+            }
+        }
+        throw new NoSuchMethodException(type.getName() + "#" + name);
+    }
+
+    private static Class<?> wrapPrimitive(Class<?> type) {
+        if (!type.isPrimitive()) {
+            return type;
+        }
+        if (type == boolean.class) return Boolean.class;
+        if (type == byte.class) return Byte.class;
+        if (type == short.class) return Short.class;
+        if (type == int.class) return Integer.class;
+        if (type == long.class) return Long.class;
+        if (type == float.class) return Float.class;
+        if (type == double.class) return Double.class;
+        if (type == char.class) return Character.class;
+        return type;
+    }
+
+    /** 旧版 TACZ 的资源路径回退，兼容本地 custom 资源包。 */
+    private static void addTaczResourceItems(List<ItemStack> list) {
+        try {
+            ResourceManager rm = Minecraft.getInstance().getResourceManager();
+            Item gunItem = firstItem("tacz:modern_kinetic_gun", "tacz:gun");
+            Item attachmentItem = firstItem("tacz:attachment", "tacz:modern_kinetic_attachment");
+            Item ammoItem = firstItem("tacz:ammo", "tacz:modern_kinetic_ammo");
+            if (gunItem == null || gunItem == Items.AIR) {
+                return; // 未安装 TACZ
+            }
+            Map<ResourceLocation, Resource> found = rm.listResources("custom",
+                    rl -> rl.getPath().endsWith(".json") && rl.getPath().contains("/data/tacz/index/"));
+            for (Map.Entry<ResourceLocation, Resource> entry : found.entrySet()) {
+                String path = entry.getKey().getPath();
+                String[] seg = path.split("/");
+                // custom/<pack>/data/<ns>/index/<kind>/<file>.json
+                if (seg.length < 7 || !seg[2].equals("data") || !seg[4].equals("index")) {
+                    continue;
+                }
+                String ns = seg[3];
+                String kind = seg[5];
+                String file = seg[seg.length - 1];
+                String id = file.substring(0, file.length() - 5);
+                Item item = switch (kind) {
+                    case "guns" -> gunItem;
+                    case "attachments" -> attachmentItem;
+                    case "ammo" -> ammoItem;
+                    default -> null;
+                };
+                if (item == null) {
+                    continue;
+                }
+                ItemStack stack = new ItemStack(item);
+                CompoundTag tag = new CompoundTag();
+                String tagKey = switch (kind) {
+                    case "guns" -> "GunId";
+                    case "attachments" -> "AttachmentId";
+                    default -> "AmmoId";
+                };
+                tag.putString(tagKey, ns + ":" + id);
+                ItemStackData.setCustomTag(stack, tag);
+                // 显示名(索引 JSON 的 name 字段,可能是语言键)
+                try {
+                    Resource res = entry.getValue();
+                    try (InputStream in = res.open()) {
+                        String content = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                        var obj = com.google.gson.JsonParser.parseString(content).getAsJsonObject();
+                        if (obj.has("name") && obj.get("name").isJsonPrimitive()) {
+                            String nameKey = obj.get("name").getAsString();
+                            String display = I18n.get(nameKey);
+                            if (display == null || display.isEmpty() || display.equals(nameKey)) {
+                                display = nameKey;
+                            }
+                            ItemStackData.setHoverName(stack, Component.literal(display));
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                list.add(stack);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static Item firstItem(String... ids) {
+        for (String id : ids) {
+            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
+            if (item != null && item != Items.AIR) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    /** 返回上一个界面(取消/关闭/Esc) */
+    @Override
+    public void onClose() {
+        Minecraft.getInstance().setScreen(previous);
+    }
+
+    private int px(ShopLayoutDebug.PickerWidget widget, int normalX) {
+        return ShopLayoutDebug.x(widget, normalX);
+    }
+
+    private int py(ShopLayoutDebug.PickerWidget widget, int normalY) {
+        return ShopLayoutDebug.y(widget, normalY);
+    }
+
+    private void rebuild() {
+        this.clearWidgets();
+
+        // 顶行:模式切换(居中)+ 关闭(右);返回按钮在底部中间
+        addRenderableWidget(new QButton(px(ShopLayoutDebug.PickerWidget.MODE_BUTTON, left + 81),
+                py(ShopLayoutDebug.PickerWidget.MODE_BUTTON, top + 6), 88, 14,
+                Component.translatable(allMode ? "qshop.gui.all_items" : "qshop.gui.inventory_items"), b -> {
+                    allMode = !allMode;
+                    QShopCommonConfig.setItemPickerAllMode(allMode);
+                    // 切换后同步按钮文字:显示背包物品时按钮显示"背包物品"
+                    b.setMessage(Component.translatable(allMode ? "qshop.gui.all_items" : "qshop.gui.inventory_items"));
+                    scroll = 0;
+                    scrollAnim = 0;
+                    refreshVisible();
+                }));
+        addRenderableWidget(new QIconButton(px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, left + GUI_W - 20),
+                py(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, top + 6), ShopTextures.Icon.CLOSE, this::onClose));
+        addRenderableWidget(new QButton(px(ShopLayoutDebug.PickerWidget.BACK_BUTTON, left + 70),
+                py(ShopLayoutDebug.PickerWidget.BACK_BUTTON, top + 190), 110, 16,
+                Component.translatable("qshop.gui.back"), b -> onClose()));
+
+        searchBox = new EditBox(this.font,
+                px(ShopLayoutDebug.PickerWidget.SEARCH_BOX, left + 14),
+                py(ShopLayoutDebug.PickerWidget.SEARCH_BOX, top + 28),
+                222, 14, Component.literal(""));
+        searchBox.setMaxLength(40);
+        searchBox.setBordered(false);
+        searchBox.setValue(search);
+        searchBox.setResponder(s -> {
+            search = s == null ? "" : s;
+            scroll = 0;
+            scrollAnim = 0;
+            refreshVisible();
+        });
+        addRenderableWidget(searchBox);
+
+        refreshVisible();
+    }
+
+    private void refreshVisible() {
+        visible.clear();
+        List<ItemStack> source;
+        if (allMode) {
+            source = allItems;
+        } else {
+            source = new ArrayList<>();
+            var player = Minecraft.getInstance().player;
+            if (player != null) {
+                var inv = player.getInventory();
+                for (int i = 0; i < inv.getContainerSize(); i++) {
+                    ItemStack s = inv.getItem(i);
+                    if (!s.isEmpty()) {
+                        source.add(s.copy());
+                    }
+                }
+            }
+        }
+        String query = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+        if (query.startsWith("#")) {
+            // 标签搜索:如 #minecraft:planks 或 #planks
+            String tagId = query.substring(1);
+            if (!tagId.contains(":")) {
+                tagId = "minecraft:" + tagId;
+            }
+            ResourceLocation tagRl = ResourceLocation.tryParse(tagId);
+            if (tagRl != null) {
+                TagKey<Item> tagKey = TagKey.create(Registries.ITEM, tagRl);
+                for (ItemStack s : source) {
+                    if (s.is(tagKey)) {
+                        visible.add(s);
+                    }
+                }
+            }
+        } else if (query.startsWith("@")) {
+            // 命名空间搜索:如 @tacz
+            String ns = query.substring(1);
+            for (ItemStack s : source) {
+                ResourceLocation id = BuiltInRegistries.ITEM.getKey(s.getItem());
+                if (id.getNamespace().startsWith(ns)) {
+                    visible.add(s);
+                }
+            }
+        } else {
+            for (ItemStack s : source) {
+                if (query.isEmpty() || s.getHoverName().getString().toLowerCase(Locale.ROOT).contains(query)) {
+                    visible.add(s);
+                }
+            }
+        }
+    }
+
+    private int totalRows() {
+        return (int) Math.ceil(visible.size() / (float) COLS);
+    }
+
+    /** 最大像素滚动量:允许平滑滚动到最后一行完整对齐 */
+    private int maxScroll() {
+        return Math.max(0, totalRows() * CELL - ROWS * CELL);
+    }
+
+    /** 由鼠标坐标计算悬浮/点击的条目序号,-1 表示不在网格视口内 */
+    private int indexAt(double mouseX, double mouseY) {
+        int gx = px(ShopLayoutDebug.PickerWidget.GRID, left + 13);
+        int gy = py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
+        int viewW = COLS * CELL;
+        int viewH = ROWS * CELL;
+        if (mouseX < gx || mouseX >= gx + viewW || mouseY < gy || mouseY >= gy + viewH) {
+            return -1;
+        }
+        int c = (int) Math.floor((mouseX - gx) / CELL);
+        int r = (int) Math.floor((mouseY - gy + scrollAnim) / CELL);
+        int index = r * COLS + c;
+        if (c < 0 || c >= COLS || r < 0 || index < 0 || index >= visible.size()) {
+            return -1;
+        }
+        return index;
+    }
+
+    @Override
+    protected boolean mouseClickedContent(double mouseX, double mouseY, int button) {
+        // 先全部取消聚焦,再聚焦被点击的输入框
+        if (searchBox != null) {
+            searchBox.setFocused(false);
+            if (searchBox.mouseClicked(mouseX, mouseY, button)) {
+                searchBox.setFocused(true);
+                return true;
+            }
+        }
+        if (button == 0 && maxScroll() > 0 && isOverScrollbar(mouseX, mouseY)) {
+            draggingScrollbar = true;
+            updateScrollFromMouse(mouseY);
+            return true;
+        }
+        int index = indexAt(mouseX, mouseY);
+        if (index >= 0) {
+            if (picker != null) {
+                picker.onPick(visible.get(index).copy());
+            }
+            onClose();
+            return true;
+        }
+        return super.mouseClickedContent(mouseX, mouseY, button);
+    }
+
+    @Override
+    protected boolean mouseDraggedContent(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (draggingScrollbar && maxScroll() > 0) {
+            updateScrollFromMouse(mouseY);
+            return true;
+        }
+        return super.mouseDraggedContent(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    protected boolean mouseReleasedContent(double mouseX, double mouseY, int button) {
+        if (draggingScrollbar) {
+            draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleasedContent(mouseX, mouseY, button);
+    }
+
+    private int scrollbarX() {
+        return px(ShopLayoutDebug.PickerWidget.GRID, left + 13) + COLS * CELL + 2;
+    }
+
+    private int scrollbarY() {
+        return py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
+    }
+
+    private int scrollbarHeight() {
+        return ROWS * CELL;
+    }
+
+    private boolean isOverScrollbar(double mouseX, double mouseY) {
+        int sbX = scrollbarX();
+        int sbY = scrollbarY();
+        return mouseX >= sbX - 2 && mouseX <= sbX + 5 && mouseY >= sbY && mouseY <= sbY + scrollbarHeight();
+    }
+
+    private void updateScrollFromMouse(double mouseY) {
+        int maxPx = maxScroll();
+        if (maxPx <= 0) {
+            scroll = 0;
+            return;
+        }
+        int zoneY = scrollbarY();
+        int zoneH = scrollbarHeight();
+        int total = maxPx + zoneH;
+        int knobH = Math.max(8, zoneH * zoneH / total);
+        int travel = Math.max(1, zoneH - knobH);
+        double ratio = Mth.clamp((mouseY - zoneY - knobH / 2.0D) / travel, 0.0D, 1.0D);
+        scroll = (int) Math.round(ratio * maxPx);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_F8 && ShopLayoutDebug.isConfiguredEnabled()) {
+            ShopLayoutDebug.toggle();
+            rebuild();
+            return true;
+        }
+        if (ShopLayoutDebug.isEnabled() && (searchBox == null || !searchBox.isFocused())) {
+            if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB) {
+                ShopLayoutDebug.selectNext((modifiers & org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT) != 0);
+                return true;
+            }
+            int step = (modifiers & org.lwjgl.glfw.GLFW.GLFW_MOD_ALT) != 0 ? 1 : 5;
+            int dx = 0;
+            int dy = 0;
+            if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT) dx = -step;
+            if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT) dx = step;
+            if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_UP) dy = -step;
+            if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN) dy = step;
+            if (dx != 0 || dy != 0) {
+                ShopLayoutDebug.moveSelected(dx, dy);
+                rebuild();
+                return true;
+            }
+        }
+        if (searchBox != null && searchBox.isFocused() && searchBox.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        if (searchBox != null && searchBox.isFocused() && searchBox.charTyped(codePoint, modifiers)) {
+            return true;
+        }
+        return super.charTyped(codePoint, modifiers);
+    }
+
+    @Override
+    protected boolean mouseScrolledContent(double mouseX, double mouseY, double deltaX, double deltaY) {
+        int maxPx = maxScroll();
+        if (maxPx > 0 && deltaY != 0.0D) {
+            int step = scrollDeltaPixels(deltaY, Math.max(10, CELL / 2));
+            int ns = Mth.clamp(scroll - step, 0, maxPx);
+            if (ns != scroll) {
+                scroll = ns;
+                return true;
+            }
+        }
+        return super.mouseScrolledContent(mouseX, mouseY, deltaX, deltaY);
+    }
+
+    @Override
+    protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        ShopTextures.panelPicker(g,
+                px(ShopLayoutDebug.PickerWidget.PANEL, left),
+                py(ShopLayoutDebug.PickerWidget.PANEL, top));
+
+        // 像素平滑滚动动画(基于真实帧间隔指数缓动,帧率无关)
+        int maxPx = maxScroll();
+        scroll = Mth.clamp(scroll, 0, maxPx);
+        scrollAnim = smoothApproach(scrollAnim, scroll, frameDeltaSeconds(), 16.0f, 0.05f);
+
+        ShopTextures.input(g,
+                px(ShopLayoutDebug.PickerWidget.SEARCH_BOX, left + 12),
+                py(ShopLayoutDebug.PickerWidget.SEARCH_BOX, top + 27),
+                226, 12, searchBox.isFocused());
+
+        // 网格(手动渲染,像素平滑滚动;裁剪到网格视口)
+        int gx = px(ShopLayoutDebug.PickerWidget.GRID, left + 13);
+        int gy = py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
+        int viewH = ROWS * CELL;
+        int totalRows = totalRows();
+        int firstRow = Math.max(0, (int) Math.floor(scrollAnim / CELL));
+        int lastRow = Math.min(totalRows - 1, (int) Math.floor((scrollAnim + viewH) / CELL));
+        int hovered = indexAt(mouseX, mouseY);
+        ShopTextures.enableScissor(g, gx, gy, COLS * CELL, viewH);
+        for (int r = firstRow; r <= lastRow; r++) {
+            int y = Math.round(gy + r * CELL - scrollAnim);
+            if (y + CELL <= gy || y >= gy + viewH) {
+                continue;
+            }
+            for (int c = 0; c < COLS; c++) {
+                int index = r * COLS + c;
+                if (index < 0 || index >= visible.size()) {
+                    continue;
+                }
+                ItemStack s = visible.get(index);
+                boolean hover = index == hovered;
+                ShopTextures.slot(g, gx + c * CELL, y, CELL - 2, CELL - 2, hover, false);
+                g.renderItem(s, gx + c * CELL + 5, y + 5);
+                g.renderItemDecorations(this.font, s, gx + c * CELL + 5, y + 5);
+            }
+        }
+        ShopTextures.disableScissor(g);
+
+        // 物品网格滚动条(可滚动时才显示,滑块随 scrollAnim 同步平滑移动)
+        if (maxPx > 0) {
+            int zoneY = scrollbarY();
+            int zoneH = scrollbarHeight();
+            int total = maxPx + zoneH;
+            int knobH = Math.max(8, zoneH * zoneH / total);
+            int knobY = zoneY + Math.round((zoneH - knobH) * Mth.clamp(scrollAnim / maxPx, 0f, 1f));
+            int sbX = scrollbarX();
+            ShopTextures.scrollTrack(g, sbX, zoneY, zoneH);
+            ShopTextures.scrollKnob(g, sbX - 1, knobY, knobH);
+        }
+
+        ShopTextures.renderWidgets(this, g, mouseX, mouseY, partialTick);
+
+        // 悬浮物品 tooltip
+        if (hovered >= 0) {
+            ItemStack s = visible.get(hovered);
+            if (!s.isEmpty()) {
+                renderQShopTooltip(g, s);
+            }
+        }
+        renderDebugOverlay(g);
+    }
+
+    private void renderDebugOverlay(GuiGraphics g) {
+        if (!ShopLayoutDebug.isEnabled()) {
+            return;
+        }
+        ShopLayoutDebug.PickerWidget widget = ShopLayoutDebug.selectedPicker();
+        int x;
+        int y;
+        int w;
+        int h;
+        switch (widget) {
+            case PANEL -> {
+                x = px(ShopLayoutDebug.PickerWidget.PANEL, left);
+                y = py(ShopLayoutDebug.PickerWidget.PANEL, top);
+                w = GUI_W;
+                h = GUI_H;
+            }
+            case MODE_BUTTON -> {
+                x = px(ShopLayoutDebug.PickerWidget.MODE_BUTTON, left + 81);
+                y = py(ShopLayoutDebug.PickerWidget.MODE_BUTTON, top + 6);
+                w = 88;
+                h = 14;
+            }
+            case CLOSE_BUTTON -> {
+                x = px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, left + GUI_W - 20);
+                y = py(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, top + 6);
+                w = 12;
+                h = 12;
+            }
+            case BACK_BUTTON -> {
+                x = px(ShopLayoutDebug.PickerWidget.BACK_BUTTON, left + 70);
+                y = py(ShopLayoutDebug.PickerWidget.BACK_BUTTON, top + 190);
+                w = 110;
+                h = 16;
+            }
+            case SEARCH_BOX -> {
+                x = px(ShopLayoutDebug.PickerWidget.SEARCH_BOX, left + 12);
+                y = py(ShopLayoutDebug.PickerWidget.SEARCH_BOX, top + 27);
+                w = 226;
+                h = 14;
+            }
+            case GRID -> {
+                x = px(ShopLayoutDebug.PickerWidget.GRID, left + 13);
+                y = py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
+                w = COLS * CELL;
+                h = ROWS * CELL;
+            }
+            default -> {
+                return;
+            }
+        }
+        g.flush();
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 500.0f);
+        ShopLayoutDebug.renderOverlay(g, this.font, x, y, w, h);
+        g.flush();
+        g.pose().popPose();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

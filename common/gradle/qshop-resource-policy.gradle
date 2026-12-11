@@ -6,7 +6,8 @@ def qshopOverlays = [
     ],
     'neoforge-1.21.1': ['META-INF/neoforge.mods.toml'],
     'neoforge-26.1.2': ['META-INF/neoforge.mods.toml'],
-    'fabric-1.20.1': ['fabric.mod.json']
+    'fabric-1.20.1': ['fabric.mod.json'],
+    'fabric-1.21.1': ['fabric.mod.json', 'qshop.accesswidener']
 ]
 def qshopExpectedOverlay = [
     'config/qshop/currencies.json',
@@ -14,7 +15,7 @@ def qshopExpectedOverlay = [
     'kubejs.plugins.txt',
     'pack.mcmeta'
 ] + (qshopOverlays[projectDir.name] ?: [])
-if (projectDir.name == 'fabric-1.20.1') {
+if (projectDir.name in ['fabric-1.20.1', 'fabric-1.21.1']) {
     qshopExpectedOverlay = qshopExpectedOverlay.findAll { it != 'kubejs.plugins.txt' }
 }
 if (!qshopOverlays.containsKey(projectDir.name)) {

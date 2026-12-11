@@ -1,0 +1,45 @@
+plugins {
+    id 'fabric-loom' version '1.10.5'
+}
+
+group = 'com.qshop'
+version = project.mod_version
+base { archivesName = 'qshop-fabric-1.21.1' }
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+loom {
+    accessWidenerPath = file("src/main/resources/qshop.accesswidener")
+    runs {
+        client { runDir 'run/client' }
+        server { runDir 'run/server' }
+    }
+}
+
+def qshopShared = file('../../common')
+sourceSets.main.java.srcDirs new File(qshopShared, 'src/main/java'), new File(qshopShared, 'src/platformCompat/java')
+sourceSets.main.resources.srcDir new File(qshopShared, 'src/main/resources')
+apply from: '../../common/gradle/qshop-resource-policy.gradle'
+
+tasks.named('processResources') {
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+tasks.named('jar') {
+    archiveClassifier = 'dev'
+    from(rootProject.file('../../LICENSE'))
+}
+tasks.named('remapJar') { archiveClassifier = '' }
