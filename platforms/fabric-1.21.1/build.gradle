@@ -1,12 +1,17 @@
 plugins {
-    id 'fabric-loom' version '1.10.5'
+    id 'net.fabricmc.fabric-loom-remap' version '1.17.21'
 }
 
 group = 'com.qshop'
 version = project.mod_version
 base { archivesName = 'qshop-fabric-1.21.1' }
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.ftb.dev/releases'; content { includeGroup 'dev.ftb.mods' } }
+    maven { url = 'https://maven.architectury.dev/'; content { includeGroup 'dev.architectury' } }
+    maven { url = 'https://maven.blamejared.com/'; content { includeGroup 'mezz.jei' } }
+}
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -14,6 +19,16 @@ dependencies {
     compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    // The author publishes an ordinary Mojang-mapped API JAR. This avoids
+    // remapping/bundling the full Fabric JEI runtime, tested separately as a mod.
+    compileOnly('mezz.jei:jei-1.21.1-common-api:19.76.1.484') { transitive = false }
+    // Optional providers are not bundled, required, or auto-added at runtime.
+    [
+        'dev.ftb.mods:ftb-quests-fabric:2101.1.41',
+        'dev.ftb.mods:ftb-library-fabric:2101.1.41',
+        'dev.ftb.mods:ftb-teams-fabric:2101.1.12',
+        'dev.architectury:architectury-fabric:13.0.11'
+    ].each { coordinate -> modCompileOnly(coordinate) { transitive = false } }
 }
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }

@@ -1,6 +1,7 @@
 package com.qshop.trade;
 
 import com.qshop.shop.ShopEntry;
+import com.qshop.shop.FabricQuestAccess;
 import com.qshop.shop.ShopTab;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -8,7 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Fabric has no verified quest/stage provider yet. Authored requirements therefore fail closed. */
+/** FTB quests read current team progress; missing quest providers and unauthoritative stages fail closed. */
 public final class RequirementCheck {
     private RequirementCheck() {}
 
@@ -22,7 +23,11 @@ public final class RequirementCheck {
 
     public static List<String> missing(ServerPlayer player, List<String> quests, List<String> stages) {
         List<String> missing = new ArrayList<>();
-        if (quests != null) for (String quest : quests) missing.add("quest:" + label(quest));
+        if (quests != null) for (String quest : quests) {
+            if (player == null || !FabricQuestAccess.completed(player.getServer(), player.getUUID(), quest)) {
+                missing.add("quest:" + label(quest));
+            }
+        }
         if (stages != null) for (String stage : stages) missing.add("stage:" + label(stage));
         return missing;
     }

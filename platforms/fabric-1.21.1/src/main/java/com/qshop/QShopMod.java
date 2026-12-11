@@ -1,6 +1,7 @@
 package com.qshop;
 
 import com.qshop.config.QShopCommonConfig;
+import com.qshop.ftb.QShopFtb;
 import com.qshop.net.QShopNetwork;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -24,5 +25,6 @@ public final class QShopMod implements ModInitializer {
         QShopCommonConfig.load(FabricLoader.getInstance().getConfigDir());
         QShopNetwork.init();
         QShopServerLifecycle.register();
+        QShopFtb.register();
     }
 }
