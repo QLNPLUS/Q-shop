@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "qshop",
+  "version": "${version}",
+  "name": "QShop",
+  "description": "Configurable shops with dynamic pricing for Fabric.",
+  "authors": [
+    "QLNPLUS"
+  ],
+  "license": "All Rights Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.qshop.QShopMod"
+    ],
+    "client": [
+      "com.qshop.client.QShopClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.1.2",
+    "java": ">=25",
+    "fabric-api": ">=0.155.3+26.1.2"
+  },
+  "accessWidener": "qshop.classtweaker"
+}
