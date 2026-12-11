@@ -15,7 +15,7 @@ def qshopExpectedOverlay = [
     'kubejs.plugins.txt',
     'pack.mcmeta'
 ] + (qshopOverlays[projectDir.name] ?: [])
-if (projectDir.name in ['fabric-1.20.1', 'fabric-1.21.1']) {
+if (projectDir.name == 'fabric-1.21.1') {
     qshopExpectedOverlay = qshopExpectedOverlay.findAll { it != 'kubejs.plugins.txt' }
 }
 if (!qshopOverlays.containsKey(projectDir.name)) {

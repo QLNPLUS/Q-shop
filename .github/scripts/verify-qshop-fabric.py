@@ -30,7 +30,13 @@ PINS = {
     "loader": "0.16.14",
     "api": "0.92.12+1.20.1",
 }
-FORBIDDEN_OLD_METADATA = frozenset(("META-INF/mods.toml", "META-INF/neoforge.mods.toml", "kubejs.plugins.txt"))
+FORBIDDEN_OLD_METADATA = frozenset(("META-INF/mods.toml", "META-INF/neoforge.mods.toml"))
+PLUGIN_FILE = "kubejs.plugins.txt"
+FABRIC_COMPAT = {
+    "kubejsPlugin": "com.qshop.kubejs.QShopKubeJSPlugin",
+    "suggests": {"ftbquests": "*", "kubejs": "*"},
+    "ftbClasses": ["QShopFtb", "QShopMoneyTask", "QShopMoneyReward"],
+}
 FOREIGN_PACKAGE_PREFIXES = ("net/minecraft/", "net/fabricmc/", "net/minecraftforge/", "net/neoforged/")
 JEI_PLUGIN = "com.qshop.compat.jei.QShopJeiPlugin"
 JEI_VERSION = "15.20.0.129"
@@ -103,6 +109,9 @@ def inputs(manifest):
             and all(re.fullmatch(r"com\.qshop(?:\.[A-Za-z_][A-Za-z0-9_]*)+", name)
                     for name in meta["entrypoints"].values())
             and len(set(meta["entrypoints"].values())) == len(entrypoint_keys), "Unexpected Fabric metadata contract")
+    if "optionalQuestAndScriptProviders" in config:
+        require(config["optionalQuestAndScriptProviders"] == FABRIC_COMPAT,
+                "Wrong optional Fabric FTB/KubeJS contract")
     tests = config["automatedTests"]
     require(isinstance(tests, list) and len(tests) >= 3
             and all(isinstance(t, str) and t.strip() == t and t for t in tests)
@@ -166,6 +175,20 @@ def archive_contract(jar, config, current, assets, shared_classes, jei_assets):
         require(isinstance(description, str) and description.strip() and
                 not re.search(r"\balpha\b", description, re.I), "Fabric release still has Alpha metadata")
         require(metadata["depends"] == pinned["depends"], "Fabric dependency declarations changed")
+        compat = config.get("optionalQuestAndScriptProviders")
+        ftb_classes = {f"com/qshop/ftb/{name}.class" for name in FABRIC_COMPAT["ftbClasses"]}
+        plugin_class = FABRIC_COMPAT["kubejsPlugin"].replace(".", "/") + ".class"
+        if compat is None:
+            require(not (({PLUGIN_FILE, plugin_class} | ftb_classes) & names)
+                    and not (set(FABRIC_COMPAT["suggests"]) & set(metadata.get("suggests", {}))),
+                    "Historical Fabric target must not contain the newly added adapters")
+        else:
+            require(compat == FABRIC_COMPAT and metadata.get("suggests") == compat["suggests"],
+                    "FTB/KubeJS must be optional Fabric integrations")
+            require(ftb_classes | {PLUGIN_FILE, plugin_class} <= names,
+                    "Missing Fabric FTB/KubeJS adapters or plugin discovery file")
+            require(bundle.read(PLUGIN_FILE).decode("utf-8").splitlines() == [compat["kubejsPlugin"]],
+                    "Unexpected Fabric KubeJS plugin discovery entry")
         require(metadata["entrypoints"] == {k: [v] for k, v in pinned["entrypoints"].items()},
                 "Wrong Fabric main/client/optional plugin entrypoints")
         for entry in pinned["entrypoints"].values():

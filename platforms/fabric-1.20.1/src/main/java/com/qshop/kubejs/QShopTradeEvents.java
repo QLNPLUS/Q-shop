@@ -7,9 +7,10 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.Map;
 
 /**
- * Optional Java trade callback bridge. Fabric does not install a KubeJS provider;
+ * Optional Java trade callback bridge. When KubeJS is not installed,
  * unregistered callbacks are no-ops. The server invokes each configured hook once.
- */public final class QShopTradeEvents {
+ */
+public final class QShopTradeEvents {
 
     /** 购买前钩子:返回 false 表示脚本取消了交易 */
     public interface BeforeHook {

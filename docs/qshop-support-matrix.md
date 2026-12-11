@@ -74,3 +74,7 @@
 - `forge120` / `neo121` / `neo126`：如回归，只在试验分支回退相应变更，保留旧平台路径及既有 `v2.2.0-*` 标签和制品。回到 [P0 精确发行基线](qshop-p0-baseline-manifest.json)或已通过的 `a9fddbef` 试验基线（按维护者批准的用途）。不得强推、迁移标签、删用户存档、互换加载器制品或用某目标的存档去别的加载器验证。
 - `fabric120`：在未发布时停用本地候选/校验行即可，不改三条既有路径。保留隔离 Fabric 钱包与世界快照供复查；不把 `qshop_wallets.dat` 灌进 Forge/NeoForge，不降级或覆盖已经运行后生成的存档。尚无外部 Fabric 行为承诺。
 - NeoForge 26.4：目前无 QShop 代码、制品或标签可回退。若将来候选失败，停在隔离试验并记录失败依赖/步骤；不扩写其他支持目标或改变旧版公开制品。
+
+## Fabric 1.20.1: post-2.3.0 development candidate
+
+The earlier milestone rows above describe their original tested binaries; the already published 2.3.0 file is unchanged. For current optional Fabric integrations see [KubeJS scripts and reproducible tests](qshop-fabric-kubejs.md) and [FTB Quests, stages and Requester guards](qshop-fabric-quest-integrations.md). Ordinary QShop startup does not require either provider.

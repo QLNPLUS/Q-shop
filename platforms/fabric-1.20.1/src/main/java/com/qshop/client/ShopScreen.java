@@ -1062,6 +1062,9 @@ public class ShopScreen extends QShopScreen {
             lines.add(Component.translatable("qshop.msg.req_quest").append(": ")
                     .append(String.join(", ", FtbQuestClient.questNames(tab.requiredQuests)))
                     .withStyle(s -> s.withColor(0xFFAA55)));
+            if (!editMode && !tab.requirementsMet && FtbQuestClient.canOpen(tab.requiredQuests)) {
+                lines.add(Component.translatable("qshop.msg.quest_click_hint").withStyle(style -> style.withColor(0xFFAA55)));
+            }
         }
         if (!tab.requiredStages.isEmpty()) {
             lines.add(Component.translatable("qshop.msg.req_stage").append(": " + stageRequirementLabels(tab))
@@ -2226,7 +2229,9 @@ public class ShopScreen extends QShopScreen {
                         openTabMenu(i, (int) mouseX, (int) mouseY);
                     } else if (button == 0 || button == 1) {
                         ClientTab tab = visibleTabs.get(i);
-                        if (editMode || tab.requirementsMet) {
+                        if (!editMode && !tab.requirementsMet) {
+                            FtbQuestClient.openFirstQuest(tab.requiredQuests);
+                        } else {
                             switchTab(i);
                         }
                     }
@@ -2766,6 +2771,7 @@ public class ShopScreen extends QShopScreen {
         }
         ClientShopEntry e = data.entries.get(entryIndex);
         if (!editMode && !e.requirementsMet) {
+            FtbQuestClient.openFirstQuest(e.requiredQuests);
             return;
         }
         // 清除可能卡住的拖拽状态(幽灵会盖在交易窗上)
@@ -3820,6 +3826,9 @@ public class ShopScreen extends QShopScreen {
             lines.add(Component.translatable("qshop.msg.req_quest").append(": "
                             + String.join(", ", FtbQuestClient.questNames(e.requiredQuests)))
                     .withStyle(s -> s.withColor(0xFFAA55)));
+            if (!editMode && !e.requirementsMet && FtbQuestClient.canOpen(e.requiredQuests)) {
+                lines.add(Component.translatable("qshop.msg.quest_click_hint").withStyle(style -> style.withColor(0xFFAA55)));
+            }
         }
         if (!e.requiredStages.isEmpty()) {
             lines.add(Component.translatable("qshop.msg.req_stage").append(": " + stageRequirementLabels(e))

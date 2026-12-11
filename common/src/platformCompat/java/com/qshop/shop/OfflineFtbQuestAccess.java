@@ -13,13 +13,13 @@ import java.util.UUID;
  * Optional FTB Quests adapter. Authoritative team/quest objects are resolved at every
  * access, on the server thread; only the optional API's Java method metadata is cached.
  */
-final class OfflineFtbQuestAccess {
+public final class OfflineFtbQuestAccess {
     private static final String TEAMS = "dev.ftb.mods.ftbteams.api.";
     private static final String QUESTS = "dev.ftb.mods.ftbquests.quest.";
 
     private OfflineFtbQuestAccess() {}
 
-    static boolean allCompleted(MinecraftServer server, UUID owner, List<String> questIds) {
+    public static boolean allCompleted(MinecraftServer server, UUID owner, List<String> questIds) {
         if (questIds.isEmpty()) return true;
         if (server == null || owner == null || !server.isSameThread()) return false;
         Api api = OptionalApi.API;

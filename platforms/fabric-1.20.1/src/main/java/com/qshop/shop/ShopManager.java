@@ -60,6 +60,9 @@ public final class ShopManager {
 
     private static MinecraftServer server;
 
+    /** Current world for server-side script bindings; null outside its lifetime. */
+    public static MinecraftServer currentServer() { return server; }
+
     private ShopManager() {
     }
 
