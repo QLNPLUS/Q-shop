@@ -16,6 +16,7 @@ on:
         type: string
         required: false
         description: Paste the exact approval line printed by plan (submit only)
+
 permissions: {}
 concurrency:
   group: qshop-curseforge-1654563
@@ -33,7 +34,7 @@ jobs:
     timeout-minutes: 12
     permissions:
       actions: read
-      contents: read
+      contents: write # Required by GitHub to read only unpublished draft releases.
     outputs:
       ready: '${{ steps.validate.outputs.ready }}'
     steps:
@@ -43,15 +44,67 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: validate
-        name: Check the draft and frozen bytes (never upload)
+        name: Check the private draft and frozen bytes (no release writes)
         env:
           GH_READ_TOKEN: '${{ github.token }}'
         run: python3 -B .github/scripts/qshop-cf-draft-batch-232.py plan
 
-  publish:
+  owner-review:
     if: github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/ops/qshop-2.3.2-curseforge-actions' && inputs.mode == 'submit' && needs.plan.outputs.ready == 'yes'
     needs: plan
     environment: qshop-cf-2-3-2-owner-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '${{ github.sha }}'
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the repository owner's one-time deployment approval
+        env:
+          GH_READ_TOKEN: '${{ github.token }}'
+        run: python3 -B .github/scripts/qshop-cf-draft-batch-232.py review
+
+  fetch-draft:
+    needs: owner-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write # Isolated staging access only; never receives the CurseForge credential.
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '${{ github.sha }}'
+          fetch-depth: 0
+          persist-credentials: false
+      - id: cert
+        name: Wait for this run's public recipient certificate
+        env:
+          GH_READ_TOKEN: '${{ github.token }}'
+        run: python3 -B .github/scripts/qshop-cf-draft-batch-232.py wait-cert
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          artifact-ids: '${{ steps.cert.outputs.artifact_id }}'
+          path: '${{ runner.temp }}/qshop-cf-cert-in'
+          merge-multiple: true
+      - name: Fetch and seal the exact six JARs for this run
+        env:
+          GH_READ_TOKEN: '${{ github.token }}'
+        run: python3 -B .github/scripts/qshop-cf-draft-batch-232.py wrap
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qshop-232-cipher-${{ github.run_id }}
+          path: '${{ runner.temp }}/qshop-cf-cipher-out/payload.cms'
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: owner-review
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -63,7 +116,27 @@ jobs:
           ref: '${{ github.sha }}'
           fetch-depth: 0
           persist-credentials: false
-      - name: Guard the protected submission and record a local attempt
+      - name: Create a temporary receiver key (private key stays on this runner)
+        env:
+          GH_READ_TOKEN: '${{ github.token }}'
+        run: python3 -B .github/scripts/qshop-cf-draft-batch-232.py make-cert
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qshop-232-cert-${{ github.run_id }}
+          path: '${{ runner.temp }}/qshop-cf-cert-out/partner.pem'
+          if-no-files-found: error
+          retention-days: 1
+      - id: cipher
+        name: Wait for this run's encrypted JAR bundle
+        env:
+          GH_READ_TOKEN: '${{ github.token }}'
+        run: python3 -B .github/scripts/qshop-cf-draft-batch-232.py wait-cipher
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          artifact-ids: '${{ steps.cipher.outputs.artifact_id }}'
+          path: '${{ runner.temp }}/qshop-cf-cipher-in'
+          merge-multiple: true
+      - name: Rehash all six exact JARs before recording the attempt
         env:
           GH_READ_TOKEN: '${{ github.token }}'
         run: python3 -B .github/scripts/qshop-cf-draft-batch-232.py begin

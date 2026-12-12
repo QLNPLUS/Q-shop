@@ -10,11 +10,13 @@ import re
 import secrets
 import subprocess
 import sys
+from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 REPO = "QLNPLUS/Q-shop"
+REPO_ID = 1337296910
 BRANCH = "ops/qshop-2.3.2-curseforge-actions"
 ENVIRONMENT = "qshop-cf-2-3-2-owner-review"
 OWNER = "QLNPLUS"
@@ -344,6 +346,91 @@ def verify_runner_source():
                         "docs/qshop-cf-actions-2.3.2.md"}, "Unexpected source differences from relied-on candidate")
 
 
+def transfer_name(which, run_id):
+    need(which in {"cert", "cipher"} and num(run_id), "Invalid transfer name")
+    return f"qshop-232-{which}-{run_id}"
+
+
+def transfer_row(get, which, run_id, sha, total_bytes):
+    name = transfer_name(which, run_id)
+    data = get(f"/actions/runs/{run_id}/artifacts?" + urlencode({"name": name, "per_page": 100}))
+    rows = data.get("artifacts")
+    need(type(rows) is list and data.get("total_count") == len(rows) and len(rows) <= 1,
+         "Missing or ambiguous encrypted transfer record")
+    if not rows:
+        return None
+    row = rows[0]
+    origin = row.get("workflow_run") or {}
+    length = row.get("size_in_bytes")
+    need(row.get("name") == name and row.get("expired") is False and num(row.get("id"))
+         and str(origin.get("id")) == str(run_id) and origin.get("head_sha") == sha
+         and origin.get("head_branch") == BRANCH and origin.get("repository_id") == REPO_ID
+         and origin.get("head_repository_id") == REPO_ID and type(length) is int
+         and 0 < length <= (64 * 1024 if which == "cert" else total_bytes + 64 * 1024),
+         "Encrypted transport artifact is from wrong run, repository, commit or branch")
+    return row
+
+
+def wait_transfer(which, run_id, sha, total_bytes):
+    expire = monotonic() + 240
+    while monotonic() < expire:
+        row = transfer_row(gh, which, run_id, sha, total_bytes)
+        if row is not None:
+            # Use the Action's exact immutable ID, not a matching name in another run.
+            write_output(os.environ["GITHUB_OUTPUT"], f"artifact_id={row['id']}\n")
+            return
+        sleep(5)
+    raise Stop("The matching encrypted transfer did not arrive")
+
+
+def openssl(args, data=None):
+    result = subprocess.run(["openssl", *map(str, args)], input=data, stdin=subprocess.DEVNULL if data is None else None,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=45)
+    need(result.returncode == 0, "OpenSSL encrypted transport verification failed")
+    return result.stdout
+
+
+def make_cert(private, out):
+    os.umask(0o077)
+    private.mkdir(mode=0o700, exist_ok=False)
+    out.mkdir(mode=0o700, exist_ok=False)
+    openssl(["req", "-x509", "-newkey", "rsa:3072", "-sha256", "-noenc",
+             "-subj", "/CN=QShop temporary Actions recipient", "-days", "1",
+             "-keyout", private / "recipient.key", "-out", out / "partner.pem"])
+
+
+def seal(bundle, cert, dest):
+    need(cert.is_file() and cert.stat().st_size < 8192, "Invalid transport public certificate")
+    # Only OpenSSL consumes the data. No plaintext file/artifact, logs, or a shared symmetric secret.
+    openssl(["cms", "-encrypt", "-aes-256-gcm", "-binary", "-outform", "DER", "-out", dest,
+             "-recip", cert, "-keyopt", "rsa_padding_mode:oaep", "-keyopt", "rsa_oaep_md:sha256"], bundle)
+
+
+def pack_bytes(m, staged):
+    need(set(staged) == {row["filename"] for row in m["assets"]}, "Wrong staged batch contents")
+    return b"".join(valid_bytes(row, staged[row["filename"]]) for row in m["assets"])
+
+
+def split_bytes(m, data):
+    result = {}
+    length = 0
+    for row in m["assets"]:
+        end = length + row["size"]
+        result[row["filename"]] = valid_bytes(row, data[length:end])
+        length = end
+    need(length == len(data), "Unexpected extra bytes in encrypted transfer")
+    return result
+
+
+def open_bundle(m, encrypted, private):
+    cipher = encrypted / "payload.cms"
+    need(cipher.is_file() and 0 < cipher.stat().st_size <= sum(row["size"] for row in m["assets"]) + 64 * 1024,
+         "Missing or oversized encrypted transfer")
+    data = openssl(["cms", "-decrypt", "-binary", "-inform", "DER", "-in", cipher,
+                    "-inkey", private / "recipient.key"])
+    return split_bytes(m, data)
+
+
 def write_output(filename, value):
     with open(filename, "a", encoding="utf-8") as f:
         f.write(value)
@@ -351,11 +438,13 @@ def write_output(filename, value):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("step", choices=("plan", "begin", "submit"))
+    p.add_argument("step", choices=("plan", "review", "make-cert", "wait-cert", "wrap", "wait-cipher",
+                                    "begin", "submit"))
     args = p.parse_args()
     need(os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
          and os.environ.get("GITHUB_REPOSITORY") == REPO and os.environ.get("GITHUB_REF") == "refs/heads/" + BRANCH,
          "Refused non-approved Actions context")
+    need(os.environ.get("GITHUB_REPOSITORY_ID") == str(REPO_ID), "Repository ID mismatch")
     verify_runner_source()
     need(os.environ.get("GITHUB_RUN_ATTEMPT") == "1", "Re-running an attempt is not allowed")
     m = load_manifest()
@@ -386,9 +475,30 @@ def main():
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     need(num(run_id), "GitHub run ID missing")
     owner_review(run_id, env_id)
+    if args.step == "review":
+        return
+    temp = Path(os.environ["RUNNER_TEMP"])
+    private = temp / "qshop-cf-private"
+    cert_in = temp / "qshop-cf-cert-in"
+    cipher_in = temp / "qshop-cf-cipher-in"
+    if args.step == "make-cert":
+        make_cert(private, temp / "qshop-cf-cert-out")
+        return
+    if args.step in {"wait-cert", "wait-cipher"}:
+        which = args.step.removeprefix("wait-")
+        wait_transfer(which, run_id, os.environ["GITHUB_SHA"], sum(row["size"] for row in m["assets"]))
+        return
+    if args.step == "wrap":
+        artifact_gate()
+        staged = stage(m, draft)
+        bundle = pack_bytes(m, staged)
+        out = temp / "qshop-cf-cipher-out"
+        out.mkdir(exist_ok=False)
+        seal(bundle, cert_in / "partner.pem", out / "payload.cms")
+        return
     if args.step == "begin":
         artifact_gate()
-        stage(m, draft)
+        open_bundle(m, cipher_in, private)
         public_pages(m)
         marker_dir = Path(os.environ["RUNNER_TEMP"]) / "qshop-cf-attempt"
         marker_dir.mkdir(exist_ok=False)
@@ -397,7 +507,7 @@ def main():
             encoding="utf-8")
         return
     artifact_gate(marker=os.environ.get("ATTEMPT_ARTIFACT_ID"), run_id=run_id)
-    staged = stage(m, draft)
+    staged = open_bundle(m, cipher_in, private)
     public_pages(m)
     verify_cf_tags(m)
     accepted = submit(m, staged)
