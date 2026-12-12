@@ -211,6 +211,8 @@ def check_common(root, config, evidence, source_sha):
             tests.append(inside(root, common["pureMarketRuntimeTest"]))
     if "pureRequesterVisibilityTest" in common:
         tests.append(inside(root, common["pureRequesterVisibilityTest"]))
+    if "pureEntryGridLayoutTest" in common:
+        tests.append(inside(root, common["pureEntryGridLayoutTest"]))
     evidence.mkdir(parents=True, exist_ok=True)
     classes = Path(tempfile.mkdtemp(prefix="pure-classes-", dir=evidence))
     javac, java = (BASELINE["jdk_command"](tool) for tool in ("javac", "java"))
@@ -258,6 +260,13 @@ def check_common(root, config, evidence, source_sha):
                     "Requester visibility policy checks did not pass")
             proof["requesterVisibilityChecks"] = int(marker.group(1))
             print(visibility, end="")
+        if "pureEntryGridLayoutTest" in common:
+            grid = run(root, java, "-cp", classes, "com.qshop.client.layout.EntryGridLayoutChecks")
+            (evidence / "common-entry-grid-layout.log").write_text(grid, encoding="utf-8")
+            marker = re.search(r"(?m)^EntryGridLayoutChecks: ([1-9][0-9]*) checks passed$", grid)
+            require(marker and int(marker.group(1)) >= 35, "Trade grid layout checks did not pass")
+            proof["entryGridLayoutChecks"] = int(marker.group(1))
+            print(grid, end="")
         (evidence / "verification.json").write_text(json.dumps(proof, indent=2) + "\n", encoding="utf-8")
         print(planner, end="")
 

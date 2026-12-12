@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.qshop.client.layout.EntryGridLayout;
 import com.qshop.config.QShopCommonConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -44,6 +45,14 @@ public final class ShopLayoutDebug {
     private static final EnumMap<TradePopupWidget, Position> TRADE_POPUP_POSITIONS = new EnumMap<>(TradePopupWidget.class);
     private static final EnumMap<TradeChartPopupWidget, Position> DEFAULT_TRADE_CHART_POPUP_POSITIONS = defaultTradeChartPopupPositions();
     private static final EnumMap<TradeChartPopupWidget, Position> TRADE_CHART_POPUP_POSITIONS = new EnumMap<>(TradeChartPopupWidget.class);
+    private static final EnumMap<Layout, EntryGridLayout.Anchors> GRID_ANCHORS = new EnumMap<>(Layout.class);
+    static {
+        for (Layout layout : Layout.values()) {
+            GRID_ANCHORS.put(layout, new EntryGridLayout.Anchors());
+        }
+    }
+
+    private static EntryGridLayout.Mode gridMode = EntryGridLayout.Mode.FITTED;
     private static Widget selected = Widget.GRID;
     private static TradeWidget selectedTrade = TradeWidget.PANEL;
     private static PickerWidget selectedPicker = PickerWidget.PANEL;
@@ -326,6 +335,31 @@ public final class ShopLayoutDebug {
         return enabled;
     }
 
+    public static void setGridMode(EntryGridLayout.Mode mode) {
+        gridMode = mode;
+        if (mode == EntryGridLayout.Mode.FITTED && selected == Widget.GRID_SCROLLBAR) {
+            selected = Widget.GRID;
+        }
+    }
+
+    public static void selectGrid() {
+        selected = Widget.GRID;
+    }
+
+    public static boolean moveGrid(int dx, int dy) {
+        return GRID_ANCHORS.get(activeLayout).move(gridMode, defaultGridAnchor(activeLayout, gridMode), dx, dy);
+    }
+
+    public static void saveGrid() {
+        save();
+    }
+
+    public static void resetGrid() {
+        if (GRID_ANCHORS.get(activeLayout).reset(gridMode)) {
+            save();
+        }
+    }
+
     public static Widget selected() {
         return selected;
     }
@@ -384,7 +418,8 @@ public final class ShopLayoutDebug {
                 do {
                     index = Math.floorMod(index + direction, widgets.length);
                     selected = widgets[index];
-                } while (selected == Widget.LAYOUT_BUTTON);
+                } while (selected == Widget.LAYOUT_BUTTON
+                        || (selected == Widget.GRID_SCROLLBAR && gridMode == EntryGridLayout.Mode.FITTED));
             }
         }
     }
@@ -512,6 +547,12 @@ public final class ShopLayoutDebug {
                         new Position(clamp(current.x() + dx), clamp(current.y() + dy)));
             }
             default -> {
+                if (selected == Widget.GRID) {
+                    if (moveGrid(dx, dy)) {
+                        saveGrid();
+                    }
+                    return;
+                }
                 Position current = position(selected);
                 POSITIONS.get(activeLayout).put(selected,
                         new Position(clamp(current.x() + dx), clamp(current.y() + dy)));
@@ -537,6 +578,15 @@ public final class ShopLayoutDebug {
                 + " | arrows: 5px | Alt: 1px";
         Position selectedPosition = selectedPosition();
         String offset = "offset " + selectedPosition.x() + ", " + selectedPosition.y();
+        if (activeScreen == DebugScreen.SHOP) {
+            String modeKey = gridMode == EntryGridLayout.Mode.SCROLLING
+                    ? "qshop.gui.layout.grid_scrolling" : "qshop.gui.layout.grid_fitted";
+            label = label + " | " + Component.translatable(modeKey).getString();
+            if (selected == Widget.GRID) {
+                offset = Component.translatable("qshop.gui.layout.grid_controls",
+                        selectedPosition.x(), selectedPosition.y()).getString();
+            }
+        }
         int textWidth = Math.max(font.width(label), font.width(offset));
         int panelX = 4;
         int panelY = 4;
@@ -547,7 +597,17 @@ public final class ShopLayoutDebug {
                 panelY + font.lineHeight, 0xFFFFFFFF, false);
     }
 
+    private static EntryGridLayout.Anchor defaultGridAnchor(Layout layout, EntryGridLayout.Mode mode) {
+        Position baseline = DEFAULT_POSITIONS.get(layout).get(Widget.GRID);
+        return new EntryGridLayout.Anchor(mode == EntryGridLayout.Mode.SCROLLING ? baseline.x() : 0, baseline.y());
+    }
+
     private static Position position(Widget widget) {
+        if (widget == Widget.GRID) {
+            EntryGridLayout.Anchor anchor = GRID_ANCHORS.get(activeLayout)
+                    .offset(gridMode, defaultGridAnchor(activeLayout, gridMode));
+            return new Position(anchor.x(), anchor.y());
+        }
         EnumMap<Widget, Position> positions = POSITIONS.get(activeLayout);
         EnumMap<Widget, Position> defaults = DEFAULT_POSITIONS.get(activeLayout);
         return positions.getOrDefault(widget, defaults.getOrDefault(widget, new Position(0, 0)));
@@ -707,6 +767,7 @@ public final class ShopLayoutDebug {
         for (EnumMap<Widget, Position> positions : POSITIONS.values()) {
             positions.clear();
         }
+        GRID_ANCHORS.values().forEach(EntryGridLayout.Anchors::clear);
         TRADE_POSITIONS.clear();
         PICKER_POSITIONS.clear();
         TAB_POSITIONS.clear();
@@ -730,7 +791,7 @@ public final class ShopLayoutDebug {
                 return;
             }
             try (Reader reader = new InputStreamReader(resource.open(), StandardCharsets.UTF_8)) {
-                readStyleJson(reader);
+                readStyleJson(reader, false);
             }
         } catch (Exception exception) {
             System.err.println("[qshop] Could not read resource-pack style JSON: " + exception.getMessage());
@@ -743,13 +804,13 @@ public final class ShopLayoutDebug {
             return;
         }
         try (Reader reader = Files.newBufferedReader(file)) {
-            readStyleJson(reader);
+            readStyleJson(reader, true);
         } catch (Exception exception) {
             System.err.println("[qshop] Could not read layout debug JSON: " + exception.getMessage());
         }
     }
 
-    private static void readStyleJson(Reader reader) throws IOException {
+    private static void readStyleJson(Reader reader, boolean localFile) throws IOException {
         JsonElement root = JsonParser.parseReader(reader);
         if (!root.isJsonObject()) {
             return;
@@ -764,7 +825,7 @@ public final class ShopLayoutDebug {
                     JsonObject layoutObject = rawLayout.getAsJsonObject();
                     JsonObject widgets = layoutObject.getAsJsonObject("widgets");
                     if (widgets != null) {
-                        readWidgets(widgets, layout);
+                        readWidgets(widgets, layout, localFile);
                     }
                 }
             }
@@ -773,7 +834,7 @@ public final class ShopLayoutDebug {
             // the 8x4 layout starts with independent default offsets.
             JsonObject widgets = rootObject.getAsJsonObject("widgets");
             if (widgets != null) {
-                readWidgets(widgets, Layout.STANDARD);
+                readWidgets(widgets, Layout.STANDARD, localFile);
             }
         }
 
@@ -802,9 +863,20 @@ public final class ShopLayoutDebug {
         }
     }
 
-    private static void readWidgets(JsonObject widgets, Layout layout) {
+    private static void readWidgets(JsonObject widgets, Layout layout, boolean localFile) {
+        EntryGridLayout.Anchors anchors = GRID_ANCHORS.get(layout);
+        for (EntryGridLayout.Mode mode : EntryGridLayout.Mode.values()) {
+            JsonElement raw = widgets.get(mode.configKey());
+            if (raw != null && raw.isJsonObject()) {
+                JsonObject value = raw.getAsJsonObject();
+                anchors.load(mode, localFile, new EntryGridLayout.Anchor(readInt(value, "x"), readInt(value, "y")));
+            }
+        }
         EnumMap<Widget, Position> positions = POSITIONS.get(layout);
         for (Widget widget : Widget.values()) {
+            if (widget == Widget.GRID) {
+                continue;
+            }
             JsonElement raw = widgets.get(widget.name().toLowerCase(Locale.ROOT));
             if (raw == null || !raw.isJsonObject()) {
                 continue;
@@ -964,7 +1036,7 @@ public final class ShopLayoutDebug {
 
     private static void save() {
         JsonObject root = new JsonObject();
-        root.addProperty("version", 3);
+        root.addProperty("version", 4);
         root.addProperty("description", "Component offsets relative to each QShop layout.");
         JsonObject layouts = new JsonObject();
         for (Layout layout : Layout.values()) {
@@ -972,12 +1044,21 @@ public final class ShopLayoutDebug {
             layoutObject.addProperty("label", layout.label());
             JsonObject widgets = new JsonObject();
             for (Widget widget : Widget.values()) {
+                if (widget == Widget.GRID) {
+                    continue;
+                }
                 Position defaultPosition = DEFAULT_POSITIONS.get(layout).getOrDefault(widget, new Position(0, 0));
                 Position position = POSITIONS.get(layout).getOrDefault(widget, defaultPosition);
                 JsonObject value = new JsonObject();
                 value.addProperty("x", position.x());
                 value.addProperty("y", position.y());
                 widgets.add(widget.name().toLowerCase(Locale.ROOT), value);
+            }
+            for (EntryGridLayout.Mode mode : EntryGridLayout.Mode.values()) {
+                EntryGridLayout.Anchor anchor = GRID_ANCHORS.get(layout).saved(mode);
+                if (anchor != null) {
+                    widgets.add(mode.configKey(), positionJson(new Position(anchor.x(), anchor.y())));
+                }
             }
             layoutObject.add("widgets", widgets);
             layouts.add(layout.name().toLowerCase(Locale.ROOT), layoutObject);

@@ -382,5 +382,8 @@
   "qshop.nbt.hint.list": "有序列表 []，列表内所有元素需保持同一种数据类型",
   "qshop.nbt.hint.compound": "键值对复合容器 {}，可嵌套任意子标签",
   "qshop.nbt.hint.int_array": "逗号或空格分隔的整数，如: 10, 20, 30 (留空为空数组)",
-  "qshop.nbt.hint.long_array": "逗号或空格分隔的长整数，如: 100, 200 (留空为空数组)"
+  "qshop.nbt.hint.long_array": "逗号或空格分隔的长整数，如: 100, 200 (留空为空数组)",
+  "qshop.gui.layout.grid_scrolling": "正在编辑有滚动条的交易区",
+  "qshop.gui.layout.grid_fitted": "正在编辑无滚动条的交易区",
+  "qshop.gui.layout.grid_controls": "偏移：%s，%s｜拖动交易区｜Delete：仅重置当前位置"
 }

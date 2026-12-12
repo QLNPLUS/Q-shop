@@ -382,5 +382,8 @@
   "qshop.nbt.hint.list": "Ordered list [] of homogeneous tags",
   "qshop.nbt.hint.compound": "Key-value compound container {}",
   "qshop.nbt.hint.int_array": "Comma/space separated ints, e.g. 10, 20, 30 (empty allowed)",
-  "qshop.nbt.hint.long_array": "Comma/space separated longs, e.g. 100, 200 (empty allowed)"
+  "qshop.nbt.hint.long_array": "Comma/space separated longs, e.g. 100, 200 (empty allowed)",
+  "qshop.gui.layout.grid_scrolling": "Editing grid with scrollbar",
+  "qshop.gui.layout.grid_fitted": "Editing grid without scrollbar",
+  "qshop.gui.layout.grid_controls": "Offset: %s, %s | Drag grid | Del: reset this position"
 }

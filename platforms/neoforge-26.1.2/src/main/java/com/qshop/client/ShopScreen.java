@@ -1,5 +1,7 @@
 package com.qshop.client;
 
+import com.qshop.client.layout.EntryGridLayout;
+
 import com.qshop.api.CurrencyMath;
 import com.qshop.net.jei.StableEntryRef;
 import com.qshop.api.DynamicPricingMath;
@@ -143,6 +145,12 @@ public class ShopScreen extends QShopScreen {
 
     private final List<PlacedCell> placedCells = new ArrayList<>();
     private int totalGridRows = 0;
+    private EntryGridLayout.Mode gridMode = EntryGridLayout.Mode.FITTED;
+    private boolean gridDebugCaptured;
+    private boolean gridDebugDragging;
+    private boolean gridDebugMoved;
+    private double gridDebugMouseX;
+    private double gridDebugMouseY;
     private final List<PopupIconHit> popupIconHits = new ArrayList<>();
     private final List<CellItemHit> cellItemHits = new ArrayList<>();
 
@@ -258,6 +266,7 @@ public class ShopScreen extends QShopScreen {
 
     @Override
     public void onClose() {
+        finishGridDebugDrag();
         if (!isRequesterPicker()) {
             super.onClose();
         } else if (!requesterFinished) {
@@ -436,7 +445,7 @@ public class ShopScreen extends QShopScreen {
         placedCells.clear();
         if (data.entries == null || data.entries.isEmpty()) {
             totalGridRows = 0;
-            scroll = 0;
+            updateGridMode();
             return;
         }
         int curRow = 0;
@@ -456,7 +465,39 @@ public class ShopScreen extends QShopScreen {
             }
         }
         totalGridRows = placedCells.isEmpty() ? 0 : placedCells.get(placedCells.size() - 1).row + 1;
-        scroll = Mth.clamp(scroll, 0, maxScroll());
+        updateGridMode();
+    }
+
+    @Override
+    public void removed() {
+        finishGridDebugDrag();
+        super.removed();
+    }
+
+    private void finishGridDebugDrag() {
+        gridDebugDragging = false;
+        if (gridDebugMoved) {
+            gridDebugMoved = false;
+            ShopLayoutDebug.saveGrid();
+        }
+    }
+
+    private void updateGridMode() {
+        EntryGridLayout.Mode next = EntryGridLayout.mode(totalGridRows, rows);
+        if (next != gridMode) {
+            // End a gesture in the old mode before switching, never save its remainder in the other slot.
+            finishGridDebugDrag();
+            gridMode = next;
+            pressedIndex = -1;
+            dragActive = false;
+        }
+        ShopLayoutDebug.setGridMode(gridMode);
+        int limit = maxScroll();
+        scroll = Mth.clamp(scroll, 0, limit);
+        scrollAnim = Mth.clamp(scrollAnim, 0f, limit);
+        if (limit == 0) {
+            draggingGridScrollbar = false;
+        }
     }
 
     private int cellSlotWidth(int colSpan) {
@@ -495,7 +536,10 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int gridX() {
-        return ShopLayoutDebug.x(ShopLayoutDebug.Widget.GRID, left + (wideLayout ? 8 : 11));
+        int base = gridMode == EntryGridLayout.Mode.SCROLLING
+                ? left + (wideLayout ? 8 : 11)
+                : panelX() + EntryGridLayout.centeredInset(panelWidth(), cols, stepX, cellW);
+        return ShopLayoutDebug.x(ShopLayoutDebug.Widget.GRID, base);
     }
 
     private int gridY() {
@@ -1596,11 +1640,7 @@ public class ShopScreen extends QShopScreen {
 
     /** 允许平滑滚动到最后一行完整对齐:最大像素滚动 = max(0, 内容总高度 - 视口高度) */
     private int maxScroll() {
-        if (totalGridRows <= 0) {
-            return 0;
-        }
-        int contentH = (totalGridRows - 1) * stepY + cellH + 11;
-        return Math.max(0, contentH - gridViewportHeight());
+        return EntryGridLayout.maxScroll(totalGridRows, rows, stepY, cellH + 11, gridViewportHeight());
     }
 
     private void drawCell(GuiGraphicsExtractor g, PlacedCell pc, int x, int y, boolean hover, int mouseX, int mouseY, boolean noCount) {
@@ -2107,6 +2147,19 @@ public class ShopScreen extends QShopScreen {
 
     @Override
     protected boolean mouseClickedContent(double mouseX, double mouseY, int button) {
+        if (!overlayPointerCapture && tradeIndex < 0 && menuIndex < 0 && tabMenuIndex < 0
+                && button == 0 && ShopLayoutDebug.isEnabled() && ShopLayoutDebug.selected() == ShopLayoutDebug.Widget.GRID
+                && mouseX >= gridX() && mouseX < gridX() + cols * stepX
+                && mouseY >= gridY() && mouseY < gridY() + gridViewportHeight()
+                && !isOverGridScrollbar(mouseX, mouseY)) {
+            gridDebugCaptured = true;
+            gridDebugDragging = true;
+            gridDebugMouseX = mouseX;
+            gridDebugMouseY = mouseY;
+            pressedIndex = -1;
+            dragActive = false;
+            return true;
+        }
         // 浮层在按下阶段关闭后，同一次鼠标序列仍由浮层消费，不能落到底层条目。
         if (overlayPointerCapture && menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0) {
             return true;
@@ -2312,6 +2365,16 @@ public class ShopScreen extends QShopScreen {
 
     @Override
     protected boolean mouseDraggedContent(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (gridDebugCaptured && button == 0) {
+            if (gridDebugDragging && ShopLayoutDebug.isEnabled()) {
+                int dx = (int) Math.round(mouseX - gridDebugMouseX);
+                int dy = (int) Math.round(mouseY - gridDebugMouseY);
+                gridDebugMouseX += dx;
+                gridDebugMouseY += dy;
+                gridDebugMoved |= ShopLayoutDebug.moveGrid(dx, dy);
+            }
+            return true;
+        }
         if (overlayPointerCapture && menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0) {
             return true;
         }
@@ -2348,6 +2411,11 @@ public class ShopScreen extends QShopScreen {
 
     @Override
     protected boolean mouseReleasedContent(double mouseX, double mouseY, int button) {
+        if (gridDebugCaptured && button == 0) {
+            finishGridDebugDrag();
+            gridDebugCaptured = false;
+            return true;
+        }
         if (overlayPointerCapture) {
             overlayPointerCapture = false;
             pressedIndex = -1;
@@ -2458,8 +2526,15 @@ public class ShopScreen extends QShopScreen {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_F8 && ShopLayoutDebug.isConfiguredEnabled()) {
-            ShopLayoutDebug.toggle();
+            finishGridDebugDrag();
+            boolean editingLayout = ShopLayoutDebug.toggle();
             syncTradeDebugScreen();
+            if (editingLayout && tradeIndex < 0) {
+                ShopLayoutDebug.selectGrid();
+                if (searchBox != null) {
+                    searchBox.setFocused(false);
+                }
+            }
             if (tradeIndex >= 0) {
                 repositionTradeWidgets();
             } else {
@@ -2473,6 +2548,12 @@ public class ShopScreen extends QShopScreen {
             syncTradeDebugScreen();
             if (keyCode == GLFW.GLFW_KEY_TAB) {
                 ShopLayoutDebug.selectNext((modifiers & GLFW.GLFW_MOD_SHIFT) != 0);
+                return true;
+            }
+            if (tradeIndex < 0 && ShopLayoutDebug.selected() == ShopLayoutDebug.Widget.GRID
+                    && (keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE)) {
+                finishGridDebugDrag();
+                ShopLayoutDebug.resetGrid();
                 return true;
             }
             int step = (modifiers & GLFW.GLFW_MOD_ALT) != 0 ? 1 : 5;
