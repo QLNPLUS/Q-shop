@@ -448,12 +448,16 @@ def main():
     verify_runner_source()
     need(os.environ.get("GITHUB_RUN_ATTEMPT") == "1", "Re-running an attempt is not allowed")
     m = load_manifest()
-    draft = os.environ.get("DRAFT_ID", "")
+    # The workflow's local event payload is not echoed in public step environment logs.
+    event = parse(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    inputs = event.get("inputs")
+    need(type(inputs) is dict, "Manual workflow inputs missing")
+    draft = inputs.get("draft_id", "")
     need(num(draft), "Numeric draft ID is required")
-    mode = os.environ.get("OPERATION", "")
+    mode = inputs.get("mode", "")
     need(mode in {"plan", "submit"}, "Unexpected action mode")
     if mode == "submit":
-        approve(m, draft, os.environ.get("APPROVAL", ""), os.environ.get("GITHUB_SHA"))
+        approve(m, draft, inputs.get("approval", ""), os.environ.get("GITHUB_SHA"))
         need(os.environ.get("GITHUB_ACTOR") == OWNER
              and os.environ.get("GITHUB_TRIGGERING_ACTOR") == OWNER,
              "Only the verified repository owner can queue this owner-review deployment")

@@ -22,11 +22,6 @@ concurrency:
   group: qshop-curseforge-1654563
   cancel-in-progress: false
 
-env:
-  DRAFT_ID: '${{ inputs.draft_id }}'
-  OPERATION: '${{ inputs.mode }}'
-  APPROVAL: '${{ inputs.approval }}'
-
 jobs:
   plan:
     if: github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/ops/qshop-2.3.2-curseforge-actions'
