@@ -7,7 +7,7 @@ on:
         options: [plan, submit]
         default: plan
         required: true
-        description: Preview only (default), or request independent approval and submit the frozen batch
+        description: Preview only (default), or request owner approval for the frozen batch
       draft_id:
         type: string
         required: true
@@ -16,10 +16,6 @@ on:
         type: string
         required: false
         description: Paste the exact approval line printed by plan (submit only)
-      author_queue_checked:
-        type: boolean
-        default: false
-        description: Author checked this project's pending and accepted files and unresolved attempts
 permissions: {}
 concurrency:
   group: qshop-curseforge-1654563
@@ -29,7 +25,6 @@ env:
   DRAFT_ID: '${{ inputs.draft_id }}'
   OPERATION: '${{ inputs.mode }}'
   APPROVAL: '${{ inputs.approval }}'
-  AUTHOR_QUEUE_CHECKED: '${{ inputs.author_queue_checked }}'
 
 jobs:
   plan:
@@ -56,7 +51,7 @@ jobs:
   publish:
     if: github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/ops/qshop-2.3.2-curseforge-actions' && inputs.mode == 'submit' && needs.plan.outputs.ready == 'yes'
     needs: plan
-    environment: curseforge-publish
+    environment: qshop-cf-2-3-2-owner-review
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -84,5 +79,5 @@ jobs:
         env:
           GH_READ_TOKEN: '${{ github.token }}'
           ATTEMPT_ARTIFACT_ID: '${{ steps.attempt.outputs.artifact-id }}'
-          CF_UPLOAD_TOKEN: '${{ secrets.QSHOP_CURSEFORGE_ENV_TOKEN }}'
+          CF_UPLOAD_TOKEN: '${{ secrets.CURSEFORGE_TOKEN }}'
         run: python3 -B .github/scripts/qshop-cf-draft-batch-232.py submit

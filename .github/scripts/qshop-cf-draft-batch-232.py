@@ -16,7 +16,10 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 REPO = "QLNPLUS/Q-shop"
 BRANCH = "ops/qshop-2.3.2-curseforge-actions"
-ENVIRONMENT = "curseforge-publish"
+ENVIRONMENT = "qshop-cf-2-3-2-owner-review"
+OWNER = "QLNPLUS"
+OWNER_ID = 92414532
+REVIEW_COMMENT = "CF 2.3.2 queue clear"
 SOURCE = "37251509f8d1befa17817d46166913fb89ed4ef5"
 PROJECT = 1654563
 VERSION = "2.3.2"
@@ -180,11 +183,16 @@ def stage(m, draft_id, get=gh):
 def protected_environment(get=gh):
     path = "/environments/" + ENVIRONMENT
     e = get(path)
-    need(e.get("name") == ENVIRONMENT and e.get("can_admins_bypass") is not True,
-         "Use the preconfigured protected CurseForge environment")
-    rules = e.get("protection_rules") or []
-    need(any(x.get("type") == "required_reviewers" and x.get("prevent_self_review") is True
-             and x.get("reviewers") for x in rules), "Independent reviewer and prevent-self-review required")
+    need(e.get("name") == ENVIRONMENT and num(e.get("id")) and e.get("can_admins_bypass") is False,
+         "Use the dedicated owner-review environment, with admin bypass disabled")
+    rules = [x for x in (e.get("protection_rules") or []) if x.get("type") == "required_reviewers"]
+    need(len(rules) == 1 and rules[0].get("prevent_self_review") is False,
+         "Owner-only self-review must be explicitly configured for this dedicated environment")
+    reviewers = rules[0].get("reviewers")
+    need(type(reviewers) is list and len(reviewers) == 1 and reviewers[0].get("type") == "User"
+         and (reviewers[0].get("reviewer") or {}).get("id") == OWNER_ID
+         and (reviewers[0].get("reviewer") or {}).get("login") == OWNER,
+         "Only the repository owner may review this deployment")
     need(e.get("deployment_branch_policy") == {"protected_branches": False, "custom_branch_policies": True},
          "Protected environment must restrict deployments to the exact ops branch")
     b = get(path + "/deployment-branch-policies?per_page=100")
@@ -192,6 +200,20 @@ def protected_environment(get=gh):
     need(b.get("total_count") == 1 and len(rows) == 1
          and rows[0].get("name") == BRANCH and rows[0].get("type") == "branch",
          "Protected environment branch allowlist does not match this workflow")
+    return e["id"]
+
+
+def owner_review(run_id, env_id, get=gh):
+    reviews = get(f"/actions/runs/{run_id}/approvals")
+    need(type(reviews) is list and len(reviews) == 1,
+         "No unique personal deployment approval; do not retry")
+    review = reviews[0]
+    user = review.get("user") or {}
+    envs = review.get("environments")
+    need(review.get("state") == "approved" and user.get("id") == OWNER_ID and user.get("login") == OWNER
+         and review.get("comment") == REVIEW_COMMENT and isinstance(envs, list) and len(envs) == 1
+         and envs[0].get("id") == env_id and envs[0].get("name") == ENVIRONMENT,
+         "The owner must personally approve in GitHub with the documented author-queue confirmation")
 
 
 def artifact_gate(get=gh, marker=None, run_id=None):
@@ -242,7 +264,7 @@ def public_pages(m, fetch=web):
 
 def cf_auth():
     key = os.environ.get("CF_UPLOAD_TOKEN", "")
-    need(key and "\n" not in key and "\r" not in key, "Protected environment upload secret unavailable")
+    need(key and "\n" not in key and "\r" not in key, "Existing CurseForge repository upload secret unavailable")
     return {"X-Api-Token": key}
 
 
@@ -344,23 +366,28 @@ def main():
     need(mode in {"plan", "submit"}, "Unexpected action mode")
     if mode == "submit":
         approve(m, draft, os.environ.get("APPROVAL", ""), os.environ.get("GITHUB_SHA"))
-        need(os.environ.get("AUTHOR_QUEUE_CHECKED") == "true",
-             "Independent author moderation/attempt reconciliation must be explicitly confirmed")
-        protected_environment()
+        need(os.environ.get("GITHUB_ACTOR") == OWNER
+             and os.environ.get("GITHUB_TRIGGERING_ACTOR") == OWNER,
+             "Only the verified repository owner can queue this owner-review deployment")
+        env_id = protected_environment()
     if args.step == "plan":
         stage(m, draft)
         count = public_pages(m)
         proof = f"Verified six exact draft assets; no duplicate among {count} public files.\n\n"
         proof += "Approval (if separately authorizing submit): " + approval_phrase(draft, os.environ.get("GITHUB_SHA")) + "\n\n"
+        if mode == "submit":
+            proof += ("Owner: check the CurseForge author queue for QShop 2.3.2 and unresolved attempts, "
+                      f"then review the deployment in GitHub with comment: {REVIEW_COMMENT}.\n\n")
         proof += "\n".join(f"- `{row['filename']}`: `{row['sha256']}`" for row in m["assets"])
         write_output(os.environ["GITHUB_STEP_SUMMARY"], proof + "\n")
+        artifact_gate()
         if mode == "submit":
-            artifact_gate()
             write_output(os.environ["GITHUB_OUTPUT"], "ready=yes\n")
         return
     need(mode == "submit", "Plan-only mode cannot create an attempt or post")
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     need(num(run_id), "GitHub run ID missing")
+    owner_review(run_id, env_id)
     if args.step == "begin":
         artifact_gate()
         stage(m, draft)

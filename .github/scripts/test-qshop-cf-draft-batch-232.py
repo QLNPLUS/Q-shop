@@ -127,15 +127,35 @@ class Batch(unittest.TestCase):
         M["artifact_gate"](lambda path: raw, marker="71", run_id="875")
 
     def test_protected_environment(self):
-        data = {"name": M["ENVIRONMENT"], "can_admins_bypass": False,
-                "protection_rules": [{"type": "required_reviewers", "prevent_self_review": True, "reviewers": [1]}],
+        data = {"name": M["ENVIRONMENT"], "id": 999, "can_admins_bypass": False,
+                "protection_rules": [{"type": "required_reviewers", "prevent_self_review": False,
+                    "reviewers": [{"type": "User", "reviewer": {"login": M["OWNER"], "id": M["OWNER_ID"]}}]}],
                 "deployment_branch_policy": {"custom_branch_policies": True, "protected_branches": False}}
         b = {"total_count": 1, "branch_policies": [{"name": M["BRANCH"], "type": "branch"}]}
         get = lambda path: b if "deployment-branch-policies" in path else data
-        M["protected_environment"](get)
-        data["protection_rules"][0]["prevent_self_review"] = False
-        with self.assertRaisesRegex(STOP, "Independent reviewer"):
+        self.assertEqual(M["protected_environment"](get), 999)
+        data["protection_rules"][0]["prevent_self_review"] = True
+        with self.assertRaisesRegex(STOP, "Owner-only self-review"):
             M["protected_environment"](get)
+        data["protection_rules"][0]["prevent_self_review"] = False
+        data["can_admins_bypass"] = True
+        with self.assertRaisesRegex(STOP, "admin bypass"):
+            M["protected_environment"](get)
+        data["can_admins_bypass"] = False
+        data["protection_rules"][0]["reviewers"][0]["reviewer"]["id"] = 3
+        with self.assertRaisesRegex(STOP, "Only the repository owner"):
+            M["protected_environment"](get)
+
+    def test_owner_approval_and_comment(self):
+        row = {"state": "approved", "comment": M["REVIEW_COMMENT"],
+               "user": {"login": M["OWNER"], "id": M["OWNER_ID"]},
+               "environments": [{"id": 999, "name": M["ENVIRONMENT"]}]}
+        M["owner_review"]("882", 999, lambda path: [row])
+        for changed in [{}, {"state": "rejected"}, {"comment": ""},
+                        {"user": {"login": M["OWNER"], "id": 3}},
+                        {"environments": [{"id": 998, "name": M["ENVIRONMENT"]}]}]:
+            with self.subTest(changed=changed), self.assertRaises(STOP):
+                M["owner_review"]("882", 999, lambda path: [dict(row, **changed)] if changed else [])
 
     def test_verified_live_tag_shape(self):
         rows = {tag["id"]: tag for row in META["assets"] for tag in row["game_tags"]}
