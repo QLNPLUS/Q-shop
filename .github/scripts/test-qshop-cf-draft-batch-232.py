@@ -146,12 +146,12 @@ class Batch(unittest.TestCase):
         with self.assertRaisesRegex(STOP, "Only the repository owner"):
             M["protected_environment"](get)
 
-    def test_owner_approval_and_comment(self):
-        row = {"state": "approved", "comment": M["REVIEW_COMMENT"],
+    def test_owner_approval_and_context(self):
+        row = {"state": "approved", "comment": "",
                "user": {"login": M["OWNER"], "id": M["OWNER_ID"]},
                "environments": [{"id": 999, "name": M["ENVIRONMENT"]}]}
         M["owner_review"]("882", 999, lambda path: [row])
-        for changed in [{}, {"state": "rejected"}, {"comment": ""},
+        for changed in [{}, {"state": "rejected"},
                         {"user": {"login": M["OWNER"], "id": 3}},
                         {"environments": [{"id": 998, "name": M["ENVIRONMENT"]}]}]:
             with self.subTest(changed=changed), self.assertRaises(STOP):

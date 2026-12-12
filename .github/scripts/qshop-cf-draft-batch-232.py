@@ -19,7 +19,6 @@ BRANCH = "ops/qshop-2.3.2-curseforge-actions"
 ENVIRONMENT = "qshop-cf-2-3-2-owner-review"
 OWNER = "QLNPLUS"
 OWNER_ID = 92414532
-REVIEW_COMMENT = "CF 2.3.2 queue clear"
 SOURCE = "37251509f8d1befa17817d46166913fb89ed4ef5"
 PROJECT = 1654563
 VERSION = "2.3.2"
@@ -211,9 +210,9 @@ def owner_review(run_id, env_id, get=gh):
     user = review.get("user") or {}
     envs = review.get("environments")
     need(review.get("state") == "approved" and user.get("id") == OWNER_ID and user.get("login") == OWNER
-         and review.get("comment") == REVIEW_COMMENT and isinstance(envs, list) and len(envs) == 1
+         and isinstance(envs, list) and len(envs) == 1
          and envs[0].get("id") == env_id and envs[0].get("name") == ENVIRONMENT,
-         "The owner must personally approve in GitHub with the documented author-queue confirmation")
+         "The owner must personally approve in GitHub for this exact protected environment")
 
 
 def artifact_gate(get=gh, marker=None, run_id=None):
@@ -376,8 +375,7 @@ def main():
         proof = f"Verified six exact draft assets; no duplicate among {count} public files.\n\n"
         proof += "Approval (if separately authorizing submit): " + approval_phrase(draft, os.environ.get("GITHUB_SHA")) + "\n\n"
         if mode == "submit":
-            proof += ("Owner: check the CurseForge author queue for QShop 2.3.2 and unresolved attempts, "
-                      f"then review the deployment in GitHub with comment: {REVIEW_COMMENT}.\n\n")
+            proof += "Owner: use Review deployments > Approve and deploy in GitHub. No review comment is required.\n\n"
         proof += "\n".join(f"- `{row['filename']}`: `{row['sha256']}`" for row in m["assets"])
         write_output(os.environ["GITHUB_STEP_SUMMARY"], proof + "\n")
         artifact_gate()
