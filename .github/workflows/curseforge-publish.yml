@@ -1,129 +1,88 @@
-# TEMPLATE: stage with qshop-release-origin.py on an allowlisted prepare-only run first.
-# No release/push trigger. Verify mode never refers to an environment or a publish action.
-name: Verify or explicitly publish one accepted CurseForge artifact
-
+name: QShop 2.3.2 fixed-batch CurseForge release
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Verify only (default), or request one protected upload
-        required: true
         type: choice
-        default: verify
-        options: [verify, upload]
-      target:
-        description: Exact one loader/Minecraft target; only first two for add-ons
+        options: [plan, submit]
+        default: plan
         required: true
-        type: choice
-        options: [forge-1.20.1, neoforge-1.21.1, neoforge-26.1.2, fabric-1.20.1]
-      source_sha:
-        description: Exact successful prepare revision (40 lowercase hex)
-        required: true
+        description: Preview only (default), or request independent approval and submit the frozen batch
+      draft_id:
         type: string
-      run_id:
-        description: Exact successful prepare run ID
         required: true
+        description: Same-repository unpublished staging draft release ID
+      approval:
         type: string
-      run_attempt:
-        description: Exact successful prepare attempt
-        required: true
-        type: string
-      artifact_id:
-        description: Exact original Actions ZIP artifact ID for that attempt
-        required: true
-        type: string
-      outer_sha256:
-        description: Independently pinned original Actions ZIP SHA-256
-        required: true
-        type: string
-      manifest_sha256:
-        description: Independently approved exact innermost lock SHA-256
-        required: true
-        type: string
-      confirm:
-        description: Exact APPROVE CF line from verified summary; required only for upload
         required: false
-        type: string
-
-permissions:
-  contents: read
-  actions: read
+        description: Paste the exact approval line printed by plan (submit only)
+      author_queue_checked:
+        type: boolean
+        default: false
+        description: Author checked this project's pending and accepted files and unresolved attempts
+permissions: {}
+concurrency:
+  group: qshop-curseforge-1654563
+  cancel-in-progress: false
 
 env:
-  PREPARE_WORKFLOW_PATH: ${{ vars.QSHOP_PREPARE_WORKFLOW_PATH }}
-  PREPARE_WORKFLOW_ID: ${{ vars.QSHOP_PREPARE_WORKFLOW_ID }}
-  PREPARE_BRANCH_FORGE120: ${{ vars.QSHOP_PREPARE_BRANCH_FORGE120 }}
-  PREPARE_BRANCH_NEO121: ${{ vars.QSHOP_PREPARE_BRANCH_NEO121 }}
-  PREPARE_BRANCH_NEO126: ${{ vars.QSHOP_PREPARE_BRANCH_NEO126 }}
-  PREPARE_BRANCH_FABRIC120: ${{ vars.QSHOP_PREPARE_BRANCH_FABRIC120 }}
-  TARGET: ${{ inputs.target }}
-  SOURCE_SHA: ${{ inputs.source_sha }}
-  RUN_ID: ${{ inputs.run_id }}
-  RUN_ATTEMPT: ${{ inputs.run_attempt }}
-  ARTIFACT_ID: ${{ inputs.artifact_id }}
-  OUTER_SHA: ${{ inputs.outer_sha256 }}
-  MANIFEST_SHA: ${{ inputs.manifest_sha256 }}
+  DRAFT_ID: '${{ inputs.draft_id }}'
+  OPERATION: '${{ inputs.mode }}'
+  APPROVAL: '${{ inputs.approval }}'
+  AUTHOR_QUEUE_CHECKED: '${{ inputs.author_queue_checked }}'
 
 jobs:
-  verify:
-    # A feature branch cannot substitute its own gate or publish template.
-    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      approval: ${{ steps.gate.outputs.approval }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - name: Verify exact original package (no configured secrets)
-        id: gate
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/qshop-release-verify-ci.sh
-
-  publish:
-    needs: verify
-    if: ${{ inputs.mode == 'upload' && needs.verify.result == 'success' && inputs.confirm != '' && inputs.confirm == needs.verify.outputs.approval }}
-    # Configure required reviewers and allowed default-branch policy separately.
-    # Put both enabling variable and unique secret ONLY on this protected environment.
-    environment: curseforge-publish
+  plan:
+    if: github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/ops/qshop-2.3.2-curseforge-actions'
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    concurrency:
-      group: qshop-curseforge-${{ inputs.target }}
-      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ready: '${{ steps.validate.outputs.ready }}'
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: '${{ github.sha }}'
+          fetch-depth: 0
           persist-credentials: false
-      - name: Re-verify the same immutable archive after protection (no rebuild)
-        id: gate
+      - id: validate
+        name: Check the draft and frozen bytes (never upload)
         env:
-          GH_TOKEN: ${{ github.token }}
-          QSHOP_UPLOAD_ENABLED: ${{ vars.QSHOP_CURSEFORGE_PUBLISH_ENABLED }}
-          REQUESTED_APPROVAL: ${{ inputs.confirm }}
-          REQUIRE_EXACT_APPROVAL: 'yes'
-        run: bash .github/scripts/qshop-release-verify-ci.sh
-      - name: Require protected environment-only credential
-        env:
-          CF_TOKEN: ${{ secrets.QSHOP_CURSEFORGE_ENV_TOKEN }}
-        run: test -n "$CF_TOKEN"
-      - name: Upload one verified exact JAR to the static CurseForge project
-        # No GitHub or Modrinth credential is passed to this uploader.
-        uses: Kira-NT/mc-publish@c23376546a97f5ba7984e94445da359459b14419 # v3.3
+          GH_READ_TOKEN: '${{ github.token }}'
+        run: python3 -B .github/scripts/qshop-cf-draft-batch-232.py plan
+
+  publish:
+    if: github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/ops/qshop-2.3.2-curseforge-actions' && inputs.mode == 'submit' && needs.plan.outputs.ready == 'yes'
+    needs: plan
+    environment: curseforge-publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          curseforge-id: ${{ steps.gate.outputs.project_id }}
-          curseforge-token: ${{ secrets.QSHOP_CURSEFORGE_ENV_TOKEN }}
-          curseforge-files: ${{ steps.gate.outputs.artifact_path }}
-          curseforge-name: ${{ steps.gate.outputs.artifact_name }}
-          curseforge-version: ${{ steps.gate.outputs.artifact_version }}
-          curseforge-version-type: ${{ steps.gate.outputs.version_type }}
-          curseforge-changelog-file: ${{ steps.gate.outputs.changelog_file }}
-          curseforge-loaders: ${{ steps.gate.outputs.loader }}
-          curseforge-game-versions: ${{ steps.gate.outputs.minecraft }}
-          curseforge-game-version-filter: none
-          curseforge-java: ${{ steps.gate.outputs.java }}
-          curseforge-dependencies: ${{ steps.gate.outputs.dependencies }}
-          retry-attempts: 1
-          fail-mode: fail
+          ref: '${{ github.sha }}'
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Guard the protected submission and record a local attempt
+        env:
+          GH_READ_TOKEN: '${{ github.token }}'
+        run: python3 -B .github/scripts/qshop-cf-draft-batch-232.py begin
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: attempt
+        with:
+          name: qshop-cf-1654563-2.3.2-attempt-cec87dc11ad43991
+          path: '${{ runner.temp }}/qshop-cf-attempt/attempt.json'
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 30
+      - name: Submit the six exact JARs once (never rebuild)
+        env:
+          GH_READ_TOKEN: '${{ github.token }}'
+          ATTEMPT_ARTIFACT_ID: '${{ steps.attempt.outputs.artifact-id }}'
+          CF_UPLOAD_TOKEN: '${{ secrets.QSHOP_CURSEFORGE_ENV_TOKEN }}'
+        run: python3 -B .github/scripts/qshop-cf-draft-batch-232.py submit

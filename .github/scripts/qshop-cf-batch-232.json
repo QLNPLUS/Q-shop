@@ -1,0 +1,207 @@
+{
+  "repository": "QLNPLUS/Q-shop",
+  "source_sha": "37251509f8d1befa17817d46166913fb89ed4ef5",
+  "project_id": 1654563,
+  "version": "2.3.2",
+  "batch_expires_at": "2026-12-19T03:00:00Z",
+  "assets": [
+    {
+      "target": "forge120",
+      "filename": "qshop-forge-1.20.1-2.3.2.jar",
+      "sha256": "ebcfd413d01790a9774c051f2bfe715a8e7dc98d23143e2d525fdd145ebb08ee",
+      "size": 754846,
+      "game_tags": [
+        {
+          "name": "1.20.1",
+          "id": 9990
+        },
+        {
+          "name": "Forge",
+          "id": 7498
+        },
+        {
+          "name": "Java 17",
+          "id": 8326
+        },
+        {
+          "name": "Client",
+          "id": 9638
+        },
+        {
+          "name": "Server",
+          "id": 9639
+        }
+      ],
+      "display_name": "qshop-forge-1.20.1-2.3.2",
+      "release_type": "release",
+      "required_dependencies": [],
+      "changelog": "**QShop 2.3.2 | Forge 1.20.1**\n\nF8 now edits the current trade grid directly. Short grids center as a whole; scrolling and non-scrolling positions are saved independently. Delete resets only the active position.\n\nUse Java 17; this build was checked against Forge 47.4.20. FTB Quests and JEI are optional and separate from scripting. The optional KubeJS adapter is included; see the support matrix for the tested scope. Use addons for this exact Minecraft version and loader. No cross-version or cross-loader world conversion.\n\n---\n\n**QShop 2.3.2｜Forge 1.20.1**\n\nF8 直接编辑当前交易区。短页网格整体居中，有、无滚动条的位置分别保存；Delete 只重置当前状态。\n\n使用 Java 17；本目标核对了 Forge 47.4.20。FTB Quests 和 JEI 独立可选。含可选 KubeJS 适配，验证范围见支持矩阵。请搭配同 Minecraft 版本和加载器的附属。没有跨版本或跨加载器存档转换。"
+    },
+    {
+      "target": "neo121",
+      "filename": "qshop-neoforge-1.21.1-2.3.2.jar",
+      "sha256": "40ae24c6bb04402918f40822264aaa518a3c04405f2b1fffca2bcda385a5a938",
+      "size": 757191,
+      "game_tags": [
+        {
+          "name": "1.21.1",
+          "id": 11779
+        },
+        {
+          "name": "NeoForge",
+          "id": 10150
+        },
+        {
+          "name": "Java 21",
+          "id": 11135
+        },
+        {
+          "name": "Client",
+          "id": 9638
+        },
+        {
+          "name": "Server",
+          "id": 9639
+        }
+      ],
+      "display_name": "qshop-neoforge-1.21.1-2.3.2",
+      "release_type": "release",
+      "required_dependencies": [],
+      "changelog": "**QShop 2.3.2 | NeoForge 1.21.1**\n\nF8 now edits the current trade grid directly. Short grids center as a whole; scrolling and non-scrolling positions are saved independently. Delete resets only the active position.\n\nUse Java 21; this build was checked against NeoForge 21.1.248. FTB Quests and JEI are optional and separate from scripting. The optional KubeJS adapter is included; see the support matrix for the tested scope. Use addons for this exact Minecraft version and loader. No cross-version or cross-loader world conversion.\n\n---\n\n**QShop 2.3.2｜NeoForge 1.21.1**\n\nF8 直接编辑当前交易区。短页网格整体居中，有、无滚动条的位置分别保存；Delete 只重置当前状态。\n\n使用 Java 21；本目标核对了 NeoForge 21.1.248。FTB Quests 和 JEI 独立可选。含可选 KubeJS 适配，验证范围见支持矩阵。请搭配同 Minecraft 版本和加载器的附属。没有跨版本或跨加载器存档转换。"
+    },
+    {
+      "target": "neo126",
+      "filename": "qshop-neoforge-26.1.2-2.3.2.jar",
+      "sha256": "832eb07f17fdae4450a054cc647d45dbc4271109a3edde2174bfaf45aab76a35",
+      "size": 756765,
+      "game_tags": [
+        {
+          "name": "26.1.2",
+          "id": 16082
+        },
+        {
+          "name": "NeoForge",
+          "id": 10150
+        },
+        {
+          "name": "Java 25",
+          "id": 14454
+        },
+        {
+          "name": "Client",
+          "id": 9638
+        },
+        {
+          "name": "Server",
+          "id": 9639
+        }
+      ],
+      "display_name": "qshop-neoforge-26.1.2-2.3.2",
+      "release_type": "release",
+      "required_dependencies": [],
+      "changelog": "**QShop 2.3.2 | NeoForge 26.1.2**\n\nF8 now edits the current trade grid directly. Short grids center as a whole; scrolling and non-scrolling positions are saved independently. Delete resets only the active position.\n\nUse Java 25; this build was checked against NeoForge 26.1.2.107. FTB Quests and JEI are optional and separate from scripting. The optional KubeJS adapter is included; see the support matrix for the tested scope. Use addons for this exact Minecraft version and loader. No cross-version or cross-loader world conversion.\n\n---\n\n**QShop 2.3.2｜NeoForge 26.1.2**\n\nF8 直接编辑当前交易区。短页网格整体居中，有、无滚动条的位置分别保存；Delete 只重置当前状态。\n\n使用 Java 25；本目标核对了 NeoForge 26.1.2.107。FTB Quests 和 JEI 独立可选。含可选 KubeJS 适配，验证范围见支持矩阵。请搭配同 Minecraft 版本和加载器的附属。没有跨版本或跨加载器存档转换。"
+    },
+    {
+      "target": "fabric120",
+      "filename": "qshop-fabric-1.20.1-2.3.2.jar",
+      "sha256": "0638011c4795f1fe05aca7293e1e4e05fd7ce95b7697c50bd962d1e5f2e74ca7",
+      "size": 750671,
+      "game_tags": [
+        {
+          "name": "1.20.1",
+          "id": 9990
+        },
+        {
+          "name": "Fabric",
+          "id": 7499
+        },
+        {
+          "name": "Java 17",
+          "id": 8326
+        },
+        {
+          "name": "Client",
+          "id": 9638
+        },
+        {
+          "name": "Server",
+          "id": 9639
+        }
+      ],
+      "display_name": "qshop-fabric-1.20.1-2.3.2",
+      "release_type": "release",
+      "required_dependencies": [
+        "fabric-api"
+      ],
+      "changelog": "**QShop 2.3.2 | Fabric 1.20.1**\n\nF8 now edits the current trade grid directly. Short grids center as a whole; scrolling and non-scrolling positions are saved independently. Delete resets only the active position.\n\nUse Java 17; this build was checked against Fabric Loader 0.16.14 and Fabric API 0.92.12+1.20.1. FTB Quests and JEI are optional and separate from scripting. The optional KubeJS adapter is included; see the support matrix for the tested scope. Use addons for this exact Minecraft version and loader. No cross-version or cross-loader world conversion.\n\n---\n\n**QShop 2.3.2｜Fabric 1.20.1**\n\nF8 直接编辑当前交易区。短页网格整体居中，有、无滚动条的位置分别保存；Delete 只重置当前状态。\n\n使用 Java 17；本目标核对了 Fabric Loader 0.16.14 和 Fabric API 0.92.12+1.20.1。FTB Quests 和 JEI 独立可选。含可选 KubeJS 适配，验证范围见支持矩阵。请搭配同 Minecraft 版本和加载器的附属。没有跨版本或跨加载器存档转换。"
+    },
+    {
+      "target": "fabric121",
+      "filename": "qshop-fabric-1.21.1-2.3.2.jar",
+      "sha256": "d7575726c44d3024e8ecfc8ab9b2dcf642c81dd2b349becf9949c2db5a1d920b",
+      "size": 730601,
+      "game_tags": [
+        {
+          "name": "1.21.1",
+          "id": 11779
+        },
+        {
+          "name": "Fabric",
+          "id": 7499
+        },
+        {
+          "name": "Java 21",
+          "id": 11135
+        },
+        {
+          "name": "Client",
+          "id": 9638
+        },
+        {
+          "name": "Server",
+          "id": 9639
+        }
+      ],
+      "display_name": "qshop-fabric-1.21.1-2.3.2",
+      "release_type": "release",
+      "required_dependencies": [
+        "fabric-api"
+      ],
+      "changelog": "**QShop 2.3.2 | Fabric 1.21.1**\n\nF8 now edits the current trade grid directly. Short grids center as a whole; scrolling and non-scrolling positions are saved independently. Delete resets only the active position.\n\nUse Java 21; this build was checked against Fabric Loader 0.20.1 and Fabric API 0.116.18+1.21.1. FTB Quests and JEI are optional and separate from scripting. This build does not support KubeJS. Use addons for this exact Minecraft version and loader. No cross-version or cross-loader world conversion.\n\n---\n\n**QShop 2.3.2｜Fabric 1.21.1**\n\nF8 直接编辑当前交易区。短页网格整体居中，有、无滚动条的位置分别保存；Delete 只重置当前状态。\n\n使用 Java 21；本目标核对了 Fabric Loader 0.20.1 和 Fabric API 0.116.18+1.21.1。FTB Quests 和 JEI 独立可选。此包不支持 KubeJS。请搭配同 Minecraft 版本和加载器的附属。没有跨版本或跨加载器存档转换。"
+    },
+    {
+      "target": "fabric126",
+      "filename": "qshop-fabric-26.1.2-2.3.2.jar",
+      "sha256": "a8447a2027eb70091bc5dba929347b34468d06a70a6d684b48f02a8b1440a962",
+      "size": 736134,
+      "game_tags": [
+        {
+          "name": "26.1.2",
+          "id": 16082
+        },
+        {
+          "name": "Fabric",
+          "id": 7499
+        },
+        {
+          "name": "Java 25",
+          "id": 14454
+        },
+        {
+          "name": "Client",
+          "id": 9638
+        },
+        {
+          "name": "Server",
+          "id": 9639
+        }
+      ],
+      "display_name": "qshop-fabric-26.1.2-2.3.2",
+      "release_type": "release",
+      "required_dependencies": [
+        "fabric-api"
+      ],
+      "changelog": "**QShop 2.3.2 | Fabric 26.1.2**\n\nF8 now edits the current trade grid directly. Short grids center as a whole; scrolling and non-scrolling positions are saved independently. Delete resets only the active position.\n\nUse Java 25; this build was checked against Fabric Loader 0.20.1 and Fabric API 0.155.3+26.1.2. FTB Quests and JEI are optional and separate from scripting. This build does not support KubeJS. Use addons for this exact Minecraft version and loader. No cross-version or cross-loader world conversion.\n\n---\n\n**QShop 2.3.2｜Fabric 26.1.2**\n\nF8 直接编辑当前交易区。短页网格整体居中，有、无滚动条的位置分别保存；Delete 只重置当前状态。\n\n使用 Java 25；本目标核对了 Fabric Loader 0.20.1 和 Fabric API 0.155.3+26.1.2。FTB Quests 和 JEI 独立可选。此包不支持 KubeJS。请搭配同 Minecraft 版本和加载器的附属。没有跨版本或跨加载器存档转换。"
+    }
+  ]
+}
