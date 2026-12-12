@@ -78,6 +78,8 @@ def active_artifacts(root):
         "neo121": ("neoforge", "1.21.1", "21"),
         "neo126": ("neoforge", "26.1.2", "25"),
         "fabric120": ("fabric", "1.20.1", "17"),
+        "fabric121": ("fabric", "1.21.1", "21"),
+        "fabric126": ("fabric", "26.1.2", "25"),
     }
     active = {}
     for target, (loader, minecraft, java) in targets.items():

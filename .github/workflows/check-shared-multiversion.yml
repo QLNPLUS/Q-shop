@@ -14,6 +14,7 @@ on:
       - docs/qshop-p2-trial-targets.json
       - docs/qshop-p0-baseline-manifest.json
       - .github/scripts/verify-qshop-fabric.py
+      - .github/scripts/verify-qshop-active-jar.py
       - .github/scripts/qshop-prepare-release-bundle.py
       - .github/scripts/qshop-release-gate.py
       - .github/scripts/qshop-release-origin.py
@@ -139,6 +140,10 @@ jobs:
           output="build/trial-evidence/$TARGET"
           python3 .github/scripts/verify-qshop-jei-multiversion.py --source-sha "$TRIAL_SHA" \
             --target "$TARGET" --build-log "$output/build-check.log" | tee "$output/jei-verification.log"
+      - name: Verify active QShop metadata and optional adapters
+        env:
+          TARGET: ${{ matrix.target }}
+        run: python3 -B .github/scripts/verify-qshop-active-jar.py --target "$TARGET"
       - name: Stage the exact checked QShop JAR and prepare-run receipt
         if: ${{ github.event_name == 'push' && github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/integration/qshop-multiversion-p1' && vars.QSHOP_PREPARE_WORKFLOW_PATH == '.github/workflows/check-shared-multiversion.yml' && vars.QSHOP_PREPARE_WORKFLOW_ID != '' }}
         id: prepare_bundle
@@ -225,6 +230,8 @@ jobs:
           output="build/trial-evidence/fabric120"
           python3 .github/scripts/verify-qshop-jei-multiversion.py --source-sha "$TRIAL_SHA" \
             --target fabric120 --build-log "$output/build-check.log" | tee "$output/jei-verification.log"
+      - name: Verify active Fabric 1.20.1 metadata and optional adapters
+        run: python3 -B .github/scripts/verify-qshop-active-jar.py --target fabric120
       - name: Stage the exact checked QShop JAR and prepare-run receipt
         if: ${{ github.event_name == 'push' && github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/integration/qshop-multiversion-p1' && vars.QSHOP_PREPARE_WORKFLOW_PATH == '.github/workflows/check-shared-multiversion.yml' && vars.QSHOP_PREPARE_WORKFLOW_ID != '' }}
         id: prepare_bundle
@@ -291,3 +298,38 @@ jobs:
         run: |
           set -euo pipefail
           test "$COMMON_RESULT/$NATIVE_RESULTS/$FABRIC_RESULT" = "success/success/success"
+
+  modern-fabric:
+    name: Build and inspect ${{ matrix.target }} (no publishing)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: fabric121
+            path: platforms/fabric-1.21.1
+          - target: fabric126
+            path: platforms/fabric-26.1.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+      - name: Check same-commit source and build the exact target
+        working-directory: ${{ matrix.path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TRIAL_SHA"
+          bash ./gradlew --no-daemon --console=plain \
+            "-Porg.gradle.java.installations.paths=${JAVA_HOME_21_X64},$JAVA_HOME" check build
+      - name: Verify the actual JAR version and optional bridges
+        env:
+          TARGET: ${{ matrix.target }}
+        run: python3 -B .github/scripts/verify-qshop-active-jar.py --target "$TARGET"

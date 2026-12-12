@@ -1,6 +1,6 @@
-# KubeJS on Fabric 1.20.1 (development)
+# KubeJS on Fabric 1.20.1
 
-The optional KubeJS 6 plugin is in QShop itself; use the Fabric KubeJS, Rhino and Architectury packages for Minecraft 1.20.1. No scripts, libraries or test hooks need to be installed to run ordinary QShop. The already published QShop 2.3.0 Fabric file predates this integration.
+The optional KubeJS 6 plugin is in QShop itself; use the Fabric KubeJS, Rhino and Architectury packages for Minecraft 1.20.1. No scripts, libraries or test hooks need to be installed to run ordinary QShop. The published QShop 2.3.1 for Fabric 1.20.1 includes this integration; the older 2.3.0 does not. The 2.3.2 development build retains it. **QShop on Fabric 1.21.1 and 26.1.2 does not integrate KubeJS.** See the [support matrix](qshop-support-matrix.md).
 
 The script surface follows the Forge 1.20.1 builder-first [QShop KubeJS reference](../KUBEJS_WIKI.md) and [中文参考](../KUBEJS_WIKI_CN.md). Use server scripts for mutations. Register event listeners at script load. If you seed shops with a script after world start, do so after QShop has loaded the world (e.g. on the first server tick), and use a stable shop ID and an existence check.
 

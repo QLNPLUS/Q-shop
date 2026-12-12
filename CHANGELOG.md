@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.3.2 - Unreleased
+
+- Use one active QShop core version across Forge 1.20.1; NeoForge 1.21.1 and 26.1.2; and Fabric 1.20.1, 1.21.1 and 26.1.2. Fabric API remains required for Fabric.
+- F8 edits the current grid directly. Fitting and scrolling modes save separate positions. A fitting grid centers as a whole; the old scrolling anchor is retained. Delete resets only the active mode.
+- Document optional KubeJS on Forge/Fabric 1.20.1 and both NeoForge targets. Fabric 1.21.1 and 26.1.2 **do not have KubeJS support**. FTB Quests and JEI remain separately optional. No companion-mod version changes.
+
+### 中文
+
+- 本体六目标统一为本地开发版本 2.3.2，包含 Fabric 1.21.1 / 26.1.2；三个 Fabric 目标均需 Fabric API。
+- F8 自动编辑当前交易区，分别记住有、无滚动条的位置。无滚动条时整块网格默认水平居中，保留旧滚动锚点；Delete 只重置当前状态。
+- 补齐各平台 KubeJS 说明：Forge/Fabric 1.20.1、两条 NeoForge 为可选；**Fabric 1.21.1 / 26.1.2 不支持**。FTB Quests、JEI 独立可选；附属模组版本不变。
+
 ## 2.3.0 - Unreleased
 
 - Optional JEI shop listings across Forge, NeoForge and Fabric; only listings permitted to open a shop can jump to the matching trade.

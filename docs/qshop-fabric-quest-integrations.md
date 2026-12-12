@@ -1,6 +1,6 @@
 # Fabric 1.20.1: optional quest and stage integrations
 
-These changes target the Fabric development candidate, not previously published 2.3.0 downloads. Neither FTB nor KubeJS is required for an ordinary QShop or Requester installation. Use actual Fabric versions of the providers and their own required dependencies; Forge JARs cannot be substituted.
+This guide describes the Fabric 1.20.1 bridge shipped in the QShop 2.3.1 patch and kept in 2.3.2 development builds. The older 2.3.0 Fabric JAR predates it. Fabric 1.21.1 and 26.1.2 have their own FTB bridge, but no KubeJS stage provider; see the [support matrix](qshop-support-matrix.md). Neither FTB nor KubeJS is required for an ordinary QShop or Requester installation. Use actual Fabric versions of the providers and their own required dependencies; Forge JARs cannot be substituted.
 
 | Feature | Source of truth | If unavailable |
 | --- | --- | --- |

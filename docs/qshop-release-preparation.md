@@ -1,5 +1,7 @@
 # QShop release preparation and verification
 
+> **Scope:** This is the original four-target 2.3.0 release-preparation record. For current 2.3.2 development builds, see the [six-target build guide](qshop-development.md) and [active artifact manifest](qshop-active-artifacts.json). The historical locks and publisher allowlist below are not expanded by adding modern Fabric build jobs. No public release is implied.
+
 This is a **build/verification recipe, not release approval**. It covers exactly one QShop loader
 per Actions candidate. The active version contract is [qshop-active-artifacts.json](qshop-active-artifacts.json);
 all four targets are stable 2.3.0 candidates: Forge 1.20.1, NeoForge 1.21.1 and 26.1.2, and

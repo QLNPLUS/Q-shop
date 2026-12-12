@@ -1,8 +1,8 @@
-# QShop｜本地多版本集成试验
+# QShop
 
 QShop 是一个服务器商店模组，支持买卖、以物换物和币币兑换，可在游戏内编辑条目、配置货币与限购。动态价格按实际成交份数统计；[条目定价与随机市场说明](docs/entry-pricing-v2.md)。
 
-这个本地试验从 **2.2.0** 三个发行标签导入代码。共享定价逻辑和通用素材，保留三个平台自己的构建、游戏接线和 JAR。原发行分支和标签未切换，试验产物未发布。
+当前开发目标 **QShop 2.3.2（未发布）** 覆盖六个平台，每个目标独立打包。客户端和服务器请使用同一目标、同一版本的 JAR。 · [English](README_EN.md)
 
 ## 功能清单
 
@@ -17,30 +17,33 @@ QShop 是一个服务器商店模组，支持买卖、以物换物和币币兑�
 | 7. KubeJS 打开商店 | 脚本绑定 `QShop.open('id', player)` / `QShop.openByUuid('uuid', player)` |
 | 8. 限购 | 每个条目可设 `globalLimit`(全服)和`playerLimit`(个人),按交易单位/购买次数统计,支持每日/每周/每月自动重置 |
 | 9. 购买指令 | 交易完成后执行指令,每条可设 `op`(提权到 4 级)和 `silent`(静默) |
-| 10. KubeJS 商店管理 | Builder-first: `QShop.entry(...).add()` / `QShop.tab(...).add()` / `QShop.getShop/getTab/getEntry` |
+| 10. KubeJS 商店管理（仅支持的目标） | Builder-first: `QShop.entry(...).add()` / `QShop.tab(...).add()` / `QShop.getShop/getTab/getEntry` |
 | 11. 材质 GUI | 界面元素全部使用**拆分贴图**(`assets/qshop/textures/gui/` 下一个元素一个 PNG:面板/格子/按钮/输入框/滑块/勾选框/图标),可直接单独修改;带边框元素九宫格绘制不拉伸 |
+
+## 安装与可选集成
+
+| Minecraft | Forge 或 NeoForge | Fabric（必须安装配套 Fabric API） | 游戏 Java |
+| --- | --- | --- | --- |
+| 1.20.1 | Forge：可选 KubeJS 6 | 可选 KubeJS 6，公开版从 QShop 2.3.1 起支持 | 17 |
+| 1.21.1 | NeoForge：可选插件，历史测试覆盖基础交易回调 | **不支持 KubeJS** | 21 |
+| 26.1.2 | NeoForge：可选插件，历史测试覆盖基础交易回调 | **不支持 KubeJS** | 25 |
+
+普通商店不依赖 KubeJS、FTB Quests 或 JEI。FTB Quests、JEI 可选桥接不依赖 KubeJS；准确版本和验证范围见[支持矩阵](docs/qshop-support-matrix.md)。想使用脚本先看 [KubeJS 支持说明](KUBEJS_WIKI_CN.md)。Jade 是附属方块的可选 HUD，不是本体依赖。不承诺跨版本或跨加载器转换存档。
+
+启用客户端布局调试后，F8 直接选中当前交易网格。按是否有滚动条分开记位置；短页默认整块水平居中，Delete 只重置当前状态。见 [F8 使用说明](docs/qshop-f8-grid-layout.md)。
 
 ## 分平台构建
 
-| 平台 | 工作目录（相对仓库根） | JDK | Gradle |
+| 平台 | 构建目录 | 构建 JDK | Gradle |
 | --- | --- | --- | --- |
 | Forge 1.20.1 | [platforms/forge-1.20.1](platforms/forge-1.20.1/) | 17 | 8.1.1 |
+| Fabric 1.20.1 | [platforms/fabric-1.20.1](platforms/fabric-1.20.1/) | 17 | 8.8 |
 | NeoForge 1.21.1 | [platforms/neoforge-1.21.1](platforms/neoforge-1.21.1/) | 21 | 8.8 |
+| Fabric 1.21.1 | [platforms/fabric-1.21.1](platforms/fabric-1.21.1/) | 25 + 21 工具链 | 9.6.1 |
 | NeoForge 26.1.2 | [platforms/neoforge-26.1.2](platforms/neoforge-26.1.2/) | 25 | 9.2.1 |
+| Fabric 26.1.2 | [platforms/fabric-26.1.2](platforms/fabric-26.1.2/) | 25 | 9.6.1 |
 
-设好该目标的 `JAVA_HOME` 后，在上表目录运行：
-
-```powershell
-.\gradlew.bat --no-daemon --console=plain check build
-```
-
-Linux/macOS 使用 `bash ./gradlew`；首次构建需获取所需依赖。各目标正式包在自己的 `build/libs/`，Forge 会对发布 JAR 执行 reobf。根目录 `gradlew.bat check build` 仅委托 Forge，不能代替三平台验收。IDE 调试或执行 `runClient` / `runServer` 时，从对应目标目录进入；保留各自 JDK、映射和运行配置。
-
-共用定价实现位于 [common/src/main/java](common/src/main/java/)，资源在 [common/src/main/resources/assets/qshop](common/src/main/resources/assets/qshop/)，其余按平台维护。[界面 ID](SCREENS.md) · [验证门槛与证据](docs/qshop-multiversion-validation.md)
-
-## 发布范围
-
-`.github/workflows/check-shared-multiversion.yml` 是试验分支的只读检查候选，三个目标从同一个提交构建，保留 JAR 和验证证据，不向 CurseForge 上传。历史基线检查与现有 CurseForge 发布工作流仍保留；没有切换远端默认设置或启用新发布链路。可选 KubeJS、FTB、阶段提供器仍按各平台配置，未通过实机验证的组合不列为本次验收覆盖。
+设置对应的 `JAVA_HOME`，进入目标目录运行 `gradlew.bat check build`（Linux/macOS：`./gradlew check build`）。产物在各目标的 `build/libs/`；安装正式或重映射产物，不装 dev JAR。Fabric 1.21.1 构建用 JDK 25 和 JDK 21 工具链，游戏运行仍用 Java 21。见[开发手册](docs/qshop-development.md)、[界面说明](SCREENS.md)和[验证记录](docs/qshop-multiversion-validation.md)。构建或 CI 校验不等于发布。
 
 ## 配置文件
 

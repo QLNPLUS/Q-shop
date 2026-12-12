@@ -1,5 +1,13 @@
 # QShop 多版本开发手册
 
+## 当前 2.3.2 的六目标构建
+
+在同一提交上用各 `platforms/<目标>/` 的 Gradle Wrapper 执行 `check build`；目标目录、精确 Java 与依赖见 [README](../README.md#分平台构建) 和[支持矩阵](qshop-support-matrix.md)。Forge 1.20.1 的版本来自 `build.gradle`，其余五目标来自各自的 `gradle.properties`；`qshop-active-artifacts.json` 定义当前构建产物。旧发布候选的历史清单和包不要随版本号改写。
+
+构建 Fabric 1.21.1 时用 JDK 25 运行 Gradle，并安装 JDK 21 工具链；游戏只用 Java 21。Fabric 26.1.2 编译和运行都用 Java 25，产物是非重映射 JAR。Java 17 的共用算法保留独立验证。可用 `python3 -B .github/scripts/verify-qshop-active-jar.py --target fabric121` （从仓库根目录）读取实际 JAR 的版本、Java 字节码、KubeJS/FTB/JEI 内容和 SHA-256；六个内部目标名为 `forge120`、`fabric120`、`neo121`、`fabric121`、`neo126`、`fabric126`。
+
+同一提交 CI 保留历史四目标回归及候选核验，并另有两个现代 Fabric 的只构建与内容校验作业。运行构建作业不会发布。以下旧四目标验证说明按其原范围保留。
+
 新的功能、修复和版本适配从 `integration/qshop-multiversion-p1` 这一棵源码树开始。旧版 Forge/NeoForge 分支和发布标签继续提供历史、版本基准与回滚参考，不再作为日常开发起点。此约定不修改 GitHub 默认分支、发布状态或支持级别。
 
 ## 开发位置

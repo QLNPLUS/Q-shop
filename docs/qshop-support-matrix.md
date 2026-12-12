@@ -1,5 +1,37 @@
 # QShop 平台支持矩阵与扩版门槛（P4）
 
+## QShop 2.3.2：现行六目标（本地开发，未发布）
+
+| 平台 | 核对的加载器与 API | 游戏 Java | 构建 JDK / Gradle Wrapper |
+| --- | --- | --- | --- |
+| Forge 1.20.1 | Forge 47.4.20 | 17 | 17 / 8.1.1 |
+| Fabric 1.20.1 | Loader 0.16.14；Fabric API 0.92.12+1.20.1（必装） | 17 | 17 / 8.8 |
+| NeoForge 1.21.1 | NeoForge 21.1.248 | 21 | 21 / 8.8 |
+| Fabric 1.21.1 | Loader 0.20.1；Fabric API 0.116.18+1.21.1（必装） | 21 | 25 + 21 工具链 / 9.6.1 |
+| NeoForge 26.1.2 | NeoForge 26.1.2.107 | 25 | 25 / 9.2.1 |
+| Fabric 26.1.2 | Loader 0.20.1；Fabric API 0.155.3+26.1.2（必装） | 25 | 25 / 9.6.1 |
+
+表中是已核对的构建依赖和历史测试版本，不等于覆盖其他加载器版本或 Minecraft 小版本。客户端和服务器使用同一目标和版本的 JAR；不承诺跨版本、跨加载器存档转换。[现行产物清单](qshop-active-artifacts.json)只规定本地/CI 构建，不代表 2.3.2 已上线。
+
+### 可选集成与证据边界
+
+| 平台 | QShop KubeJS | QShop FTB Quests / JEI（均可选） |
+| --- | --- | --- |
+| Forge 1.20.1 | 可选插件；[KubeJS 6 2001.6.5-build.14](https://modrinth.com/mod/kubejs/version/AhYGbfUn) 有历史真实 before/after 交易样本；Wiki 参考平台 | 历史 FTB Quests/Library/Teams 2001.4.22 / 2001.2.13 / 2001.3.1 任务/奖励注册；JEI 15.20.0.129 构建和回归 |
+| Fabric 1.20.1 | 可选插件；[KubeJS 6 2001.6.5-build.14](https://modrinth.com/mod/kubejs/version/scg4828e) 在 2.3.1 发布线实测旧脚本、界面报价与实际扣款、热重载、余额不足和取消。旧 2.3.0 JAR 没有此插件 | 同组 FTB 2001.4.22 / 2001.2.13 / 2001.3.1 实测扣款、领奖和离线资格；JEI 15.20.0.129 构建和回归 |
+| NeoForge 1.21.1 | 可选插件；[KubeJS 2101.7.2-build.374](https://modrinth.com/mod/kubejs/version/Fw7O9eLd) 有历史真实 before/after 交易样本，不等于验证整份 Wiki | 历史 FTB 2101.1.34 / 2101.1.35 / 2101.1.11 注册和离线资格实测；JEI 19.27.0.335 构建和回归 |
+| Fabric 1.21.1 | **不支持**：没有 QShop / QShopEvents 脚本绑定或 KubeJS 阶段适配 | [原生联合验收](fabric-1211-a3-receipt.md)：FTB 2101.1.41 / 2101.1.41 / 2101.1.12（Architectury 13.0.11）；JEI 19.76.1.484（MezzConfig 0.6.10） |
+| NeoForge 26.1.2 | 可选插件；[KubeJS 26.1.2-8.0.6](https://modrinth.com/mod/kubejs/version/FzLyIIBB) 有历史真实 before/after 交易样本，未逐项验证 Wiki 或所有依赖组合 | 历史 FTB 26.1.2.7 / 26.1.2.7 / 26.1.2.4 注册；JEI 29.54.0.123 构建和回归 |
+| Fabric 26.1.2 | **不支持**：没有 QShop KubeJS 插件或阶段适配 | [原生联合验收](fabric-2612-b3-receipt.md)：FTB 26.1.2.10 / 26.1.2.12 / 26.1.2.5；JEI 29.54.0.123（MezzConfig 0.6.10） |
+
+FTB 版本顺序均为 Quests / Library / Teams。KubeJS 发布者的列表按 Minecraft 与 Fabric 筛选未找到这两个现代 Fabric 目标；独立地，QShop 的两个 JAR 也没有脚本插件。不安装 KubeJS 不影响普通商店、命令、JSON、交易或 FTB/JEI；受保护交易仍需要有效资格。JEI 展示目录或打开预览，不代替交易。Jade 是相关附属方块的可选 HUD，不是 QShop 本体依赖。两个 NeoForge 目标的脚本版本与测试边界分别列出，不暗示整份 Wiki 都经过实测。
+
+当前 2.3.2 验证包括六平台本地构建与 JAR 内容检查。以下历史记录和 F8 阶段的 Fabric 1.21.1 实机验收不冒充 2.3.2 六客户端全量验收。
+
+## 历史多版本核对记录
+
+以下保留各里程碑当时的版本、证据和测试边界，不是当前安装说明。
+
 > 开发主线和四目标 CI 的用法见 [多版本开发手册](qshop-development.md)。以下历史验收继续按各自的提交和范围解读。
 
 > 本文记录 P2/P3 历史验证证据，不是发布声明。下面的 Fabric Alpha 数据属于 2.2.0-alpha.1；当前 Fabric 1.20.1 与其他目标均为 2.3.0 正式候选，见[发布准备](qshop-release-preparation.md)。NeoForge 26.4 仅列候选。
@@ -74,7 +106,3 @@
 - `forge120` / `neo121` / `neo126`：如回归，只在试验分支回退相应变更，保留旧平台路径及既有 `v2.2.0-*` 标签和制品。回到 [P0 精确发行基线](qshop-p0-baseline-manifest.json)或已通过的 `a9fddbef` 试验基线（按维护者批准的用途）。不得强推、迁移标签、删用户存档、互换加载器制品或用某目标的存档去别的加载器验证。
 - `fabric120`：在未发布时停用本地候选/校验行即可，不改三条既有路径。保留隔离 Fabric 钱包与世界快照供复查；不把 `qshop_wallets.dat` 灌进 Forge/NeoForge，不降级或覆盖已经运行后生成的存档。尚无外部 Fabric 行为承诺。
 - NeoForge 26.4：目前无 QShop 代码、制品或标签可回退。若将来候选失败，停在隔离试验并记录失败依赖/步骤；不扩写其他支持目标或改变旧版公开制品。
-
-## Fabric 1.20.1: post-2.3.0 development candidate
-
-The earlier milestone rows above describe their original tested binaries; the already published 2.3.0 file is unchanged. For current optional Fabric integrations see [KubeJS scripts and reproducible tests](qshop-fabric-kubejs.md) and [FTB Quests, stages and Requester guards](qshop-fabric-quest-integrations.md). Ordinary QShop startup does not require either provider.
