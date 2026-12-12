@@ -19,16 +19,39 @@ public class QButton extends Button {
      */
     private static final int TEXT_VISUAL_CENTER_OFFSET = 1;
 
+    private boolean confirmation;
+    private boolean useConfirmationSprites;
+
+    static QButton tradeConfirmation(int x, int y, int w, int h, Component message, OnPress onPress) {
+        QButton button = new QButton(x, y, w, h, message, onPress);
+        button.confirmation = true;
+        button.useConfirmationSprites = ShopTextures.hasTradeConfirmationSprites();
+        return button;
+    }
+
     public QButton(int x, int y, int w, int h, Component message, OnPress onPress) {
         super(x, y, w, h, message, onPress, DEFAULT_NARRATION);
     }
 
     @Override
     protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        ShopTextures.button(g, getX(), getY(), width, height, isHovered(), active);
+        boolean highlight = isHovered() || (confirmation && isFocused());
+        if (active && useConfirmationSprites) {
+            ShopTextures.tradeConfirmation(g, getX(), getY(), width, height, highlight);
+        } else {
+            ShopTextures.button(g, getX(), getY(), width, height, highlight, active);
+        }
         var font = Minecraft.getInstance().font;
         String label = font.plainSubstrByWidth(getMessage().getString(), Math.max(0, width - 6));
         int color = active ? 0xFFFFFFFF : 0xFF9A9A9A;
+        if (confirmation && active && !useConfirmationSprites) {
+            // Legacy packs retain their exact normal/hover art. Use weight only if it still fits.
+            Component bold = Component.literal(label).withStyle(style -> style.withBold(true));
+            if (font.width(bold) <= width - 6) {
+                g.centeredText(font, bold, getX() + width / 2, getY() + textTop(font.lineHeight), color);
+                return;
+            }
+        }
         g.centeredText(font, label, getX() + width / 2,
                 getY() + textTop(font.lineHeight), color);
     }

@@ -1,6 +1,7 @@
 package com.qshop.client;
 
 import com.qshop.client.layout.EntryGridLayout;
+import com.qshop.client.layout.ShopPresentation;
 
 import com.qshop.api.CurrencyMath;
 import com.qshop.net.jei.StableEntryRef;
@@ -817,7 +818,10 @@ public class ShopScreen extends QShopScreen {
         // 交易窗口和它自己的控件位于同一个显式浮层。
         if (tradeIndex >= 0) {
             g.pose().pushPose();
-            g.pose().translate(0, 0, TRADE_LAYER_Z);
+            g.pose().translate(0, 0, TRADE_LAYER_Z - 1.0f);
+            drawTradeScrim(g);
+            g.flush();
+            g.pose().translate(0, 0, 1.0f);
             drawTradePanel(g, mouseX, mouseY);
             renderWidgets(g, mouseX, mouseY, partialTick, true);
             g.flush();
@@ -1165,7 +1169,8 @@ public class ShopScreen extends QShopScreen {
             boolean hover = tabInteractive && mouseX >= x + 3 && mouseX <= x + 3 + tabBtnW
                     && mouseY >= Math.max(ty, ty0) && mouseY <= Math.min(ty + TAB_H, endY);
             ShopTextures.tabButton(g, x + 3, ty, tabBtnW, sel, hover, !t.requirementsMet);
-            if (!t.icon.isEmpty()) {
+            boolean iconVisible = !t.icon.isEmpty();
+            if (iconVisible) {
                 g.renderItem(t.icon, x + 3 + (tabBtnW - 16) / 2, ty + 1);
             }
             // 名称限制在按钮内部,避免压到下一项(支持 § 颜色代码)
@@ -1174,7 +1179,7 @@ public class ShopScreen extends QShopScreen {
             Component n = ClientText.clip(QText.name(name, "qshop.shop." + data.shopId, data.shopId),
                     this.font, (int) ((tabBtnW - 4) / textScale));
             float nx = x + 3 + (tabBtnW - this.font.width(n) * textScale) / 2f;
-            float ny = ty + 17;
+            float ny = ty + ShopPresentation.tabTextTop(iconVisible, TAB_H, this.font.lineHeight, textScale);
             g.pose().pushPose();
             g.pose().translate(nx, ny, 0);
             g.pose().scale(textScale, textScale, 1.0f);
@@ -2903,7 +2908,7 @@ public class ShopScreen extends QShopScreen {
         int actionW = 84;
         int actX = tradeActionRowX();
         int actY = tradeActionRowY();
-        tradeConfirmButton = new QButton(actX, actY, actionW, 16,
+        tradeConfirmButton = QButton.tradeConfirmation(actX, actY, actionW, 16,
                 Component.translatable("qshop.gui.trade"), b -> confirmTrade());
         tradeConfirmButton.active = tradeMaxUnits > 0;
         addTradeWidget(tradeConfirmButton);
@@ -3252,6 +3257,14 @@ public class ShopScreen extends QShopScreen {
      * 统一交易悬浮窗(200×174):全部单物品、多物品、多货币、混合、货币兑换与指令交易均共用同一套界面
      * (顶部图标+标题+类型、中部上得下付垂直居中、原生 1.0x 清晰字体、白字限购/数量/滑块)。
      */
+    // Cover only the two shop surfaces, using their live F8 origins, not the world behind them.
+    private void drawTradeScrim(GuiGraphics g) {
+        int px = panelX(), py = panelY();
+        int tx = tabBarX(), ty = tabBarY();
+        g.fill(px, py, px + panelWidth(), py + GUI_H, ShopPresentation.SCRIM);
+        g.fill(tx, ty, tx + TAB_BAR_W, ty + GUI_H, ShopPresentation.SCRIM);
+    }
+
     private void drawTradePanel(GuiGraphics g, int mouseX, int mouseY) {
         popupIconHits.clear();
         chartHoverTooltip = null;
@@ -3300,20 +3313,21 @@ public class ShopScreen extends QShopScreen {
         // 计算"获得"+"支付"总高度并在 62px 区域内垂直居中
         int contentX = tradeContentX();
         int contentY = tradeContentY();
+        Component receiveLabel = Component.translatable("qshop.gui.receive_section");
+        Component payLabel = Component.translatable("qshop.gui.pay_section");
+        var columns = ShopPresentation.columns(pw - 20, font.width(receiveLabel), font.width(payLabel));
         int rewH = measurePopupSideHeight(e.rewardItems, e.rewardCurrencies, hasCommands, pureCommandReward);
         int payH = measurePopupSideHeight(e.payItems, e.payCurrencies, false, false);
         int gap = (rewH + payH <= 54) ? 6 : 4;
         int startY = contentY + Math.max(0, (62 - (rewH + gap + payH)) / 2);
 
         // 上方:玩家获得(Receive) —— 与 2×1 格子"上得下付"一致
-        drawPopupSideSection(g, e, false, contentX, startY, pw - 20,
-                Component.translatable("qshop.gui.receive_section"),
+        drawPopupSideSection(g, e, false, contentX, startY, columns, receiveLabel,
                 e.rewardItems, e.rewardCurrencies, hasCommands, e.commands.size(), pureCommandReward,
                 units, mouseX, mouseY);
 
         // 下方:玩家提供(Pay)
-        drawPopupSideSection(g, e, true, contentX, startY + rewH + gap, pw - 20,
-                Component.translatable("qshop.gui.pay_section"),
+        drawPopupSideSection(g, e, true, contentX, startY + rewH + gap, columns, payLabel,
                 e.payItems, e.payCurrencies, false, 0, false,
                 units, mouseX, mouseY);
 
@@ -3602,15 +3616,15 @@ public class ShopScreen extends QShopScreen {
 
     /** 绘制统一交易窗中的一侧(原生 1.0x 清晰字体,无槽位底框),返回实际占用高度。 */
     private int drawPopupSideSection(GuiGraphics g, ClientShopEntry e, boolean isPaySide,
-                                     int x, int y, int w, Component label,
+                                     int x, int y, ShopPresentation.Columns columns, Component label,
                                      List<ItemStack> items, List<CurrencyAmount> currencies,
                                      boolean hasCommands, int commandCount, boolean pureCommandReward,
                                      int units, int mouseX, int mouseY) {
-        int contentX = x + 32;
-        int contentW = Math.max(20, w - 32);
+        int contentX = x + columns.inset();
+        int contentW = columns.contentWidth();
 
         if (pureCommandReward) {
-            g.drawString(this.font, ClientText.clip(label, this.font, 30), x, y + 5, 0xCCCCCC);
+            g.drawString(this.font, ClientText.clip(label, this.font, columns.labelWidth()), x, y + 5, 0xCCCCCC);
             ItemStack cmdIcon = new ItemStack(net.minecraft.world.item.Items.COMMAND_BLOCK);
             g.renderItem(cmdIcon, contentX + 1, y + 1);
             if (units > 1) {
@@ -3633,11 +3647,11 @@ public class ShopScreen extends QShopScreen {
 
         boolean hasItems = !items.isEmpty();
         int labelY = hasItems ? y + 5 : y + 1;
-        g.drawString(this.font, ClientText.clip(label, this.font, 30), x, labelY, 0xCCCCCC);
+        g.drawString(this.font, ClientText.clip(label, this.font, columns.labelWidth()), x, labelY, 0xCCCCCC);
 
         if (hasItems) {
-            int maxShow = Math.min(6, items.size());
-            int pitch = 20;
+            int maxShow = Math.min(ShopPresentation.MAX_ITEMS, items.size());
+            int pitch = ShopPresentation.ITEM_PITCH;
             for (int i = 0; i < maxShow; i++) {
                 ItemStack s = items.get(i);
                 int sx = contentX + i * pitch;

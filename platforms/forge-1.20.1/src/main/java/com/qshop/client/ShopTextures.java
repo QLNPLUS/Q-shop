@@ -1,5 +1,6 @@
 package com.qshop.client;
 
+import com.qshop.client.layout.ShopPresentation;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -47,6 +48,8 @@ public final class ShopTextures {
     private static final ResourceLocation BTN = rl("button");
     private static final ResourceLocation BTN_HOVER = rl("button_hover");
     private static final ResourceLocation BTN_DISABLED = rl("button_disabled");
+    private static final ResourceLocation BTN_CONFIRM = rl("button_confirm");
+    private static final ResourceLocation BTN_CONFIRM_HOVER = rl("button_confirm_hover");
     private static final ResourceLocation INPUT = rl("input");
     private static final ResourceLocation INPUT_FOCUS = rl("input_focus");
     private static final ResourceLocation TRACK = rl("track");
@@ -350,6 +353,19 @@ public final class ShopTextures {
 
     /** 按钮九宫格边距(保留更多两侧渐变/描边) */
     private static final int BTN_BORDER = 4;
+
+    // Check once when the popup opens, not on every frame. Optional pair: 60x16, same hit mask.
+    static boolean hasTradeConfirmationSprites() {
+        var resources = Minecraft.getInstance().getResourceManager();
+        return ShopPresentation.hasConfirmationPair(
+                resources.getResource(BTN).map(r -> r.sourcePackId()).orElse(null),
+                resources.getResource(BTN_CONFIRM).map(r -> r.sourcePackId()).orElse(null),
+                resources.getResource(BTN_CONFIRM_HOVER).map(r -> r.sourcePackId()).orElse(null));
+    }
+
+    static void tradeConfirmation(GuiGraphics g, int x, int y, int w, int h, boolean hover) {
+        blit9(g, hover ? BTN_CONFIRM_HOVER : BTN_CONFIRM, x, y, w, h, 60, 16, BTN_BORDER);
+    }
 
     public static void button(GuiGraphics g, int x, int y, int w, int h, boolean hover, boolean enabled) {
         ResourceLocation tex = enabled ? (hover ? BTN_HOVER : BTN) : BTN_DISABLED;
