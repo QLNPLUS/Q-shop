@@ -1,5 +1,8 @@
 # QShop —— Forge 1.20.1 服务器商店模组
 
+> **[Downloads by Minecraft version & loader / 各平台正式版下载](RELEASES.md)** · CurseForge · SHA-256
+> The documentation below describes an older branch. / 下文对应历史分支，最新版本请看上方索引。
+
 一个灵活的多功能商店模组:交易 GUI、多种非物品货币、购买/出售/以物换物、游戏内编辑、
 多商店(id / uuid)、KubeJS 集成、全服/个人限购、购买后执行指令。
 
