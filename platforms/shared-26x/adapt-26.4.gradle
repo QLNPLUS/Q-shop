@@ -9,11 +9,12 @@ def rules = [
 ]
 def templates = rules.collectEntries { name ->
     File template = inputs26x.remove(name)
-    if (template == null || !template.exists()) throw new GradleException("Missing 26.4 source: " + name)
+    if (template == null) throw new GradleException("Missing 26.4 source: " + name)
     [(name): template]
 }
 def generated = layout.buildDirectory.dir('generated/sources/qshop26_4')
 def frameSources = tasks.register('qshopFrameSources') {
+    dependsOn tasks.named('qshopSdlSources')
     inputs.files(templates.values())
     inputs.property('qshopFrameNames', rules)
     inputs.file(file('../shared-26x/adapt-26.4.gradle'))

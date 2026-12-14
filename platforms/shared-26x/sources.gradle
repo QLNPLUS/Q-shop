@@ -42,8 +42,11 @@ if (minecraft_version != '26.2') {
 append(new File(shared, minecraft_version))
 append(new File(shared, loader + '-' + minecraft_version))
 append(projectDir)
-if (minecraft_version == '26.4') {
+if (minecraft_version != '26.2') {
     ext.inputs26x = selected
+    apply from: '../shared-26x/adapt-sdl.gradle'
+}
+if (minecraft_version == '26.4') {
     apply from: '../shared-26x/adapt-26.4.gradle'
 }
 sourceSets.main.java {

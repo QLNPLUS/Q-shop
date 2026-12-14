@@ -23,3 +23,30 @@ def checks = tasks.register('qshopPlatformChecks', JavaExec) {
     args archive.get().asFile.absolutePath, projectDir.name.split('-')[0], minecraft_version, project.version
 }
 tasks.named('check') { dependsOn checks }
+
+// Check actual compile inputs, after SDL and (26.4) render ABI generation.
+// A raw comparison on a newly added widget must not silently bypass the adapter.
+if (minecraft_version != '26.2') {
+    def effectiveSources = tasks.named('compileJava', JavaCompile)
+    def nativeChecks = tasks.register('qshopNativeInputChecks') {
+        group = 'verification'
+        dependsOn effectiveSources
+        doLast {
+            def rawInput = ~/\b(?:button|keyCode|mouseButton|modifiers|scanCode|event\.(?:button|key|keycode|input)\(\))\s*(?:==|!=|&)\s*\d+\b|\bGLFW_/
+            def gui = effectiveSources.get().source.files.findAll {
+                String path = it.path.replace('\\', '/')
+                path.contains('/com/qshop/client/') || path.contains('/com/qshop/compat/jei/')
+            }
+            if (!gui.any { it.name == 'ShopScreen.java' }) throw new GradleException("Missing shop input")
+            gui.each { src ->
+                src.eachLine('UTF-8') { line, number ->
+                    if (line =~ rawInput) {
+                        throw new GradleException("Raw input comparison: " + src.name + ':' + number)
+                    }
+                }
+            }
+            println("QSHOP_NATIVE_INPUT_OK " + gui.size() + " GUI/JEI files")
+        }
+    }
+    tasks.named('check') { dependsOn nativeChecks }
+}

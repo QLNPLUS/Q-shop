@@ -45,6 +45,15 @@ same-loader, same-game JAR from `build/libs/` to the two matching addon projects
   loader adapters and resolves an explicit precedence order for overrides.
   `both` and loader-specific overrides apply first; `since-26.3`, exact-game
   and exact-loader/game overrides are selected only where necessary.
+- `adapt-sdl.gradle` applies only to 26.3 and 26.4. It translates 29
+  comparisons in seven GUI source files to the target's own `InputConstants`
+  before frame adaptation. Mouse events retain the native button: left/right
+  are 0/1 on 26.2 and 1/3 on SDL; middle remains 2. The keyboard's first
+  field is the physical key for comparisons. Preserve the secondary field
+  when forwarding events. Escape is 256 vs 41; V is 86 vs 25.
+  `check` validates the adapter footprint and scans effective GUI and JEI
+  compile inputs for legacy numeric input comparisons. The 26.2 JARs are
+  byte-identical to the pre-SDL-fix baseline `9a1532ce`.
 - `adapt-26.4.gradle` adapts the named GUI frame and command registration
   signatures without editing checked-in 26.2/26.3 sources. Always test
   a dedicated server, since unsupported Brigadier arguments, permissions
