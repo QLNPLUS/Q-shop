@@ -3,3 +3,10 @@
 .github/scripts/qshop-release-origin.py text eol=lf
 .github/scripts/qshop-release-verify-ci.sh text eol=lf
 .github/workflows/curseforge-publish.yml text eol=lf
+
+# Keep the new loader manifests and access flags byte-stable on Windows checkout.
+platforms/*-26.[234]/src/main/resources/pack.mcmeta text eol=lf
+platforms/fabric-26.[234]/src/main/resources/qshop.classtweaker text eol=lf
+platforms/fabric-26.[234]/src/main/resources/fabric.mod.json text eol=lf
+platforms/neoforge-26.[234]/src/main/resources/META-INF/accesstransformer.cfg text eol=lf
+platforms/neoforge-26.[234]/src/main/resources/META-INF/neoforge.mods.toml text eol=lf
