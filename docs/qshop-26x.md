@@ -1,6 +1,6 @@
-# QShop 26.2, 26.3 and 26.4 development targets
+# QShop 26.2, 26.3 and 26.4 Beta targets
 
-This is the 2.3.3-dev.1 development line, not a published release. Its base is
+This is the 2.3.3-beta.1 line for six new targets. Its base is
 `f1b9543`, including the separate fitting/scrolling F8 positions and the later
 trade dialog and label work. Use a new world per loader and Minecraft version.
 Never use an existing player's game directory for smoke tests.
@@ -52,7 +52,7 @@ same-loader, same-game JAR from `build/libs/` to the two matching addon projects
   field is the physical key for comparisons. Preserve the secondary field
   when forwarding events. Escape is 256 vs 41; V is 86 vs 25.
   `check` validates the adapter footprint and scans effective GUI and JEI
-  compile inputs for legacy numeric input comparisons. The 26.2 JARs are
+  compile inputs for legacy numeric input comparisons. The 26.2 development JARs were
   byte-identical to the pre-SDL-fix baseline `9a1532ce`.
 - `adapt-26.4.gradle` adapts the named GUI frame and command registration
   signatures without editing checked-in 26.2/26.3 sources. Always test
@@ -73,8 +73,9 @@ insufficient balance, absent requirements providers and same-world restart.
 For NeoForge the probe also saved through native player storage before
 offline operations. The probe is external to all generated mod JARs.
 
-These tests do not establish interactive GUI behavior, an actual networked
-player login or JEI compatibility. Before any release independently test a
-real client, F8 in both layouts, numeric editing, scaled hover, tooltips,
-command permissions, the matching addons and optional JEI. In particular
-26.4 NeoForge is still a beta loader.
+Separate integrated client/server tests covered all six targets in English
+and 26.4 Fabric in Simplified Chinese with the matching Sell Box and
+Requester development builds. They exercised trades, addon menus and
+input. These are not exhaustive F8, GUI scaling or optional JEI tests.
+Do not pair NeoForge 26.4.0.31-beta with Jade 26.4.1: we observed Jade
+fail at startup in this combination. Neither addon is required for QShop.
