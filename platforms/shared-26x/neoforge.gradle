@@ -1,0 +1,110 @@
+version = mod_version
+group = mod_group_id
+base { archivesName = "${mod_id}-neoforge-${minecraft_version}" }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+def qshopSharedResources = file('../../common/src/main/resources')
+
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+    srcDir qshopSharedResources
+}
+
+apply from: '../../common/gradle/qshop-resource-policy.gradle'
+
+neoForge {
+    version = neo_version
+    accessTransformers.from(file('src/main/resources/META-INF/accesstransformer.cfg'))
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+        data {
+            clientData()
+            programArguments.addAll '--mod', mod_id, '--all',
+                    '--output', file('src/generated/resources/').absolutePath,
+                    '--existing', file('src/main/resources/').absolutePath,
+                    '--existing', qshopSharedResources.absolutePath
+        }
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = "qshopJeiUpstream"
+        url = uri(findProperty("qshopJeiLocalRepo") ?: "https://maven.blamejared.com/")
+        content { includeGroup "mezz.jei"; includeGroup "net.mezzdev.config" }
+    }
+    maven { name = 'NeoForge'; url = 'https://maven.neoforged.net/releases/' }
+}
+
+dependencies {
+    ['common', 'neoforge'].each { variant ->
+        compileOnly("mezz.jei:jei-${minecraft_version}-${variant}-api:${jei_version}") { transitive = false }
+    }
+}
+
+tasks.named('processResources').configure {
+    def replaceProperties = [
+            minecraft_version: minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version: neo_version,
+            neo_version_range: neo_version_range,
+            loader_version_range: loader_version_range,
+            mod_id: mod_id,
+            mod_name: mod_name,
+            mod_license: mod_license,
+            mod_version: mod_version,
+            mod_authors: mod_authors,
+            mod_description: mod_description,
+    ]
+    inputs.properties replaceProperties
+    filesMatching('META-INF/neoforge.mods.toml') { expand replaceProperties }
+}
+
+jar {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    archiveFileName = "${mod_id}-neoforge-${minecraft_version}-${mod_version}.jar"
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.version,
+                'Implementation-Vendor'   : mod_authors,
+        ])
+    }
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) { from components.java }
+    }
+    repositories {
+        maven { url = layout.buildDirectory.dir('repo') }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+apply from: '../shared-26x/sources.gradle'

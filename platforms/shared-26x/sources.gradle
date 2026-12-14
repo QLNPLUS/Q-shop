@@ -1,0 +1,58 @@
+// Select one implementation per path; a narrower adapter replaces a broader one.
+// The 26.4 frame ABI is applied separately; no mutation of legacy source trees.
+def fabric = projectDir.name.startsWith('fabric-')
+def loader = fabric ? 'fabric' : 'neoforge'
+def selected = [:]
+def append = { File base, Collection allow = null ->
+    def root = new File(base, 'src/main/java/com/qshop')
+    if (!root.isDirectory()) return
+    if (allow == null) {
+        fileTree(root).matching { include '**/*.java'; exclude 'ftb/**' }.visit { entry ->
+            if (!entry.directory) selected[entry.relativePath.pathString] = entry.file
+        }
+    } else {
+        allow.each { name ->
+            def source = new File(root, name)
+            if (!source.isFile()) throw new GradleException("Missing adapter input: ${source}")
+            selected[name] = source
+        }
+    }
+}
+def neo = file('../neoforge-26.1.2')
+def vanilla = file('../fabric-26.1.2')
+if (fabric) {
+    def list = { String path -> new File(vanilla, path).readLines('UTF-8').findAll { it && !it.startsWith('#') } }
+    append(file('../fabric-1.21.1'), list('fabric121-shared-sources.txt'))
+    append(neo, list('neo26-native-sources.txt'))
+    append(vanilla)
+} else {
+    append(neo)
+    selected.keySet().removeAll { it.startsWith('kubejs/') }
+    // Java-only callbacks, not the optional scripting plugin.
+    append(vanilla, ['kubejs/QShopTradeEvents.java', 'kubejs/QShopCurrencyEvents.java',
+                     'client/FilteringEditBox.java', 'client/FilteringQEditBox.java'])
+}
+def shared = file('../shared-26x')
+append(new File(shared, 'both'))
+append(new File(shared, loader))
+if (minecraft_version != '26.2') {
+    append(new File(shared, 'since-26.3'))
+    append(new File(shared, loader + '-since-26.3'))
+}
+append(new File(shared, minecraft_version))
+append(new File(shared, loader + '-' + minecraft_version))
+append(projectDir)
+if (minecraft_version == '26.4') {
+    ext.inputs26x = selected
+    apply from: '../shared-26x/adapt-26.4.gradle'
+}
+sourceSets.main.java {
+    srcDir '../../common/src/main/java'
+    srcDir '../../common/src/platformCompat/java'
+    if (minecraft_version == '26.4') exclude 'com/qshop/cmd/RequesterVisibilityCommands.java'
+}
+tasks.named('compileJava') {
+    source selected.values().toList()
+    options.compilerArgs.addAll(['-Xmaxerrs', '500'])
+}
+apply from: '../shared-26x/verification.gradle'

@@ -1,0 +1,25 @@
+// Standalone checks never import a loader and are never part of the shipped mod.
+def classesDir = layout.buildDirectory.dir('verification/core17')
+def compileChecks = tasks.register('compileQshopCoreChecks', JavaCompile) {
+    source fileTree('../../common/src/main/java')
+    source fileTree('../../common/src/test/java')
+    source fileTree('../shared-26x/verify')
+    classpath = files()
+    destinationDirectory.set(classesDir)
+    options.encoding = 'UTF-8'
+    options.release.set(17)
+    javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) })
+}
+def archive = tasks.named('jar').flatMap { it.archiveFile }
+def checks = tasks.register('qshopPlatformChecks', JavaExec) {
+    group = 'verification'
+    description = 'Run the Java 17 core tests and verify the loader-specific QShop archive.'
+    dependsOn compileChecks, tasks.named('jar')
+    inputs.file(archive)
+    classpath = files(classesDir)
+    mainClass = 'com.qshop.verification.Platform26Checks'
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+    enableAssertions = true
+    args archive.get().asFile.absolutePath, projectDir.name.split('-')[0], minecraft_version, project.version
+}
+tasks.named('check') { dependsOn checks }

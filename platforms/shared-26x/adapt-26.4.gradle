@@ -1,0 +1,81 @@
+// 26.4 passes frame state through GuiGraphicsExtractor. Keep business logic and
+// layout in one source tree. Only the named 26.4 vanilla ABI seams are adapted.
+def rules = [
+    'client/MultilineTextBox.java', 'client/QButton.java', 'client/QCheckbox.java',
+    'client/QEditBox.java', 'client/QIconButton.java', 'client/QSlider.java',
+    'client/QShopScreen.java', 'client/ShopEditDialog.java', 'client/ShopScreen.java',
+    'client/ItemNbtScreen.java', 'client/ShopTextures.java', 'client/QShopScreenInput.java',
+    'client/ItemPickerScreen.java', 'cmd/QShopCommands.java', 'client/QShopSoundEffects.java'
+]
+def templates = rules.collectEntries { name ->
+    File template = inputs26x.remove(name)
+    if (template == null || !template.exists()) throw new GradleException("Missing 26.4 source: " + name)
+    [(name): template]
+}
+def generated = layout.buildDirectory.dir('generated/sources/qshop26_4')
+def frameSources = tasks.register('qshopFrameSources') {
+    inputs.files(templates.values())
+    inputs.property('qshopFrameNames', rules)
+    inputs.file(file('../shared-26x/adapt-26.4.gradle'))
+    outputs.dir(generated)
+    doLast {
+        def base = generated.get().dir('com/qshop').asFile
+        templates.each { path, src ->
+            def input = src.getText('UTF-8')
+            def code = input.replace('Mth.clamp(', 'Math.clamp(')
+            code = code.replace('import net.minecraft.client.renderer.RenderPipelines;',
+                    'import net.minecraft.client.gui.GuiPipeline;')
+                    .replace('RenderPipelines.GUI_TEXTURED', 'GuiPipeline.TEXTURED')
+                    .replace('new KeyEvent(keyCode, scanCode, 0)', 'NativeKeys.event(keyCode, scanCode, 0)')
+                    .replace('Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)',
+                             'Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))')
+                    .replace('SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F)',
+                             'SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK)')
+                    .replace('SimpleSoundInstance.forUI(QShopMod.TRADE_SUCCESS_SOUND.get(), 1.0F)',
+                             'SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(QShopMod.TRADE_SUCCESS_SOUND.get()))')
+                    .replace('SimpleSoundInstance.forUI(QShopMod.TRADE_SUCCESS_SOUND, 1.0F)',
+                             'SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(QShopMod.TRADE_SUCCESS_SOUND))')
+            // Raw Brigadier primitives are not SerializableArgument instances on 26.4.
+            if (path.startsWith('cmd/')) {
+                ['String': 'String', 'Integer': 'Integer', 'Double': 'Double', 'Bool': 'Boolean'].each { oldName, newName ->
+                    def raw = oldName + 'ArgumentType'
+                    def mapped = newName + 'Argument'
+                    code = code.replace('import com.mojang.brigadier.arguments.' + raw + ';',
+                                        'import net.minecraft.commands.arguments.' + mapped + ';')
+                               .replace(raw + '.', mapped + '.')
+                }
+            }
+            // Only override signatures are changed. QShop's internal render methods
+            // continue to accept logical (scaled) mouse coordinates and partial ticks.
+            code = code.replace('void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {',
+                    '''void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();''')
+            for (String method : ['extractContents', 'extractWidgetRenderState']) {
+                code = code.replace('void ' + method + '(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {',
+                        'void ' + method + '''(GuiGraphicsExtractor g) {
+        int mouseX = FrameInput.local(g.mouseX(), g.guiWidth());
+        int mouseY = FrameInput.local(g.mouseY(), g.guiHeight());
+        float partialTick = g.partialTicks();''')
+            }
+            code = code.replace('super.extractRenderState(graphics, mouseX, mouseY, partialTick);', 'super.extractRenderState(graphics);')
+                    .replace('super.extractWidgetRenderState(g, mouseX, mouseY, partialTick);', 'super.extractWidgetRenderState(g);')
+                    .replace('widget.extractRenderState(g, modalOpen ? -1000 : mouseX, modalOpen ? -1000 : mouseY, partialTick);',
+                             'FrameInput.extract(widget, g, modalOpen);')
+                    .replace('sw.widget().extractRenderState(g, effMouseX, effMouseY, partialTick);',
+                             'FrameInput.extract(sw.widget(), g, !inView);')
+                    .replace('.extractRenderState(g, mouseX, mouseY, partialTick);', '.extractRenderState(g);')
+                    .replace('modalKeyBox.visible', 'modalKeyBox.isVisible()')
+                    .replace('modalValueBox.visible', 'modalValueBox.isVisible()')
+                    .replace('!selected && isHoveredOrFocused()', '!selected && (isMouseOver(mouseX, mouseY) || isFocused())')
+            if (path in ['client/QButton.java', 'client/QCheckbox.java', 'client/QIconButton.java']) {
+                code = code.replace('isHovered()', 'isMouseOver(mouseX, mouseY)')
+            }
+            if (code == input) throw new GradleException("26.4 adapter no longer matches " + path)
+            def out = new File(base, path)
+            out.parentFile.mkdirs()
+            out.setText(code, 'UTF-8')
+        }
+    }
+}
+tasks.named('compileJava') { dependsOn frameSources; source fileTree(generated) { rules.each { include "com/qshop/${it}" } } }
