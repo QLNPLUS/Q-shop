@@ -1,4 +1,25 @@
-# QShop · Releases / 正式版索引
+# QShop · Releases / 版本索引
+
+## [QShop 2.3.3-beta.1](https://github.com/QLNPLUS/Q-shop/releases/tag/v2.3.3-beta.1) | Beta / 测试版
+
+[Source / 源码](https://github.com/QLNPLUS/Q-shop/commit/4adc7740bc98364eac9f565850f96babbdef8db4) · [SHA256SUMS.txt](https://github.com/QLNPLUS/Q-shop/releases/download/v2.3.3-beta.1/SHA256SUMS.txt)
+
+Java 25, both sides. Fabric requires Fabric API. No KubeJS or FTB integration. Do not combine NeoForge 26.4.0.31-beta and Jade 26.4.1.
+
+Java 25，双端安装。Fabric 另需 Fabric API。不含 KubeJS 或 FTB 联动。请勿同时使用 NeoForge 26.4.0.31-beta 和 Jade 26.4.1。
+
+CurseForge file IDs confirm submission. Links work after approval. / 文件编号表示 CurseForge 已受理，链接在审核通过后可用。
+
+| Minecraft | Loader | CurseForge | SHA-256 |
+| --- | --- | --- | --- |
+| 26.2 | Fabric | [#10305863](https://www.curseforge.com/minecraft/mc-mods/q-shop/files/10305863) | `4a3bf9098e882f65618d32e1cc351eb7e305bbc7eb024b1f74f081c3e3f217ca` |
+| 26.2 | NeoForge | [#10305865](https://www.curseforge.com/minecraft/mc-mods/q-shop/files/10305865) | `8e789d07b73e29c65563834098fba3b48484a26b6f1ee1834e20999a502f049a` |
+| 26.3 | Fabric | [#10305867](https://www.curseforge.com/minecraft/mc-mods/q-shop/files/10305867) | `9c4e966b3a577b65ce861c6a9bab090c68bd0be60a01d952dd8739645bf2a8d2` |
+| 26.3 | NeoForge | [#10305871](https://www.curseforge.com/minecraft/mc-mods/q-shop/files/10305871) | `cf95e1fbc8d36ed251b2447076c0d509bd898053935fb0890853583222004297` |
+| 26.4 | Fabric | [#10305875](https://www.curseforge.com/minecraft/mc-mods/q-shop/files/10305875) | `b473f0855b390e3a03ebbefa0472a77296c3e18d1c01b8b4be849fa6e6cca8c8` |
+| 26.4 | NeoForge | [#10305876](https://www.curseforge.com/minecraft/mc-mods/q-shop/files/10305876) | `00e89511dfdc3656e496a3228a04247424cc8e98e391eb10334b4b900bda032a` |
+
+## Stable / 正式版
 
 Latest stable file per target, verified 2026-12-13 (UTC). / 按平台列出截至 2026-12-13（UTC）核验的最新正式版。
 
