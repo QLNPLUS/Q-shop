@@ -1,5 +1,6 @@
 package com.qshop.cmd;
 
+import com.qshop.compat.CobbleDollarsCompat;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -238,7 +239,9 @@ public final class QShopCommands {
         for (Currency c : CurrencyRegistry.all()) {
             Component line = Component.literal(" - ")
                     .append(c.displayNameComponent())
-                    .append(": " + CurrencyRegistry.format(wallet.getBalance(c.id)))
+                    .append(": ").append(CobbleDollarsCompat.owns(c.id) && !Double.isFinite(CobbleDollarsCompat.balance(player))
+                            ? Component.translatable("qshop.msg.cobbledollars_unavailable")
+                            : Component.literal(CurrencyRegistry.format(c.id, CurrencyService.INSTANCE.getBalance(player, c.id))))
                     .withStyle(style -> style.withColor(c.color));
             ctx.getSource().sendSuccess(() -> line, false);
         }
@@ -257,8 +260,15 @@ public final class QShopCommands {
             return 0;
         }
         if (give) {
-            CurrencyService.INSTANCE.deposit(player, currency, amount,
-                    CurrencyService.SOURCE_COMMAND, null, trigger);
+            if (CobbleDollarsCompat.owns(currency)) {
+                if (!CurrencyService.INSTANCE.creditCobbleDollars(player, amount, CurrencyService.SOURCE_COMMAND, null, trigger)) {
+                    ctx.getSource().sendFailure(Component.translatable("qshop.msg.cobbledollars_unavailable"));
+                    return 0;
+                }
+            } else {
+                CurrencyService.INSTANCE.deposit(player, currency, amount,
+                        CurrencyService.SOURCE_COMMAND, null, trigger);
+            }
             ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.currency_give",
                     player.getGameProfile().getName(), CurrencyRegistry.format(amount), CurrencyRegistry.displayNameComponent(currency)), true);
         } else {
@@ -270,7 +280,7 @@ public final class QShopCommands {
             ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.currency_take",
                     player.getGameProfile().getName(), CurrencyRegistry.format(amount), CurrencyRegistry.displayNameComponent(currency)), true);
         }
-        QShopNetwork.sendToPlayer(player, new SyncWalletPacket(wallet.snapshot()));
+        QShopNetwork.sendToPlayer(player, new SyncWalletPacket(CurrencyService.INSTANCE.snapshot(player)));
         return 1;
     }
 
@@ -282,11 +292,18 @@ public final class QShopCommands {
         if (wallet == null) {
             return 0;
         }
-        CurrencyService.INSTANCE.set(player, currency, amount,
-                CurrencyService.SOURCE_COMMAND, null, trigger);
+        if (CobbleDollarsCompat.owns(currency)) {
+            if (!CurrencyService.INSTANCE.setCobbleDollars(player, amount, CurrencyService.SOURCE_COMMAND, null, trigger)) {
+                ctx.getSource().sendFailure(Component.translatable("qshop.msg.cobbledollars_unavailable"));
+                return 0;
+            }
+        } else {
+            CurrencyService.INSTANCE.set(player, currency, amount,
+                    CurrencyService.SOURCE_COMMAND, null, trigger);
+        }
         ctx.getSource().sendSuccess(() -> Component.translatable("qshop.cmd.currency_set",
                 player.getGameProfile().getName(), CurrencyRegistry.displayNameComponent(currency), CurrencyRegistry.format(amount)), true);
-        QShopNetwork.sendToPlayer(player, new SyncWalletPacket(wallet.snapshot()));
+        QShopNetwork.sendToPlayer(player, new SyncWalletPacket(CurrencyService.INSTANCE.snapshot(player)));
         return 1;
     }
 

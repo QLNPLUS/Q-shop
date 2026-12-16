@@ -1221,9 +1221,11 @@ public class ShopScreen extends QShopScreen {
             String curName = cur.displayNameText();
             int balanceWidth = (int) ((TAB_BAR_W - 4) / 0.6f);
             // 悬停给完整面额，格子给紧凑面额(有 symbol 时显示 1$ 等缩写)；没有钩子时退回默认格式
-            Component full = CurrencyDisplays.format(cur, cur.id, v, false, 0, curName);
+            Component full = Double.isFinite(v)
+                    ? CurrencyDisplays.format(cur, cur.id, v, false, 0, curName)
+                    : Component.translatable("qshop.msg.cobbledollars_unavailable");
             Component clipped = ClientText.clip(
-                    CurrencyDisplays.format(cur, cur.id, v, true, balanceWidth - 2, curName),
+                    Double.isFinite(v) ? CurrencyDisplays.format(cur, cur.id, v, true, balanceWidth - 2, curName) : Component.literal("—"),
                     this.font, balanceWidth);
             float bw = this.font.width(clipped) * 0.6f;
             float bx = x + (TAB_BAR_W - bw) / 2f;

@@ -1,5 +1,7 @@
 package com.qshop;
 
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import com.qshop.compat.CobbleDollarsCompat;
 import com.qshop.api.CurrencyService;
 import com.qshop.cmd.QShopCommands;
 import com.qshop.config.QShopCommonConfig;
@@ -76,7 +78,7 @@ public final class ForgeEvents {
         if (event.getEntity() instanceof ServerPlayer sp) {
             IWallet wallet = WalletCapability.get(sp);
             if (wallet != null) {
-                QShopNetwork.sendToPlayer(sp, new SyncWalletPacket(wallet.snapshot()));
+                QShopNetwork.sendToPlayer(sp, new SyncWalletPacket(CurrencyService.INSTANCE.snapshot(sp)));
             }
         }
     }
@@ -86,7 +88,7 @@ public final class ForgeEvents {
         if (event.getEntity() instanceof ServerPlayer sp) {
             IWallet wallet = WalletCapability.get(sp);
             if (wallet != null) {
-                QShopNetwork.sendToPlayer(sp, new SyncWalletPacket(wallet.snapshot()));
+                QShopNetwork.sendToPlayer(sp, new SyncWalletPacket(CurrencyService.INSTANCE.snapshot(sp)));
             }
         }
     }
@@ -97,6 +99,12 @@ public final class ForgeEvents {
     public static void onServerStarting(ServerStartingEvent event) {
         marketTickCounter = 0;
         ShopManager.load(event.getServer());
+        CobbleDollarsCompat.initialize();
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        CobbleDollarsCompat.shutdown();
     }
 
     @SubscribeEvent
@@ -104,6 +112,7 @@ public final class ForgeEvents {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
+        CobbleDollarsCompat.flush(event.getServer());
         if (++marketTickCounter >= 100) {
             marketTickCounter = 0;
             DynamicPricingService.tickRandomMarkets(event.getServer());

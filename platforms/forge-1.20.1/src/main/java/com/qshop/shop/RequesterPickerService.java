@@ -1,5 +1,6 @@
 package com.qshop.shop;
 
+import com.qshop.compat.CobbleDollarsCompat;
 import com.qshop.api.CurrencyService;
 import com.qshop.api.QShopAddonApi.RequesterShop;
 import com.qshop.currency.CurrencyRegistry;
@@ -96,6 +97,7 @@ public final class RequesterPickerService {
                         || !RequesterOfferAccess.ownerRequirements(scope.server, scope.ownerId, scope.owner, entry)
                         || (scope.viewer != scope.owner && !RequesterOfferAccess.nativeRequirements(scope.viewer, entry))
                         || entry.isEmptyTrade() || !supported.test(entry)
+                        || !CobbleDollarsCompat.requesterEligible(scope.owner, entry)
                         || !withinBounds(entry) || !nativeStockVisible(scope, shop, entry)) continue;
                 if (firstOnly) return new OpenShopPacket(); // marker only; never transmitted
                 ClientShopEntry offer = ClientShopEntry.from(entry, ei, true, 0, 0);

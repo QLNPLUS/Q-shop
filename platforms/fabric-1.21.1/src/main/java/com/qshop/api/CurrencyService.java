@@ -1,5 +1,7 @@
 package com.qshop.api;
 
+import com.qshop.currency.CurrencyRegistry;
+import com.qshop.compat.CobbleDollarsCompat;
 import com.qshop.config.QShopCommonConfig;
 import com.qshop.kubejs.QShopCurrencyEvents;
 import com.qshop.net.QShopNetwork;
@@ -12,6 +14,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import javax.annotation.Nullable;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -51,6 +55,7 @@ public final class CurrencyService {
     }
 
     public double getBalance(ServerPlayer player, String currencyId) {
+        if (CobbleDollarsCompat.owns(currencyId)) return CobbleDollarsCompat.legacyBalance(player);
         IWallet wallet = onlineWallet(player, currencyId);
         return wallet == null ? 0D : wallet.getBalance(currencyId);
     }
@@ -58,6 +63,9 @@ public final class CurrencyService {
     public double getBalance(MinecraftServer server, UUID playerUuid, String currencyId) {
         validateServerAndUuid(server, playerUuid);
         if (invalid(currencyId)) return 0D;
+        if (CobbleDollarsCompat.owns(currencyId)) {
+            return getBalance(server.getPlayerList().getPlayer(playerUuid), currencyId);
+        }
         IWallet wallet = WalletSavedData.get(server).find(playerUuid);
         return wallet == null ? 0D : wallet.getBalance(currencyId);
     }
@@ -113,6 +121,10 @@ public final class CurrencyService {
     public double deposit(ServerPlayer player, String currencyId, double amount,
                           ResourceLocation source, @Nullable BlockPos sourcePos, boolean triggerEvent) {
         validateAmount(amount, "amount");
+        if (CobbleDollarsCompat.owns(currencyId)) {
+            var result = mutateExternal(player, amount, '+', source, sourcePos, triggerEvent);
+            return result.applied() ? result.after() : Double.NaN;
+        }
         IWallet wallet = onlineWallet(player, currencyId);
         return wallet == null ? 0D : credit(player, player.getUUID(), wallet, currencyId, amount,
                 source, sourcePos, triggerEvent);
@@ -134,6 +146,10 @@ public final class CurrencyService {
         validateServerAndUuid(server, playerUuid);
         if (invalid(currencyId)) return 0D;
         ServerPlayer online = server.getPlayerList().getPlayer(playerUuid);
+        if (CobbleDollarsCompat.owns(currencyId)) {
+            if (online == null) return Double.NaN;
+            return deposit(online, currencyId, amount, source, sourcePos, triggerEvent);
+        }
         IWallet wallet = walletForWrite(server, playerUuid, online, amount);
         return wallet == null ? 0D : credit(online, playerUuid, wallet, currencyId, amount,
                 source, sourcePos, triggerEvent);
@@ -151,6 +167,7 @@ public final class CurrencyService {
     public boolean withdraw(ServerPlayer player, String currencyId, double amount,
                             ResourceLocation source, @Nullable BlockPos sourcePos, boolean triggerEvent) {
         validateAmount(amount, "amount");
+        if (CobbleDollarsCompat.owns(currencyId)) return mutateExternal(player, amount, '-', source, sourcePos, triggerEvent).applied();
         IWallet wallet = onlineWallet(player, currencyId);
         return wallet != null && debit(player, player.getUUID(), wallet, currencyId, amount,
                 source, sourcePos, triggerEvent);
@@ -171,6 +188,10 @@ public final class CurrencyService {
         validateServerAndUuid(server, playerUuid);
         if (invalid(currencyId)) return false;
         ServerPlayer online = server.getPlayerList().getPlayer(playerUuid);
+        if (CobbleDollarsCompat.owns(currencyId)) {
+            if (online == null) return false;
+            return withdraw(online, currencyId, amount, source, sourcePos, triggerEvent);
+        }
         IWallet wallet = online == null ? WalletSavedData.get(server).find(playerUuid) : getWallet(server, playerUuid);
         return wallet != null && debit(online, playerUuid, wallet, currencyId, amount,
                 source, sourcePos, triggerEvent);
@@ -188,6 +209,7 @@ public final class CurrencyService {
     public double set(ServerPlayer player, String currencyId, double amount,
                       ResourceLocation source, @Nullable BlockPos sourcePos, boolean triggerEvent) {
         validateAmount(amount, "balance");
+        if (CobbleDollarsCompat.owns(currencyId)) return mutateExternal(player, amount, '=', source, sourcePos, triggerEvent).after();
         IWallet wallet = onlineWallet(player, currencyId);
         return wallet == null ? 0D : assign(player, player.getUUID(), wallet, currencyId, amount,
                 source, sourcePos, triggerEvent);
@@ -208,9 +230,62 @@ public final class CurrencyService {
         validateServerAndUuid(server, playerUuid);
         if (invalid(currencyId)) return 0D;
         ServerPlayer online = server.getPlayerList().getPlayer(playerUuid);
+        if (CobbleDollarsCompat.owns(currencyId)) {
+            if (online == null) return 0D;
+            return set(online, currencyId, amount, source, sourcePos, triggerEvent);
+        }
         IWallet wallet = walletForWrite(server, playerUuid, online, amount);
         return wallet == null ? 0D : assign(online, playerUuid, wallet, currencyId, amount,
                 source, sourcePos, triggerEvent);
+    }
+
+    public Map<String, Double> snapshot(ServerPlayer player) {
+        IWallet local = getWallet(player);
+        Map<String, Double> balances = local == null ? new LinkedHashMap<>() : local.snapshot();
+        balances.remove(CobbleDollarsCompat.ID);
+        if (CurrencyRegistry.get(CobbleDollarsCompat.ID) != null) {
+            balances.put(CobbleDollarsCompat.ID, CobbleDollarsCompat.balance(player));
+        }
+        return balances;
+    }
+
+    /** A definitive outcome for the built-in checkout without changing any existing addon signatures. */
+    public boolean creditCobbleDollars(ServerPlayer player, double amount, ResourceLocation source,
+                                      @Nullable BlockPos sourcePos, boolean triggerEvent) {
+        return mutateExternal(player, amount, '+', source, sourcePos, triggerEvent).applied();
+    }
+
+    public boolean setCobbleDollars(ServerPlayer player, double amount, ResourceLocation source,
+                                    @Nullable BlockPos sourcePos, boolean triggerEvent) {
+        return mutateExternal(player, amount, '=', source, sourcePos, triggerEvent).applied();
+    }
+
+    // Fabric stages inventory changes first; notify listeners only after the item transaction commits.
+    public CobbleDollarsCompat.Mutation stageCobbleDollarsCredit(ServerPlayer player, double amount,
+                                                                 ResourceLocation source, @Nullable BlockPos sourcePos) {
+        return mutateExternal(player, amount, '+', source, sourcePos, false);
+    }
+
+    public void publishCobbleDollarsCredit(ServerPlayer player, CobbleDollarsCompat.Mutation result,
+                                           ResourceLocation source, @Nullable BlockPos sourcePos) {
+        if (result != null && result.applied()) {
+            finish(player, player.getUUID(), getWallet(player), CobbleDollarsCompat.ID, result.before(),
+                    result.after(), source, sourcePos, true);
+        }
+    }
+
+    private CobbleDollarsCompat.Mutation mutateExternal(ServerPlayer player, double amount, char operation,
+                                                        ResourceLocation source, @Nullable BlockPos sourcePos,
+                                                        boolean triggerEvent) {
+        if (CurrencyRegistry.get(CobbleDollarsCompat.ID) == null) {
+            return new CobbleDollarsCompat.Mutation(false, 0D, 0D);
+        }
+        var result = CobbleDollarsCompat.change(player, amount, operation, source, triggerEvent);
+        if (result.applied() && triggerEvent) {
+            finish(player, player.getUUID(), getWallet(player), CobbleDollarsCompat.ID, result.before(), result.after(),
+                    source, sourcePos, true);
+        }
+        return result;
     }
 
     public void onPlayerJoin(ServerPlayer player) {
@@ -237,7 +312,7 @@ public final class CurrencyService {
     }
 
     private static void sendWallet(ServerPlayer player, IWallet wallet) {
-        QShopNetwork.sendToPlayer(player, new SyncWalletPacket(wallet.snapshot()));
+        QShopNetwork.sendToPlayer(player, new SyncWalletPacket(INSTANCE.snapshot(player)));
     }
 
     @Nullable
@@ -283,7 +358,7 @@ public final class CurrencyService {
     private static void finish(@Nullable ServerPlayer player, UUID uuid, IWallet wallet,
                                String currency, double before, double after, ResourceLocation source,
                                @Nullable BlockPos sourcePos, boolean emit) {
-        if (player != null) sendWallet(player, wallet);
+        if (player != null && !CobbleDollarsCompat.owns(currency)) sendWallet(player, wallet);
         if (!emit || Double.compare(before, after) == 0) return;
         ResourceLocation actualSource = source == null ? SOURCE_API : source;
         BlockPos actualPos = sourcePos == null ? null : sourcePos.immutable();

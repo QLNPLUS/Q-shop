@@ -58,3 +58,6 @@ tasks.named('jar') {
     from(rootProject.file('../../LICENSE'))
 }
 tasks.named('remapJar') { archiveClassifier = '' }
+
+// Compile the optional bridge only in CobbleDollars-supported target builds.
+sourceSets.main.java.srcDir('../../common/src/cobbleDollars/java')

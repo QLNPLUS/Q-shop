@@ -1,5 +1,6 @@
 package com.qshop.currency;
 
+import com.qshop.compat.CobbleDollarsCompat;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -28,6 +29,8 @@ public final class CurrencyRegistry {
     private static final Logger LOGGER = LogManager.getLogger("QShop");
 
     private static final Map<String, Currency> CURRENCIES = new LinkedHashMap<>();
+    private static final Currency NATIVE_COBBLE_DOLLARS = new Currency(CobbleDollarsCompat.ID, "CobbleDollars",
+            "qshop.currency.cobbledollars_native", 0x64CFF5, "", Currency.SymbolPosition.SUFFIX, false, 0);
 
     /** 配置文件的绝对路径(load 时记录,create 时写回) */
     private static Path FILE;
@@ -137,15 +140,25 @@ public final class CurrencyRegistry {
     }
 
     public static Currency get(String id) {
+        if (CobbleDollarsCompat.owns(id)) {
+            return CobbleDollarsCompat.available() && !hasCobbleDollarsCollision() ? NATIVE_COBBLE_DOLLARS : null;
+        }
         return id == null ? null : CURRENCIES.get(id);
     }
 
     public static List<Currency> all() {
-        return new ArrayList<>(CURRENCIES.values());
+        List<Currency> list = new ArrayList<>(CURRENCIES.values());
+        list.removeIf(currency -> CobbleDollarsCompat.owns(currency.id));
+        if (get(CobbleDollarsCompat.ID) != null) list.add(NATIVE_COBBLE_DOLLARS);
+        return list;
+    }
+
+    public static boolean hasCobbleDollarsCollision() {
+        return CURRENCIES.containsKey(CobbleDollarsCompat.ID);
     }
 
     public static String firstId() {
-        return CURRENCIES.isEmpty() ? null : CURRENCIES.keySet().iterator().next();
+        return CURRENCIES.keySet().stream().filter(id -> !CobbleDollarsCompat.owns(id)).findFirst().orElse(null);
     }
 
     /** 创建货币类型(重复 id 或非法颜色返回 false);成功后写回配置文件 */
@@ -156,7 +169,7 @@ public final class CurrencyRegistry {
     /** 创建货币类型(含可选符号与小数位);成功后写回配置文件 */
     public static boolean create(String id, String name, String colorHex, String symbol,
                                  Currency.SymbolPosition position, boolean symbolSpace, int decimals) {
-        if (id == null || id.isEmpty() || CURRENCIES.containsKey(id)) {
+        if (id == null || id.isEmpty() || CobbleDollarsCompat.owns(id) || CURRENCIES.containsKey(id)) {
             return false;
         }
         String color = colorHex == null || colorHex.isBlank() ? "#FFFFFF" : colorHex.trim();
@@ -185,7 +198,7 @@ public final class CurrencyRegistry {
     /** 更新已有货币的缩写/符号设置并写回配置文件 */
     public static boolean updateSymbol(String id, String symbol, Currency.SymbolPosition position, boolean symbolSpace) {
         Currency old = get(id);
-        if (old == null) {
+        if (old == null || CobbleDollarsCompat.owns(id)) {
             return false;
         }
         CURRENCIES.put(id, new Currency(old.id, old.displayName, old.nameKey, old.color,
@@ -199,7 +212,7 @@ public final class CurrencyRegistry {
     /** 更新已有货币允许的小数位数(0..4)并写回配置文件 */
     public static boolean updateDecimals(String id, int decimals) {
         Currency old = get(id);
-        if (old == null) {
+        if (old == null || CobbleDollarsCompat.owns(id)) {
             return false;
         }
         CURRENCIES.put(id, new Currency(old.id, old.displayName, old.nameKey, old.color,
@@ -212,6 +225,7 @@ public final class CurrencyRegistry {
 
     /** 查询指定货币允许的小数位数(未启用小数配置时恒为 0;未注册货币回退到 MAX_DECIMALS) */
     public static int decimalsOf(String id) {
+        if (CobbleDollarsCompat.owns(id)) return 0;
         if (!QShopCommonConfig.enableDecimalCurrency()) {
             return 0;
         }

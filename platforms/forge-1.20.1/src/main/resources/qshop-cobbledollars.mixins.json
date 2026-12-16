@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.qshop.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "SynchedEntityDataMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "refmap": "qshop-cobbledollars.refmap.json"
+}

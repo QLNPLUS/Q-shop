@@ -1,5 +1,7 @@
 package com.qshop.api;
 
+import com.qshop.shop.ShopManager;
+import com.qshop.compat.CobbleDollarsCompat;
 import com.qshop.currency.CurrencyDisplays;
 import com.qshop.net.OpenShopPacket;
 import com.qshop.shop.RequesterOfferAccess;
@@ -41,7 +43,9 @@ public final class QShopAddonApi {
      */
     public static boolean isRequesterOfferVisible(MinecraftServer server, java.util.UUID ownerId,
                                                   String exactShopId, int tabIndex, int entryIndex) {
-        return RequesterOfferAccess.eligible(server, ownerId, exactShopId, tabIndex, entryIndex);
+        if (!RequesterOfferAccess.eligible(server, ownerId, exactShopId, tabIndex, entryIndex)) return false;
+        var entry = ShopManager.get(exactShopId).tabs.get(tabIndex).entries.get(entryIndex);
+        return CobbleDollarsCompat.requesterEligible(server.getPlayerList().getPlayer(ownerId), entry);
     }
 
     /** Native Forge picker feature level, probed by Requester before exposing its selection flow. */

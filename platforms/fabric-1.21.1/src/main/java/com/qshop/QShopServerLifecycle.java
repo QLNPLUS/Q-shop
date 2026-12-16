@@ -1,5 +1,6 @@
 package com.qshop;
 
+import com.qshop.compat.CobbleDollarsCompat;
 import com.qshop.api.CurrencyService;
 import com.qshop.cmd.QShopCommands;
 import com.qshop.shop.ShopManager;
@@ -26,9 +27,12 @@ final class QShopServerLifecycle {
             marketTicks = 0;
             ShopJson.bindRegistries(server.registryAccess());
             ShopManager.load(server);
+            CobbleDollarsCompat.initialize();
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (active == server && ++marketTicks >= 100) {
+            if (active != server) return;
+            CobbleDollarsCompat.flush(server);
+            if (++marketTicks >= 100) {
                 marketTicks = 0;
                 DynamicPricingService.tickRandomMarkets(server);
             }
@@ -37,6 +41,7 @@ final class QShopServerLifecycle {
                 CurrencyService.INSTANCE.onPlayerRespawn(oldPlayer, newPlayer, alive));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             if (active == server) {
+                CobbleDollarsCompat.shutdown();
                 ShopManager.clear(server);
             ShopJson.bindRegistries(null);
                 active = null;

@@ -4,13 +4,13 @@ def qshopOverlays = [
     'neoforge-26.3': ['META-INF/neoforge.mods.toml', 'META-INF/accesstransformer.cfg'],
     'neoforge-26.4': ['META-INF/neoforge.mods.toml', 'META-INF/accesstransformer.cfg'],
     'forge-1.20.1': [
-        'META-INF/mods.toml',
+        'META-INF/mods.toml', 'qshop-cobbledollars.mixins.json',
         'META-INF/services/dev.latvian.mods.kubejs.KubeJSPlugin'
     ],
     'neoforge-1.21.1': ['META-INF/neoforge.mods.toml', 'qshop-cobbledollars.mixins.json'],
     'neoforge-26.1.2': ['META-INF/neoforge.mods.toml'],
-    'fabric-1.20.1': ['fabric.mod.json'],
-    'fabric-1.21.1': ['fabric.mod.json', 'qshop.accesswidener']
+    'fabric-1.20.1': ['fabric.mod.json', 'qshop-cobbledollars.mixins.json'],
+    'fabric-1.21.1': ['fabric.mod.json', 'qshop.accesswidener', 'qshop-cobbledollars.mixins.json']
 ]
 def qshopExpectedOverlay = [
     'config/qshop/currencies.json',

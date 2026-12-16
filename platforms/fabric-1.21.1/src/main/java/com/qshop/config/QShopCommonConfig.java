@@ -114,6 +114,7 @@ public final class QShopCommonConfig {
                     "messages": { "showTradeMessages": true, "tradeMessagesInActionBar": false },
                     "jei": { "enabled": true, "defaultMode": "READ_ONLY" },
                     "inventory": { "allowOverflowPurchases": false },
+                    "compat": { "cobbleDollars": false },
                     "limitReset": { "worldTime": 18000 },
                     "currency": { "enableDecimalCurrency": false },
                     "death": {
@@ -210,6 +211,7 @@ public final class QShopCommonConfig {
     public static boolean showTradeMessages() { return bool(true, "server", "messages", "showTradeMessages"); }
     public static boolean tradeMessagesInActionBar() { return bool(false, "server", "messages", "tradeMessagesInActionBar"); }
     public static boolean allowOverflowPurchases() { return bool(false, "server", "inventory", "allowOverflowPurchases"); }
+    public static boolean cobbleDollarsEnabled() { return bool(false, "server", "compat", "cobbleDollars"); }
     public static boolean enableDecimalCurrency() { return bool(false, "server", "currency", "enableDecimalCurrency"); }
     public static int limitResetWorldTime() {
         double time = number(18000, "server", "limitReset", "worldTime");

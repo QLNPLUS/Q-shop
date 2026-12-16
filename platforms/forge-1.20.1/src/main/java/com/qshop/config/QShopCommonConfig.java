@@ -48,6 +48,8 @@ public final class QShopCommonConfig {
     /** Whether fractional (decimal) currency values are enabled; false = integer-only & ceil dynamic prices. */
     public static final ForgeConfigSpec.BooleanValue ENABLE_DECIMAL_CURRENCY;
 
+    public static final ForgeConfigSpec.BooleanValue COBBLE_DOLLARS;
+
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
         b.comment(
@@ -182,6 +184,10 @@ public final class QShopCommonConfig {
                 "QShop uses its own local scale value and dynamically adjusts its usable range for the current window and Minecraft GUI Scale.",
                 "默认偏好值 1.0 / Default preference: 1.0")
                 .define("guiScale", DEFAULT_GUI_SCALE, QShopCommonConfig::validGuiScale);
+        b.pop();
+        b.push("compat");
+        COBBLE_DOLLARS = b.comment("Enable the optional CobbleDollars 1.5.2 native wallet bridge. Requires restart.")
+                .define("cobbleDollars", false);
         b.pop();
         SPEC = b.build();
     }
@@ -402,6 +408,8 @@ public final class QShopCommonConfig {
         }
         return Math.max(0.0D, Math.min(1.0D, value));
     }
+
+    public static boolean cobbleDollarsEnabled() { return COBBLE_DOLLARS.get(); }
 
     private QShopCommonConfig() {
     }

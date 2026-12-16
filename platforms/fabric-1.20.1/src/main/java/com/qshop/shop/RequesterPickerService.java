@@ -1,5 +1,6 @@
 package com.qshop.shop;
 
+import com.qshop.compat.CobbleDollarsCompat;
 import com.qshop.wallet.WalletSavedData;
 import com.qshop.api.QShopAddonApi.RequesterShop;
 import com.qshop.currency.CurrencyRegistry;
@@ -68,7 +69,8 @@ public final class RequesterPickerService {
         return project(shop, supported,
                 tab -> RequesterOfferAccess.ownerRequirements(scope.server, scope.ownerId, scope.owner, tab)
                         && (scope.viewer == scope.owner || RequesterOfferAccess.nativeRequirements(scope.viewer, tab)),
-                entry -> RequesterOfferAccess.ownerRequirements(scope.server, scope.ownerId, scope.owner, entry)
+                entry -> CobbleDollarsCompat.requesterEligible(scope.owner, entry)
+                        && RequesterOfferAccess.ownerRequirements(scope.server, scope.ownerId, scope.owner, entry)
                         && (scope.viewer == scope.owner || RequesterOfferAccess.nativeRequirements(scope.viewer, entry)),
                 entry -> nativeStockVisible(scope, shop, entry), firstOnly);
     }

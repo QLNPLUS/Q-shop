@@ -1,5 +1,6 @@
 package com.qshop.trade;
 
+import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
@@ -83,8 +84,14 @@ final class FabricTradeStorage {
     }
     static Result transfer(Storage<ItemVariant> input, Storage<ItemVariant> output,
                            List<ItemStack> pay, List<ItemStack> reward, int units) {
+        return transfer(input, output, pay, reward, units, () -> true);
+    }
+
+    static Result transfer(Storage<ItemVariant> input, Storage<ItemVariant> output,
+                           List<ItemStack> pay, List<ItemStack> reward, int units,
+                           BooleanSupplier beforeCommit) {
         if (units <= 0) return new Result(false, null);
-        if (pay.isEmpty() && reward.isEmpty()) return new Result(true, null);
+        if (pay.isEmpty() && reward.isEmpty()) return new Result(beforeCommit.getAsBoolean(), null);
         boolean[] committed = {false};
         try (Transaction transaction = Transaction.openOuter()) {
             transaction.addCloseCallback((closed, result) -> committed[0] = result.wasCommitted());
@@ -96,6 +103,7 @@ final class FabricTradeStorage {
                 long amount = (long) stack.getCount() * units;
                 if (output.insert(normalizedVariant(stack), amount, transaction) != amount) return new Result(false, null);
             }
+            if (!beforeCommit.getAsBoolean()) return new Result(false, null);
             transaction.commit();
             return new Result(committed[0], null);
         } catch (RuntimeException failure) {
