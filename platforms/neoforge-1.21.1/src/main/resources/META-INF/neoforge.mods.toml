@@ -35,6 +35,9 @@ versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
 
+[[mixins]]
+config="qshop-cobbledollars.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId="kubejs"
 type="optional"

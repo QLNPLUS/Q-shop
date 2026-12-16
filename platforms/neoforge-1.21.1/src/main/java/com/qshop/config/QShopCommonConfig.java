@@ -15,6 +15,7 @@ public final class QShopCommonConfig {
     public static final double GUI_SCALE_STEP = 0.2D;
 
     public static final ModConfigSpec SPEC;
+    private static final ModConfigSpec.BooleanValue COBBLE_DOLLARS_ENABLED;
     private static final ModConfigSpec.ConfigValue<Object> JEI_ENABLED;
     private static final ModConfigSpec.ConfigValue<Object> JEI_DEFAULT_MODE;
     /** Whether to show the translucent tab list fade masks. */
@@ -183,6 +184,12 @@ public final class QShopCommonConfig {
                         "默认偏好值 1.0 / Default preference: 1.0")
                 .define("guiScale", DEFAULT_GUI_SCALE, QShopCommonConfig::validGuiScale);
         b.pop();
+        b.push("compat");
+        COBBLE_DOLLARS_ENABLED = b.comment(
+                "Use the native CobbleDollars player balance as cobbledollars_native. Server restart required.",
+                "Requires CobbleDollars 2.0.0+Beta-6.1+1.21.1. Disabled by default; online players only.")
+                .define("cobbleDollars", false);
+        b.pop();
         SPEC = b.build();
     }
 
@@ -201,6 +208,14 @@ public final class QShopCommonConfig {
 
     public static boolean loseCurrencyOnDeath() {
         return LOSE_CURRENCY_ON_DEATH.get();
+    }
+
+    public static boolean cobbleDollarsEnabled() {
+        try {
+            return COBBLE_DOLLARS_ENABLED.get();
+        } catch (IllegalStateException configNotLoaded) {
+            return false;
+        }
     }
 
     public static boolean jeiEnabled() {

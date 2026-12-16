@@ -1,6 +1,7 @@
 package com.qshop.wallet;
 
 import com.qshop.api.CurrencyMath;
+import com.qshop.compat.CobbleDollarsCompat;
 import com.qshop.currency.CurrencyRegistry;
 import com.qshop.data.PurchaseCounts;
 import com.qshop.data.VolumeCounts;
@@ -27,6 +28,7 @@ public class WalletImpl implements IWallet, INBTSerializable<CompoundTag> {
 
     @Override
     public void setBalance(String currencyId, double amount) {
+        if (CobbleDollarsCompat.owns(currencyId)) return;
         double normalized = CurrencyMath.round(amount, CurrencyRegistry.decimalsOf(currencyId));
         if (normalized <= CurrencyMath.EPSILON) {
             currencies.remove(currencyId);
@@ -44,6 +46,7 @@ public class WalletImpl implements IWallet, INBTSerializable<CompoundTag> {
 
     @Override
     public boolean take(String currencyId, double amount) {
+        if (CobbleDollarsCompat.owns(currencyId)) return false;
         double balance = getBalance(currencyId);
         if (!CurrencyMath.hasAtLeast(balance, amount)) {
             return false;

@@ -3,6 +3,7 @@ package com.qshop.trade;
 import com.qshop.api.CurrencyMath;
 import com.qshop.api.CurrencyService;
 import com.qshop.api.TradeResult;
+import com.qshop.compat.CobbleDollarsCompat;
 import com.qshop.trade.core.TradePlan;
 import com.qshop.trade.core.TradePlanner;
 import com.qshop.config.QShopCommonConfig;
@@ -156,7 +157,7 @@ public final class TradeService {
             }
         }
         for (CurrencyAmount pc : payCurrencies) {
-            double balance = wallet.getBalance(pc.currencyId());
+            double balance = CurrencyService.INSTANCE.getBalance(player, pc.currencyId());
             if (shadow != null) shadow.paymentObserved(pc, balance);
             int byBalance = quote.affordable(pc.currencyId(), balance, pc.amount(), units);
             units = Math.min(units, byBalance);
@@ -187,19 +188,23 @@ public final class TradeService {
 
         // ---- 原子扣除付出货币(按动态价格分段总价结算) ----
         if (shadow != null) shadow.compare(TradePlan.Status.PLANNED, units, units, units);
+        if (!canSettleExternal(player, e, quote, payCurrencies, rewardCurrencies, units)) {
+            tell(player, Component.translatable("qshop.msg.cobbledollars_unavailable"));
+            return;
+        }
         Map<String, Double> oldPayBalances = new LinkedHashMap<>();
         Map<String, Double> actualPaidCurrencies = new LinkedHashMap<>();
         Map<String, Double> actualRewardCurrencies = new LinkedHashMap<>();
         double actualPrimaryTotal = 0D;
         for (CurrencyAmount pc : payCurrencies) {
-            oldPayBalances.put(pc.currencyId(), wallet.getBalance(pc.currencyId()));
+            oldPayBalances.put(pc.currencyId(), CurrencyService.INSTANCE.getBalance(player, pc.currencyId()));
             double cost = quote.total(pc.currencyId(),pc.amount(),true,units);
             if (actualPrimaryTotal == 0D) {
                 actualPrimaryTotal = cost;
             }
             if (cost > 0D && !CurrencyService.INSTANCE.withdraw(player, pc.currencyId(), cost,
                     CurrencyService.SOURCE_TRADE, null)) {
-                restorePlayerBalances(player, oldPayBalances);
+                restoreBalances(player, oldPayBalances, actualPaidCurrencies, CurrencyService.SOURCE_TRADE, null);
                 tell(player, Component.translatable("qshop.msg.not_enough_currency"));
                 return;
             }
@@ -214,7 +219,7 @@ public final class TradeService {
             int need = pi.getCount() * units;
             if (!ItemHelper.removeItems(player, pi, need)) {
                 ItemHelper.giveAll(player, removedPayItems);
-                restorePlayerBalances(player, oldPayBalances);
+                restoreBalances(player, oldPayBalances, actualPaidCurrencies, CurrencyService.SOURCE_TRADE, null);
                 tell(player, Component.translatable("qshop.msg.not_enough_items"));
                 return;
             }
@@ -224,6 +229,14 @@ public final class TradeService {
         }
 
         // ---- 发放获得物品与货币(按动态价格分段总价结算) ----
+        // Complete the external credit before granting any goods or recording the sale.
+        if (!creditExternalReward(player, quote, rewardCurrencies, units, CurrencyService.SOURCE_TRADE,
+                null, actualRewardCurrencies)) {
+            ItemHelper.giveAll(player, removedPayItems);
+            restoreBalances(player, oldPayBalances, actualPaidCurrencies, CurrencyService.SOURCE_TRADE, null);
+            tell(player, Component.translatable("qshop.msg.cobbledollars_unavailable"));
+            return;
+        }
         if (!scaledRewards.isEmpty()) {
             ItemHelper.giveAll(player, scaledRewards);
         }
@@ -232,7 +245,7 @@ public final class TradeService {
             if (actualPrimaryTotal == 0D) {
                 actualPrimaryTotal = gain;
             }
-            if (gain > 0D) {
+            if (gain > 0D && !CobbleDollarsCompat.owns(rc.currencyId())) {
                 CurrencyService.INSTANCE.deposit(player, rc.currencyId(), gain,
                         CurrencyService.SOURCE_TRADE, null);
                 actualRewardCurrencies.put(rc.currencyId(), gain);
@@ -311,7 +324,7 @@ public final class TradeService {
         }
 
         // ---- 刷新界面与钱包(全服动态价格变动时同时推送给其他在线玩家) ----
-        QShopNetwork.sendToPlayer(player, new SyncWalletPacket(wallet.snapshot()));
+        QShopNetwork.sendToPlayer(player, new SyncWalletPacket(CurrencyService.INSTANCE.snapshot(player)));
         QShopNetwork.sendToPlayer(player, new TradeSuccessPacket());
         ShopManager.openShop(player, shop);
         if (e.dynamicPricing != null && e.dynamicPricing.isActive()
@@ -347,13 +360,6 @@ public final class TradeService {
             }
             case SELL -> tell(player, Component.translatable("qshop.msg.sold", itemName, tradedItems, priceStr, curName));
             case BARTER -> tell(player, Component.translatable("qshop.msg.bartered", itemName, tradedItems));
-        }
-    }
-
-    private static void restorePlayerBalances(ServerPlayer player, Map<String, Double> oldBalances) {
-        for (Map.Entry<String, Double> kv : oldBalances.entrySet()) {
-            CurrencyService.INSTANCE.set(player, kv.getKey(), kv.getValue(),
-                    CurrencyService.SOURCE_TRADE, null, false);
         }
     }
 
@@ -530,7 +536,7 @@ public final class TradeService {
                     "Addon input inventory does not contain enough items");
         }
         for (CurrencyAmount pc : payCurrencies) {
-            double balance = wallet.getBalance(pc.currencyId());
+            double balance = CurrencyService.INSTANCE.getBalance(player, pc.currencyId());
             if (shadow != null) shadow.paymentObserved(pc, balance);
             int byBalance = quote.affordable(pc.currencyId(), balance, pc.amount(), units);
             units = Math.min(units, byBalance);
@@ -552,16 +558,19 @@ public final class TradeService {
 
         // ---- 原子执行(支持动态价格分段总价) ----
         if (shadow != null) shadow.compare(TradePlan.Status.PLANNED, candidateUnits, units, units);
+        if (!canSettleExternal(player, e, quote, payCurrencies, rewardCurrencies, units)) {
+            return TradeResult.failure(TradeResult.Status.FAILED, requestedUnits, "CobbleDollars is unavailable for this quote");
+        }
         Map<String, Double> oldBalances = new LinkedHashMap<>();
         Map<String, Double> actualPaidCurrencies = new LinkedHashMap<>();
         Map<String, Double> actualRewardCurrencies = new LinkedHashMap<>();
         double primaryTotalPrice = 0D;
         for (CurrencyAmount pc : payCurrencies) {
-            oldBalances.put(pc.currencyId(), wallet.getBalance(pc.currencyId()));
+            oldBalances.put(pc.currencyId(), CurrencyService.INSTANCE.getBalance(player, pc.currencyId()));
             double cost = quote.total(pc.currencyId(),pc.amount(),true,units);
             if (primaryTotalPrice == 0D) primaryTotalPrice = cost;
             if (cost > 0D && !CurrencyService.INSTANCE.withdraw(player, pc.currencyId(), cost, source, sourcePos)) {
-                restoreAddonBalances(player, oldBalances, source, sourcePos);
+                restoreBalances(player, oldBalances, actualPaidCurrencies, source, sourcePos);
                 return TradeResult.failure(TradeResult.Status.NOT_ENOUGH_CURRENCY, requestedUnits,
                         "Player wallet does not contain enough currency");
             }
@@ -575,7 +584,7 @@ public final class TradeService {
             int amount = pi.getCount() * units;
             if (!extractHandlerItems(input, pi, amount)) {
                 for (ItemStack stack : removed) insertHandlerItems(input, stack);
-                restoreAddonBalances(player, oldBalances, source, sourcePos);
+                restoreBalances(player, oldBalances, actualPaidCurrencies, source, sourcePos);
                 return TradeResult.failure(TradeResult.Status.FAILED, requestedUnits,
                         "Addon input inventory refused item extraction");
             }
@@ -605,15 +614,21 @@ public final class TradeService {
         if (!insertedAll) {
             for (ItemStack stack : inserted) extractHandlerItems(output, stack, stack.getCount());
             for (ItemStack stack : removed) insertHandlerItems(input, stack);
-            restoreAddonBalances(player, oldBalances, source, sourcePos);
+            restoreBalances(player, oldBalances, actualPaidCurrencies, source, sourcePos);
             return TradeResult.failure(TradeResult.Status.FAILED, requestedUnits,
                     "Addon output inventory refused item insertion");
         }
 
+        if (!creditExternalReward(player, quote, rewardCurrencies, units, source, sourcePos, actualRewardCurrencies)) {
+            for (ItemStack stack : inserted) extractHandlerItems(output, stack, stack.getCount());
+            for (ItemStack stack : removed) insertHandlerItems(input, stack);
+            restoreBalances(player, oldBalances, actualPaidCurrencies, source, sourcePos);
+            return TradeResult.failure(TradeResult.Status.FAILED, requestedUnits, "CobbleDollars credit was not applied");
+        }
         for (CurrencyAmount rc : rewardCurrencies) {
             double gain = quote.total(rc.currencyId(),rc.amount(),false,units);
             if (primaryTotalPrice == 0D) primaryTotalPrice = gain;
-            if (gain > 0D) {
+            if (gain > 0D && !CobbleDollarsCompat.owns(rc.currencyId())) {
                 CurrencyService.INSTANCE.deposit(player, rc.currencyId(), gain, source, sourcePos);
                 actualRewardCurrencies.put(rc.currencyId(), gain);
             }
@@ -644,10 +659,51 @@ public final class TradeService {
         return TradeResult.success(requestedUnits, units, tradedItems, primaryTotalPrice);
     }
 
-    private static void restoreAddonBalances(ServerPlayer player, Map<String, Double> oldBalances,
-                                             ResourceLocation source, @Nullable BlockPos sourcePos) {
+    private static boolean canSettleExternal(ServerPlayer player, ShopEntry entry, DynamicPricingService.Quote quote,
+                                             List<CurrencyAmount> pay, List<CurrencyAmount> reward, int units) {
+        // Inspect raw sides too: rounding an invalid fractional price must never create a free trade.
+        var raw = java.util.stream.Stream.concat(entry.effectivePayCurrencies().stream(),
+                entry.effectiveRewardCurrencies().stream()).filter(c -> CobbleDollarsCompat.owns(c.currencyId())).toList();
+        if (raw.isEmpty()) return true;
+        if (CurrencyRegistry.get(CobbleDollarsCompat.ID) == null
+                || raw.stream().anyMatch(c -> !CobbleDollarsCompat.exact(c.amount()))) return false;
+        double debit = externalTotal(quote, pay, true, units);
+        double credit = externalTotal(quote, reward, false, units);
+        return CobbleDollarsCompat.canSettle(CobbleDollarsCompat.balance(player), debit, credit);
+    }
+
+    private static double externalTotal(DynamicPricingService.Quote quote, List<CurrencyAmount> currencies,
+                                        boolean pay, int units) {
+        for (var currency : currencies) {
+            if (CobbleDollarsCompat.owns(currency.currencyId())) {
+                return quote.total(currency.currencyId(), currency.amount(), pay, units);
+            }
+        }
+        return 0D;
+    }
+
+    private static boolean creditExternalReward(ServerPlayer player, DynamicPricingService.Quote quote,
+                                                List<CurrencyAmount> reward, int units, ResourceLocation source,
+                                                @Nullable BlockPos sourcePos, Map<String, Double> actualReward) {
+        double total = externalTotal(quote, reward, false, units);
+        if (total == 0D) return true;
+        if (!CurrencyService.INSTANCE.creditCobbleDollars(player, total, source, sourcePos, true)) return false;
+        actualReward.put(CobbleDollarsCompat.ID, total);
+        return true;
+    }
+
+    private static void restoreBalances(ServerPlayer player, Map<String, Double> oldBalances,
+                                        Map<String, Double> actualPaid, ResourceLocation source,
+                                        @Nullable BlockPos sourcePos) {
         for (Map.Entry<String, Double> kv : oldBalances.entrySet()) {
-            CurrencyService.INSTANCE.set(player, kv.getKey(), kv.getValue(), source, sourcePos, false);
+            if (CobbleDollarsCompat.owns(kv.getKey())) {
+                double paid = actualPaid.getOrDefault(kv.getKey(), 0D);
+                if (paid > 0D && !CurrencyService.INSTANCE.creditCobbleDollars(player, paid, source, sourcePos, false)) {
+                    LOGGER.error("QShop: CobbleDollars refund requires reconciliation for {} (amount {})", player.getUUID(), paid);
+                }
+            } else {
+                CurrencyService.INSTANCE.set(player, kv.getKey(), kv.getValue(), source, sourcePos, false);
+            }
         }
     }
 

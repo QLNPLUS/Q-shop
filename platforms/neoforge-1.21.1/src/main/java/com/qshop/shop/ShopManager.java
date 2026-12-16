@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.qshop.api.CurrencyService;
 import com.qshop.currency.Currency;
 import com.qshop.currency.CurrencyRegistry;
 import com.qshop.data.QShopSavedData;
@@ -472,7 +473,7 @@ public final class ShopManager {
                                                 StableEntryRef focus) {
         if (player == null || shop == null) return null;
         IWallet wallet = WalletCapability.get(player);
-        Map<String, Double> balances = wallet == null ? new HashMap<>() : wallet.snapshot();
+        Map<String, Double> balances = CurrencyService.INSTANCE.snapshot(player);
         QShopSavedData data = null;
         if (focus == null) shop.ensureTabs();
         final boolean editing = focus == null && player.hasPermissions(2) && player.isCreative();

@@ -1,6 +1,8 @@
 package com.qshop;
 
 import com.qshop.api.CurrencyService;
+import com.qshop.compat.CobbleDollarsCompat;
+import com.qshop.currency.CurrencyRegistry;
 import com.qshop.cmd.QShopCommands;
 import com.qshop.config.QShopCommonConfig;
 import com.qshop.net.QShopNetwork;
@@ -14,6 +16,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /** NeoForge game-bus events for QShop. */
@@ -54,7 +57,7 @@ public final class ForgeEvents {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
             IWallet wallet = WalletCapability.get(player);
             if (wallet != null) {
-                QShopNetwork.sendToPlayer(player, new SyncWalletPacket(wallet.snapshot()));
+                QShopNetwork.sendToPlayer(player, new SyncWalletPacket(CurrencyService.INSTANCE.snapshot(player)));
             }
         }
     }
@@ -64,7 +67,7 @@ public final class ForgeEvents {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
             IWallet wallet = WalletCapability.get(player);
             if (wallet != null) {
-                QShopNetwork.sendToPlayer(player, new SyncWalletPacket(wallet.snapshot()));
+                QShopNetwork.sendToPlayer(player, new SyncWalletPacket(CurrencyService.INSTANCE.snapshot(player)));
             }
         }
     }
@@ -75,10 +78,22 @@ public final class ForgeEvents {
     public static void onServerStarting(ServerStartingEvent event) {
         marketTickCounter = 0;
         ShopManager.load(event.getServer());
+        if (CurrencyRegistry.hasCobbleDollarsCollision()) {
+            QShopMod.LOGGER.error("QShop: reserved ID {} is used by a local currency; preserved it in currencies.json, but will not route transactions for it", CobbleDollarsCompat.ID);
+            CobbleDollarsCompat.shutdown();
+        } else {
+            CobbleDollarsCompat.initialize();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        CobbleDollarsCompat.shutdown();
     }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        CobbleDollarsCompat.flush(event.getServer());
         if (++marketTickCounter >= 100) {
             marketTickCounter = 0;
             DynamicPricingService.tickRandomMarkets(event.getServer());

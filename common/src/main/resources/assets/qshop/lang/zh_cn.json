@@ -1,4 +1,6 @@
 {
+  "qshop.currency.cobbledollars_native": "CobbleDollars",
+  "qshop.msg.cobbledollars_unavailable": "这笔交易无法使用 CobbleDollars：需要在线账户，余额及金额须为允许范围内的整数。",
   "qshop.requester.picker.shops": "为请求器选择商店",
   "qshop.requester.picker.empty": "没有可选择的交易",
   "qshop.requester.cmd.target_missing": "找不到该商店、子商店或交易条目。",

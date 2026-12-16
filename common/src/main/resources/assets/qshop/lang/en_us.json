@@ -1,4 +1,6 @@
 {
+  "qshop.currency.cobbledollars_native": "CobbleDollars",
+  "qshop.msg.cobbledollars_unavailable": "CobbleDollars is unavailable for this trade (requires an online account and exact whole amounts).",
   "qshop.requester.picker.shops": "Select a shop for Requester",
   "qshop.requester.picker.empty": "No available offers",
   "qshop.requester.cmd.target_missing": "Shop, tab or trade entry not found.",
