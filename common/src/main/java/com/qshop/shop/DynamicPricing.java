@@ -150,6 +150,35 @@ public class DynamicPricing {
     public String quoteSide = "AUTO";
     public String quoteCurrency = "";
     public boolean randomV2 = false;
+
+    /** Blank keeps the legacy per-entry behavior. The server resolves all policy by this explicit ID. */
+    public String marketId = "";
+    public int marketUnitsPerTrade = 1;
+
+    public boolean hasMarketLink() { return marketId != null && !marketId.isBlank(); }
+
+    public boolean validMarketLink() {
+        return com.qshop.market.MarketLinkRules.validId(marketId)
+                && com.qshop.market.MarketLinkRules.validWeight(marketUnitsPerTrade)
+                && direction != null && direction != Direction.AUTO
+                && ("PAY".equals(quoteSide) || "REWARD".equals(quoteSide))
+                && quoteCurrency != null && !quoteCurrency.isBlank();
+    }
+
+    /** Copy the group's policy for one quote; never allow local bounds, clock or impact to override it. */
+    public DynamicPricing forMarketQuote(DynamicPricing group) {
+        DynamicPricing copy = group.copy();
+        copy.enabled = true;
+        copy.mode = CurveMode.RANDOM;
+        copy.scope = Scope.GLOBAL;
+        copy.randomV2 = true;
+        copy.marketId = marketId;
+        copy.marketUnitsPerTrade = marketUnitsPerTrade;
+        copy.direction = direction;
+        copy.quoteSide = quoteSide;
+        copy.quoteCurrency = quoteCurrency;
+        return copy;
+    }
     private static final RandomMarketEngine.Params V2_DEFAULTS = RandomMarketEngine.Params.defaults();
     public long referenceUnits = V2_DEFAULTS.referenceUnits();
     public int maxPeriods = V2_DEFAULTS.maxPeriods();
@@ -187,6 +216,7 @@ public class DynamicPricing {
 
     /** 校验并钳制所有字段到合法范围。 */
     public void sanitize() {
+        marketId = marketId == null ? "" : marketId.trim();
         quoteSide = quoteSide == null ? "AUTO" : quoteSide.trim().toUpperCase(java.util.Locale.ROOT);
         quoteCurrency = quoteCurrency == null ? "" : quoteCurrency.trim();
         if (quoteSide.length() > 16) quoteSide = "INVALID";
@@ -234,6 +264,8 @@ public class DynamicPricing {
     public DynamicPricing copy() {
         DynamicPricing c = new DynamicPricing();
         c.enabled = enabled;
+        c.marketId = marketId;
+        c.marketUnitsPerTrade = marketUnitsPerTrade;
         c.quoteSide = quoteSide;
         c.quoteCurrency = quoteCurrency;
         c.randomV2 = randomV2;

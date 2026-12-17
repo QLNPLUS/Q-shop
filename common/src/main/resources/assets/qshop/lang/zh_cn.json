@@ -387,5 +387,9 @@
   "qshop.nbt.hint.long_array": "逗号或空格分隔的长整数，如: 100, 200 (留空为空数组)",
   "qshop.gui.layout.grid_scrolling": "正在编辑有滚动条的交易区",
   "qshop.gui.layout.grid_fitted": "正在编辑无滚动条的交易区",
-  "qshop.gui.layout.grid_controls": "偏移：%s，%s｜拖动交易区｜Delete：仅重置当前位置"
+  "qshop.gui.layout.grid_controls": "偏移：%s，%s｜拖动交易区｜Delete：仅重置当前位置",
+  "qshop.msg.linked_market_quote_changed": "联动市场报价已变化，请查看刷新后的价格再交易。",
+  "qshop.gui.linked_market_id": "市场 ID（可选）",
+  "qshop.gui.linked_market_weight": "每份成交计入市场量",
+  "qshop.gui.linked_market_invalid": "请填写有效的市场 ID、1 至 1000000 的市场量，并手动选择报价与涨跌方向。"
 }

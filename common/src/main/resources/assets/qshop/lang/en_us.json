@@ -387,5 +387,9 @@
   "qshop.nbt.hint.long_array": "Comma/space separated longs, e.g. 100, 200 (empty allowed)",
   "qshop.gui.layout.grid_scrolling": "Editing grid with scrollbar",
   "qshop.gui.layout.grid_fitted": "Editing grid without scrollbar",
-  "qshop.gui.layout.grid_controls": "Offset: %s, %s | Drag grid | Del: reset this position"
+  "qshop.gui.layout.grid_controls": "Offset: %s, %s | Drag grid | Del: reset this position",
+  "qshop.msg.linked_market_quote_changed": "This linked market price changed. Check the updated quote and try again.",
+  "qshop.gui.linked_market_id": "Market ID (optional)",
+  "qshop.gui.linked_market_weight": "Market units per trade",
+  "qshop.gui.linked_market_invalid": "Use a valid market ID, a weight of 1 to 1000000 and an explicit quote and direction."
 }

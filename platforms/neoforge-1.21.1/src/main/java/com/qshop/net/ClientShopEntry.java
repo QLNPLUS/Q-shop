@@ -51,12 +51,18 @@ public class ClientShopEntry {
     /** 动态定价配置、当前周期累计交易量、随机行情倍率及历史走势点 */
     public DynamicPricing dynamicPricing = new DynamicPricing();
     public boolean dynamicQuoteReady = true;
+    public DynamicPricing marketQuotePricing;
+    public long marketQuoteToken = -1L;
+
+    public DynamicPricing quotedPricing() {
+        return marketQuotePricing == null ? dynamicPricing : marketQuotePricing;
+    }
     public long dynamicVolume = 0L;
     public double dynamicMarketMultiplier = 1.0D;
     public final List<Double> dynamicPriceHistory = new ArrayList<>();
 
     public com.qshop.shop.EntryPricingRule pricingRule() {
-        return com.qshop.shop.EntryPricingRule.resolve(dynamicPricing, payItems.size(), payCurrencies,
+        return com.qshop.shop.EntryPricingRule.resolve(quotedPricing(), payItems.size(), payCurrencies,
                 rewardItems.size(), rewardCurrencies, !commands.isEmpty());
     }
 
@@ -73,6 +79,10 @@ public class ClientShopEntry {
         buf.writeDouble(dp.idleCapPercent);
         buf.writeDouble(dp.periodCapPercent);
         buf.writeDouble(dp.totalCapPercent);
+        buf.writeBoolean(dp.enabled);
+        String market = dp.marketId == null ? "" : dp.marketId;
+        buf.writeUtf(market.length() > 96 ? "!invalid" : market,96);
+        buf.writeVarInt(dp.marketUnitsPerTrade);
     }
 
     static void readPricingExtension(FriendlyByteBuf buf, DynamicPricing dp) {
@@ -87,6 +97,9 @@ public class ClientShopEntry {
         dp.idleCapPercent = buf.readDouble();
         dp.periodCapPercent = buf.readDouble();
         dp.totalCapPercent = buf.readDouble();
+        dp.enabled = buf.readBoolean();
+        dp.marketId = buf.readUtf(96);
+        dp.marketUnitsPerTrade = buf.readVarInt();
     }
 
     public boolean isMultiOrMixed() {
@@ -223,7 +236,7 @@ public class ClientShopEntry {
         buf.writeBoolean(e.showWhenRequirementsNotMet);
         buf.writeInt(e.usedGlobal);
         buf.writeInt(e.usedPlayer);
-        boolean dpEnabled = e.dynamicPricing != null && e.dynamicPricing.enabled;
+        boolean dpEnabled = e.dynamicPricing != null && (e.dynamicPricing.enabled || e.dynamicPricing.hasMarketLink());
         buf.writeBoolean(dpEnabled);
         if (dpEnabled) {
             DynamicPricing dp = e.dynamicPricing;
@@ -242,6 +255,16 @@ public class ClientShopEntry {
             buf.writeLong(Math.max(0L, e.dynamicVolume));
             buf.writeDouble(e.dynamicMarketMultiplier);
             buf.writeBoolean(e.dynamicQuoteReady);
+            buf.writeBoolean(e.marketQuotePricing != null);
+            if (e.marketQuotePricing != null) {
+                var market = e.marketQuotePricing;
+                buf.writeLong(e.marketQuoteToken);
+                buf.writeLong(market.stepVolume);
+                buf.writeDouble(market.randomVolumeImpactPercent);
+                buf.writeDouble(market.minMultiplier);
+                buf.writeDouble(market.maxMultiplier);
+                buf.writeByte(market.randomInterval.ordinal());
+            }
             int histN = Math.min(24, e.dynamicPriceHistory.size());
             buf.writeByte(histN);
             int start = e.dynamicPriceHistory.size() - histN;
@@ -326,6 +349,18 @@ public class ClientShopEntry {
             c.dynamicVolume = Math.max(0L, buf.readLong());
             double mm = buf.readDouble();
             c.dynamicQuoteReady = buf.readBoolean();
+            if (buf.readBoolean()) {
+                c.marketQuoteToken = buf.readLong();
+                DynamicPricing group = new DynamicPricing();
+                group.stepVolume = buf.readLong();
+                group.randomVolumeImpactPercent = buf.readDouble();
+                group.minMultiplier = buf.readDouble();
+                group.maxMultiplier = buf.readDouble();
+                int interval = buf.readByte() & 0xff;
+                group.randomInterval = interval < intervals.length ? intervals[interval] : DynamicPricing.RandomInterval.MINECRAFT_DAY;
+                c.marketQuotePricing = dp.forMarketQuote(group);
+                c.marketQuotePricing.sanitize();
+            }
             c.dynamicMarketMultiplier = Double.isFinite(mm) && mm > 0D ? mm : 1.0D;
             int histN = buf.readByte() & 0xFF;
             for (int i = 0; i < histN; i++) {

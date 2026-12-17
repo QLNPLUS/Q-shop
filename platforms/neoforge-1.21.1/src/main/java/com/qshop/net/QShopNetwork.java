@@ -11,7 +11,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /** NeoForge play payload registration and dispatch helpers. */
 public final class QShopNetwork {
     // Protocol 6 adds one-way quote rules, market readiness, and the trade entry UUID.
-    private static final String PROTOCOL_VERSION = "6";
+    private static final String PROTOCOL_VERSION = "7";
 
     // Bound by the physical-client lifecycle, before any play payload can be received.
     private static volatile ClientReceivers clientReceivers;
@@ -41,6 +41,8 @@ public final class QShopNetwork {
         registrar.playToClient(OpenShopPacket.TYPE, OpenShopPacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));
         registrar.playToServer(TradePacket.TYPE, TradePacket.STREAM_CODEC,
+                (packet, context) -> packet.handle(context));
+        registrar.playToServer(LinkedMarketViewClosedPacket.TYPE,LinkedMarketViewClosedPacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));
         registrar.playToServer(EditShopPacket.TYPE, EditShopPacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));

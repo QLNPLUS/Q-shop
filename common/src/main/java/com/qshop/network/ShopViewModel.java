@@ -55,13 +55,13 @@ public final class ShopViewModel {
         if (units <= 1) {
             return DynamicPricingMath.currentUnitPrice(base, decimals, curve, sign, volume, multiplier);
         }
-        return DynamicPricingMath.totalAmount(base, decimals, curve, sign, volume, units, 1, multiplier);
+        return DynamicPricingMath.totalAmount(base, decimals, curve, sign, volume, units, DynamicPricingMath.volumePerUnit(curve, 1), multiplier);
     }
 
     public static int affordableUnits(double balance, double base, int decimals, int cap, boolean floating,
                                       DynamicPricing curve, int sign, long volume, double multiplier) {
         if (floating) {
-            return DynamicPricingMath.maxAffordableUnits(balance, base, decimals, curve, sign, volume, 1, cap, multiplier);
+            return DynamicPricingMath.maxAffordableUnits(balance, base, decimals, curve, sign, volume, DynamicPricingMath.volumePerUnit(curve, 1), cap, multiplier);
         }
         long plain = CurrencyMath.maxAffordableUnits(balance, base);
         return (int) Math.min(cap, Math.min(plain, Integer.MAX_VALUE));

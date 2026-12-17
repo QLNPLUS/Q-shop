@@ -17,6 +17,8 @@ public final class DynamicPricingMath {
 
     /** 计算单次交易计入动态价格的交易量增量:按交易次数累计(每次交易计 1)。 */
     public static int volumePerUnit(DynamicPricing cfg, int itemsPerUnit) {
+        if (cfg != null && cfg.hasMarketLink() &&
+                com.qshop.market.MarketLinkRules.validWeight(cfg.marketUnitsPerTrade)) return cfg.marketUnitsPerTrade;
         return 1;
     }
 

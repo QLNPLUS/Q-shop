@@ -81,14 +81,21 @@ public final class RandomMarketEngine {
      */
     public static boolean advanceOne(State s, long nextBucket, double nextIndependentBaseline,
                                      int fixedSign, Params p, double min, double max) {
+        long qty = Math.max(0L, s.periodUnits);
+        return advanceWithPressure(s, nextBucket, nextIndependentBaseline, qty, fixedSign, qty != 0, p, min, max);
+    }
+
+    /** Grouped markets use net pressure, but opposing trades still make the bucket active. */
+    public static boolean advanceWithPressure(State s, long nextBucket, double nextIndependentBaseline,
+                                              long absolutePressure, int pressureSign, boolean hadTrades,
+                                              Params p, double min, double max) {
         requireBounds(min, max);
         if (nextBucket <= s.bucket) return false;
         if (nextBucket != s.bucket + 1L) throw new IllegalArgumentException("advance each market bucket in order");
-        int sign = Integer.signum(fixedSign);
-        long qty = Math.max(0L, s.periodUnits);
-        if (qty != 0) {
+        int sign = Integer.signum(pressureSign);
+        if (hadTrades) {
             s.idlePeriods = 0;
-            if (sign != 0) schedule(s, qty, sign, p);
+            if (sign != 0 && absolutePressure > 0) schedule(s, absolutePressure, sign, p);
         } else {
             s.idlePeriods = Math.max(0, s.idlePeriods);
             if (s.idlePeriods < Integer.MAX_VALUE) s.idlePeriods++;

@@ -168,6 +168,7 @@ def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',
     'com/qshop/shop/EntryIdentityChecks.java', 'com/qshop/verification/EntryPricingAcceptance.java',
     'com/qshop/api/PricingGoldenFixtures.java',
     'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java',
+    'com/qshop/market/LinkedMarketChecks.java',
     'com/qshop/jei/JeiPolicyChecks.java', 'com/qshop/net/jei/JeiCatalogServerAcceptance.java',
     'com/qshop/shop/JeiJsonChecks.java', 'com/qshop/shop/RequesterVisibilityJsonChecks.java',
     'com/qshop/shop/RequesterPickerChecks.java', 'com/qshop/verification/NeoJeiTestBootstrap.java']
@@ -210,13 +211,15 @@ def protocol6Check = addPricingCheck('qshopProtocol6Fixtures', 'com.qshop.net.Pr
 protocol6Check.configure {
     workingDir = new File(buildDir, 'protocol6-verification')
     args projectDir.name, new File(qshopCommonDir, "src/test/fixtures/protocol6/" + projectDir.name + ".hex").absolutePath
+    if (providers.gradleProperty("captureQShopWire").isPresent()) args 'capture'
     // The vanilla language/bootstrap data is split out by ModDevGradle for 1.21.1.
     classpath += files(layout.buildDirectory.file("moddev/artifacts/neoforge-${neo_version}-client-extra-aka-minecraft-resources.jar"))
 }
 def jeiPolicyCheck = addPricingCheck('qshopJeiPolicyChecks', 'com.qshop.jei.JeiPolicyChecks')
 def jeiServerCheck = addPricingCheck('qshopJeiServerCheck', 'com.qshop.net.jei.JeiCatalogServerAcceptance')
 def jeiJsonCheck = addPricingCheck('qshopJeiJsonCheck', 'com.qshop.shop.JeiJsonChecks')
+def linkedMarketCheck = addPricingCheck('qshopLinkedMarketCheck', 'com.qshop.market.LinkedMarketChecks')
 def requesterPickerCheck = addPricingCheck('qshopRequesterPickerChecks', 'com.qshop.shop.RequesterPickerChecks')
 tasks.named('check') {
-    dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check, jeiPolicyCheck, jeiServerCheck, jeiJsonCheck, requesterPickerCheck
+    dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check, linkedMarketCheck, jeiPolicyCheck, jeiServerCheck, jeiJsonCheck, requesterPickerCheck
 }

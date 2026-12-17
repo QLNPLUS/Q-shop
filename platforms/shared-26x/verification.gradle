@@ -1,8 +1,13 @@
 // Standalone checks never import a loader and are never part of the shipped mod.
 def classesDir = layout.buildDirectory.dir('verification/core17')
 def compileChecks = tasks.register('compileQshopCoreChecks', JavaCompile) {
-    source fileTree('../../common/src/main/java')
-    source fileTree('../../common/src/test/java')
+    // Gson codecs and their integration test are verified by the loader build, not this JDK-only harness.
+    source fileTree('../../common/src/main/java') {
+        exclude 'com/qshop/market/LinkedMarketLedger.java', 'com/qshop/market/LinkedMarketPolicies.java'
+    }
+    source fileTree('../../common/src/test/java') {
+        exclude 'com/qshop/market/LinkedMarketChecks.java'
+    }
     source fileTree('../shared-26x/verify')
     classpath = files()
     destinationDirectory.set(classesDir)

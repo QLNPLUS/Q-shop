@@ -35,17 +35,25 @@ public final class Protocol6Fixtures {
         if (args.length == 3 && !capture) throw new IllegalArgumentException("unexpected argument");
         Protocol6Target.bootstrap();
         Path path = Path.of(args[1]);
+        boolean linked = linkedWire();
+        if (linked) path = path.getParent().resolveSibling("protocol7").resolve(path.getFileName());
         var fixtures = new LinkedHashMap<String, byte[]>();
         byte[] trade = encodeTrade(new TradePacket("fixture", 2, 3, 1, UUID));
         check(Arrays.equals(trade, HEX.parseHex("076669787475726500000002000000030000000124"
-                + HEX.formatHex(UUID.getBytes(java.nio.charset.StandardCharsets.US_ASCII)))), "independent TradePacket body");
+                + HEX.formatHex(UUID.getBytes(java.nio.charset.StandardCharsets.US_ASCII))
+                + (linked ? "ffffffffffffffff0000000000000000" : ""))), "independent TradePacket body");
         fixtures.put("trade", trade);
+        if (linked) {
+            byte[] grouped = encodeTrade(linkedTrade());
+            check(HEX.formatHex(grouped).endsWith("000000000000007b0000000000005909"), "independent v7 token and nonce");
+            fixtures.put("linked-trade", grouped);
+        }
         fixtures.put("raw-trade", encodeTrade(new TradePacket("店", -1, 5, 0, "")));
         fixtures.put("open", Protocol6Target.encodeOpen(open(true)));
         fixtures.put("open-default", Protocol6Target.encodeOpen(open(false)));
         fixtures.put("edit", Protocol6Target.encodeEdit(edit(true)));
         fixtures.put("edit-default", Protocol6Target.encodeEdit(edit(false)));
-        String header = "# QShop protocol-6 baseline " + BASELINE + " target=" + args[0];
+        String header = (linked ? "# QShop protocol-7 linked markets" : "# QShop protocol-6 baseline " + BASELINE) + " target=" + args[0];
         if (capture) {
             fixtures.forEach(Protocol6Fixtures::checkRoundTrip);
             var lines = new java.util.ArrayList<String>();
@@ -75,8 +83,42 @@ public final class Protocol6Fixtures {
         }
         if (!capture) {
             checkPresentation();
-            System.out.println("QSHOP_PROTOCOL6 PASS target=" + args[0] + " checks=" + checks);
+            System.out.println((linked ? "QSHOP_PROTOCOL7" : "QSHOP_PROTOCOL6") + " PASS target=" + args[0] + " checks=" + checks);
         }
+    }
+
+    private static boolean linkedWire() {
+        try {
+            TradePacket.class.getDeclaredField("marketToken");
+            return true;
+        } catch (NoSuchFieldException oldAdapter) {
+            return false;
+        }
+    }
+
+    private static TradePacket linkedTrade() {
+        try {
+            var type = com.qshop.network.TradeRequest.class;
+            return TradePacket.class.getConstructor(type, long.class, long.class).newInstance(
+                    new com.qshop.network.TradeRequest("fixture",2,3,1,UUID),123L,22793L);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+
+    private static void setLinkedQuote(ClientShopEntry entry, DynamicPricing policy) {
+        try {
+            ClientShopEntry.class.getField("marketQuotePricing").set(entry,policy);
+            ClientShopEntry.class.getField("marketQuoteToken").setLong(entry,123L);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+
+    private static void verifyLinkedQuote(ClientShopEntry entry) {
+        try {
+            var group = (DynamicPricing)ClientShopEntry.class.getField("marketQuotePricing").get(entry);
+            check(group != null && group.stepVolume == 64 && group.randomVolumeImpactPercent == 1
+                    && group.marketUnitsPerTrade == 64 && group.minMultiplier == .9 && group.maxMultiplier == 1.1
+                    && ClientShopEntry.class.getField("marketQuoteToken").getLong(entry) == 123L,
+                    "v7 authoritative market quote and stamp survive the wire");
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
     }
 
     private static void checkPresentation() {
@@ -118,7 +160,7 @@ public final class Protocol6Fixtures {
     private static void checkRoundTrip(String key, byte[] golden) {
         byte[] encoded;
         switch (key) {
-            case "trade", "raw-trade" -> encoded = encodeTrade(decodeTrade(golden));
+            case "trade", "raw-trade", "linked-trade" -> encoded = encodeTrade(decodeTrade(golden));
             case "open", "open-default" -> {
                 OpenShopPacket packet = Protocol6Target.decodeOpen(golden);
                 if (key.equals("open")) {
@@ -138,6 +180,11 @@ public final class Protocol6Fixtures {
                             && item.dynamicPricing.randomInterval == DynamicPricing.RandomInterval.REAL_10M
                             && item.payItems.get(0).getCount() == 8 && item.rewardCurrencies.size() == 2,
                             "open V2 quote leg/config and item quantities");
+                    if (linkedWire()) {
+                        check(item.dynamicPricing.marketId.equals("example:fixture")
+                                && item.dynamicPricing.marketUnitsPerTrade == 64, "v7 edit metadata survives");
+                        verifyLinkedQuote(item);
+                    }
                 } else {
                     check(!packet.refresh && packet.tabs.isEmpty() && packet.entries.isEmpty(), "empty open defaults");
                 }
@@ -197,6 +244,17 @@ public final class Protocol6Fixtures {
             entry.showWhenRequirementsNotMet = true;
             entry.dynamicPricing = pricing();
             entry.dynamicQuoteReady = ready;
+            if (ready && linkedWire()) {
+                entry.dynamicPricing.marketId = "example:fixture";
+                entry.dynamicPricing.marketUnitsPerTrade = 64;
+                var group = new DynamicPricing();
+                group.minMultiplier = .9;
+                group.maxMultiplier = 1.1;
+                group.stepVolume = 64;
+                group.randomVolumeImpactPercent = 1;
+                group.randomInterval = DynamicPricing.RandomInterval.REAL_1H;
+                setLinkedQuote(entry, entry.dynamicPricing.forMarketQuote(group));
+            }
             entry.dynamicVolume = 3_000_000_123L;
             entry.dynamicMarketMultiplier = .9375;
             if (ready) for (int i = 0; i < 28; i++) entry.dynamicPriceHistory.add((100 + i) / 128d);
