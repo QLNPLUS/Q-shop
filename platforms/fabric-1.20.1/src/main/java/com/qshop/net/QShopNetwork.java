@@ -26,7 +26,7 @@ import java.util.function.Function;
 
 /** Fabric 1.20.1 login and play transport. Client-only calls live in QShopClient. */
 public final class QShopNetwork {
-    static final int PROTOCOL_VERSION = 6;
+    static final int PROTOCOL_VERSION = 7;
     public static final ResourceLocation LOGIN_CHANNEL = new ResourceLocation(QShopMod.MODID, "fabric_protocol");
 
     public static final Payload<OpenShopPacket> OPEN_SHOP =
@@ -50,7 +50,8 @@ public final class QShopNetwork {
             serverPayload(12, RemoveTabPacket.class, RemoveTabPacket::encode, RemoveTabPacket::decode, RemoveTabPacket::handle),
             serverPayload(13, MoveTabPacket.class, MoveTabPacket::encode, MoveTabPacket::decode, MoveTabPacket::handle),
             serverPayload(14, EditShopInfoPacket.class, EditShopInfoPacket::encode, EditShopInfoPacket::decode, EditShopInfoPacket::handle),
-            serverPayload(15, ResetDynamicVolumePacket.class, ResetDynamicVolumePacket::encode, ResetDynamicVolumePacket::decode, ResetDynamicVolumePacket::handle)
+            serverPayload(15, ResetDynamicVolumePacket.class, ResetDynamicVolumePacket::encode, ResetDynamicVolumePacket::decode, ResetDynamicVolumePacket::handle),
+            serverPayload(16, LinkedMarketViewClosedPacket.class, LinkedMarketViewClosedPacket::encode, LinkedMarketViewClosedPacket::decode, LinkedMarketViewClosedPacket::handle)
     );
 
     private static final Map<ServerLoginPacketListenerImpl, CompletableFuture<Void>> PENDING_LOGINS = new ConcurrentHashMap<>();

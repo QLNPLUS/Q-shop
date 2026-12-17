@@ -28,7 +28,7 @@ import java.util.function.BiConsumer;
 
 /** Typed Fabric play payloads and an explicit, fail-closed login handshake. */
 public final class QShopNetwork {
-    public static final int PROTOCOL_VERSION = 8;
+    public static final int PROTOCOL_VERSION = 9;
     public static final Identifier LOGIN_CHANNEL =
             Identifier.fromNamespaceAndPath(QShopMod.MODID, "fabric_protocol");
     private static final Map<ServerLoginPacketListenerImpl, CompletableFuture<Void>> PENDING_LOGINS =
@@ -69,6 +69,7 @@ public final class QShopNetwork {
         PayloadTypeRegistry.clientboundPlay().register(SyncWalletPacket.TYPE, SyncWalletPacket.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TradeSuccessPacket.TYPE, TradeSuccessPacket.STREAM_CODEC);
         register(TradePacket.TYPE, TradePacket.STREAM_CODEC, TradePacket::handle);
+        register(LinkedMarketViewClosedPacket.TYPE, LinkedMarketViewClosedPacket.STREAM_CODEC, LinkedMarketViewClosedPacket::handle);
         register(EditShopPacket.TYPE, EditShopPacket.STREAM_CODEC, EditShopPacket::handle);
         register(AddEntryPacket.TYPE, AddEntryPacket.STREAM_CODEC, AddEntryPacket::handle);
         register(RemoveEntryPacket.TYPE, RemoveEntryPacket.STREAM_CODEC, RemoveEntryPacket::handle);

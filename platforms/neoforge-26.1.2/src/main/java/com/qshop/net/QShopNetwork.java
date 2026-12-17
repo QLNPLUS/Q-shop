@@ -10,7 +10,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /** NeoForge play payload registration and dispatch helpers. */
 public final class QShopNetwork {
     // Payloads changed with entry pricing, quote readiness, and stable trade entry IDs.
-    private static final String PROTOCOL_VERSION = "6";
+    private static final String PROTOCOL_VERSION = "7";
 
     private QShopNetwork() {
     }
@@ -24,6 +24,8 @@ public final class QShopNetwork {
         registrar.playToClient(OpenShopPacket.TYPE, OpenShopPacket.STREAM_CODEC);
         registrar.playToServer(TradePacket.TYPE, TradePacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));
+        registrar.playToServer(LinkedMarketViewClosedPacket.TYPE, LinkedMarketViewClosedPacket.STREAM_CODEC,
+                LinkedMarketViewClosedPacket::handle);
         registrar.playToServer(EditShopPacket.TYPE, EditShopPacket.STREAM_CODEC,
                 (packet, context) -> packet.handle(context));
         registrar.playToClient(SyncWalletPacket.TYPE, SyncWalletPacket.STREAM_CODEC);

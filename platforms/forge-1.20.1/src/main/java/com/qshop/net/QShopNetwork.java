@@ -16,7 +16,7 @@ import java.util.Optional;
 public final class QShopNetwork {
 
     // Payloads changed with random market fluctuation, price history chart, and volume impact sync.
-    private static final String PROTOCOL_VERSION = "6";
+    private static final String PROTOCOL_VERSION = "7";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(QShopMod.MODID, "main"),
@@ -51,6 +51,9 @@ public final class QShopNetwork {
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(nextId++, TradePacket.class,
                 TradePacket::encode, TradePacket::decode, TradePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(nextId++, LinkedMarketViewClosedPacket.class,
+                LinkedMarketViewClosedPacket::encode, LinkedMarketViewClosedPacket::decode, LinkedMarketViewClosedPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(nextId++, EditShopPacket.class,
                 EditShopPacket::encode, EditShopPacket::decode, EditShopPacket::handle,

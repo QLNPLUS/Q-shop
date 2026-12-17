@@ -201,6 +201,7 @@ def protocol6Check = addPricingCheck('qshopProtocol6Fixtures', 'com.qshop.net.Pr
 protocol6Check.configure {
     workingDir = new File(buildDir, 'protocol6-verification')
     args projectDir.name, new File(qshopCommonDir, "src/test/fixtures/protocol6/" + projectDir.name + ".hex").absolutePath
+    if (providers.gradleProperty("captureQShopWire").isPresent()) args 'capture'
 }
 def jeiPolicyCheck = addPricingCheck('qshopJeiPolicyChecks', 'com.qshop.jei.JeiPolicyChecks')
 def jeiServerCheck = addPricingCheck('qshopJeiServerCheck', 'com.qshop.net.jei.JeiCatalogServerAcceptance')

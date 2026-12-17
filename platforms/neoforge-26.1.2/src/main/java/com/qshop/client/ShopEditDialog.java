@@ -105,6 +105,8 @@ public class ShopEditDialog extends QShopScreen {
     private String dynRandomVolImpactStr = "0";
     private String quoteSide = "AUTO", quoteCurrency = "";
     private boolean dynRandomV2 = false;
+    private String linkedMarketId = "", linkedMarketWeight = "1";
+    private int linkFieldsY;
     private final String[] marketInputs = new String[8];
     private static final String[] MARKET_FIELDS = {"reference", "periods", "impact", "grace", "gain", "idle_cap", "period_cap", "total_cap"};
 
@@ -112,6 +114,8 @@ public class ShopEditDialog extends QShopScreen {
         quoteSide = dp.quoteSide;
         quoteCurrency = dp.quoteCurrency;
         dynRandomV2 = dp.randomV2;
+        linkedMarketId = dp.marketId;
+        linkedMarketWeight = String.valueOf(dp.marketUnitsPerTrade);
         marketInputs[0] = String.valueOf(dp.referenceUnits);
         marketInputs[1] = String.valueOf(dp.maxPeriods);
         marketInputs[2] = String.valueOf(dp.maxImpactPercent);
@@ -126,6 +130,9 @@ public class ShopEditDialog extends QShopScreen {
         dp.quoteSide = quoteSide;
         dp.quoteCurrency = quoteCurrency;
         dp.randomV2 = dynRandomV2;
+        dp.marketId = linkedMarketId;
+        try { dp.marketUnitsPerTrade = Integer.parseInt(linkedMarketWeight); }
+        catch (NumberFormatException ignored) { dp.marketUnitsPerTrade = 0; }
         try { dp.referenceUnits = Long.parseLong(marketInputs[0]); } catch (NumberFormatException ignored) { }
         try { dp.maxPeriods = Integer.parseInt(marketInputs[1]); } catch (NumberFormatException ignored) { }
         try { dp.maxImpactPercent = Double.parseDouble(marketInputs[2]); } catch (NumberFormatException ignored) { }
@@ -660,8 +667,10 @@ public class ShopEditDialog extends QShopScreen {
             dynEnabled = v;
             rebuild();
         }));
-        if (!dynEnabled) {
-            tradeContentHeight = 96;
+        if (!dynEnabled && linkedMarketId.isBlank()) {
+            linkFieldsY = 96;
+            addLinkedFields(viewTop);
+            tradeContentHeight = 140;
             maxTradeScroll = Math.max(0, tradeContentHeight - TRADE_VIEW_H);
             applyTradeScrollPositions();
             return;
@@ -737,7 +746,7 @@ public class ShopEditDialog extends QShopScreen {
                 entry.dynamicPriceHistory.clear();
             }
         });
-        resetVolBtn.active = entryIndex >= 0;
+        resetVolBtn.active = entryIndex >= 0 && linkedMarketId.isBlank();
         addScrolledWidget(resetVolBtn);
 
         addScrolledWidget(new QButton(left + 76, viewTop + 258, 156, 14, quoteLabel(), b -> nextQuote()));
@@ -759,8 +768,18 @@ public class ShopEditDialog extends QShopScreen {
                 tradeContentHeight = 310 + MARKET_FIELDS.length * 20;
             }
         }
+        linkFieldsY = tradeContentHeight + 6;
+        addLinkedFields(viewTop);
+        tradeContentHeight = linkFieldsY + 47;
         maxTradeScroll = Math.max(0, tradeContentHeight - TRADE_VIEW_H);
         applyTradeScrollPositions();
+    }
+
+    private void addLinkedFields(int top) {
+        addScrolledWidget(stateBox(left + 98, top + linkFieldsY, 134, 96, "[a-z0-9_.:/-]{0,96}",
+                linkedMarketId, value -> linkedMarketId = value));
+        addScrolledWidget(stateBox(left + 161, top + linkFieldsY + 20, 71, 7, "[0-9]{0,7}",
+                linkedMarketWeight, value -> linkedMarketWeight = value));
     }
 
     private DynamicPricing buildDynamicPricing() {
@@ -872,13 +891,18 @@ public class ShopEditDialog extends QShopScreen {
         List<CurrencyAmount> rewardCur = buildCurrencyAmounts(rewardCurrencies);
         boolean preferCommand = !commands.isEmpty() && rewardItems.isEmpty() && rewardCur.isEmpty();
         DynamicPricing config = buildDynamicPricing();
-        if (dynEnabled && (!previewRule(config).valid() || !validMarketInputs(config))) {
+        boolean invalidLink = config.hasMarketLink()
+                && (!com.qshop.market.MarketLinkRules.validId(config.marketId)
+                || !com.qshop.market.MarketLinkRules.validWeight(config.marketUnitsPerTrade)
+                || ((!payCur.isEmpty() || !rewardCur.isEmpty()) && (!config.validMarketLink() || !previewRule(config).valid())));
+        if (invalidLink || (dynEnabled && !config.hasMarketLink() && (!previewRule(config).valid() || !validMarketInputs(config)))) {
             activeTab = TAB_LIMITS;
             rebuild();
             tradeScroll = 255;
             applyTradeScrollPositions();
             if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.sendSystemMessage(
-                    Component.translatable(previewRule(config).valid() ? "qshop.gui.market_invalid_params" : "qshop.gui.market_invalid_quote"));
+                    Component.translatable(invalidLink ? "qshop.gui.linked_market_invalid"
+                             : previewRule(config).valid() ? "qshop.gui.market_invalid_params" : "qshop.gui.market_invalid_quote"));
             return;
         }
 
@@ -1243,7 +1267,7 @@ public class ShopEditDialog extends QShopScreen {
         g.text(this.font, Component.translatable("qshop.gui.reset"), left + LABEL_X, baseY + 27, 0xFFFFFFFF);
         ShopTextures.divider(g, left + 10, baseY + 46, contentW);
 
-        if (!dynEnabled) {
+        if (!dynEnabled && linkedMarketId.isBlank()) {
             drawScaledHint(g, Component.translatable("qshop.gui.dynamic_disabled_hint"),
                     left + LABEL_X, baseY + 72, contentW - 4, 0.78f, 0xFFCCCCCC);
         } else {
@@ -1319,6 +1343,10 @@ public class ShopEditDialog extends QShopScreen {
         }
 
         // 视口内输入框背景与全部滚动控件
+        g.text(this.font, Component.translatable("qshop.gui.linked_market_id"), left + LABEL_X,
+                baseY + linkFieldsY + 2, 0xFFFFFFFF);
+        g.text(this.font, Component.translatable("qshop.gui.linked_market_weight"), left + LABEL_X,
+                baseY + linkFieldsY + 22, 0xFFFFFFFF);
         for (ScrolledWidget sw : tradeScrolledWidgets) {
             AbstractWidget w = sw.widget();
             if (w instanceof EditBox b) {

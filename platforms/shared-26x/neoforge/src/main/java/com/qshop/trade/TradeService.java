@@ -64,6 +64,26 @@ public final class TradeService {
     }
 
     public static void trade(ServerPlayer player, String shopId, int tabIndex, int entryIndex, int requestedUnits) {
+        trade(player,shopId,tabIndex,entryIndex,requestedUnits,Long.MIN_VALUE);
+    }
+
+    public static void trade(ServerPlayer player, String shopId, int tabIndex, int entryIndex, int requestedUnits, long marketToken) {
+        Shop shop = ShopManager.get(shopId);
+        ShopEntry selected = null;
+        if (shop != null && tabIndex >= 0 && tabIndex < shop.tabs.size()) {
+            var entries = shop.tabs.get(tabIndex).entries;
+            if (entryIndex >= 0 && entryIndex < entries.size()) selected = entries.get(entryIndex);
+        }
+        try (var gate = com.qshop.market.LinkedMarketWorld.begin(selected)) {
+            if (!gate.acquired()) {
+                tell(player, Component.translatable("qshop.msg.market_syncing"));
+                return;
+            }
+            tradeInGuard(player,shopId,tabIndex,entryIndex,requestedUnits,marketToken);
+        }
+    }
+
+    private static void tradeInGuard(ServerPlayer player, String shopId, int tabIndex, int entryIndex, int requestedUnits, long marketToken) {
         Shop shop = ShopManager.get(shopId);
         if (shop == null) {
             tell(player, Component.translatable("qshop.msg.shop_missing", shopId));
@@ -134,13 +154,26 @@ public final class TradeService {
         }
 
         // ---- 购买前事件(可取消;只在 KubeJS 安装时触发) ----
+        if (marketToken != Long.MIN_VALUE && com.qshop.market.LinkedMarketWorld.isLinked(e)) {
+            var current = DynamicPricingService.capture(player.level().getServer(), player.getUUID(), shop, tabIndex, entryIndex, e);
+            if (!current.ready() || marketToken != current.marketToken()) {
+                tell(player, Component.translatable("qshop.msg.linked_market_quote_changed"));
+                ShopManager.openShop(player, shop, true);
+                return;
+            }
+        }
         if (!QShopTradeEvents.postBefore(player, shop, tabIndex, entryIndex, e, requestedUnits)) {
             return;
         }
 
         // ---- 按物品库存与货币余额(含动态价格)折算最大单位数 ----
-        var quote = DynamicPricingService.capture(player.level().getServer(), player.getUUID(), shop, tabIndex, entryIndex, e);
-        var shadow = payPrecision == null ? null : TradePlannerShadow.start(shop.id, e.uuid, quote, e.dynamicPricing, requestedUnits, units,
+        var quote = DynamicPricingService.capture(player.level().getServer(),player.getUUID(),shop,tabIndex,entryIndex,e);
+        if (marketToken != Long.MIN_VALUE && quote.link()!=null && (!quote.ready() || marketToken != quote.marketToken())) {
+            tell(player, Component.translatable("qshop.msg.linked_market_quote_changed"));
+            ShopManager.openShop(player, shop, true);
+            return;
+        }
+        var shadow = payPrecision == null ? null : TradePlannerShadow.start(shop.id, e.uuid, quote, quote.pricing(), requestedUnits, units,
                 payPrecision, rewardPrecision, rewardCurrencies, TradePlanner.OutputPolicy.REQUIRE_FULL);
         if (!quote.ready()) {
             if (shadow != null) shadow.compare(TradePlan.Status.MARKET_SYNCING, 0, 0, 0);
@@ -315,7 +348,7 @@ public final class TradeService {
         QShopNetwork.sendToPlayer(player, new SyncWalletPacket(wallet.snapshot()));
         QShopNetwork.sendToPlayer(player, new TradeSuccessPacket());
         ShopManager.openShop(player, shop);
-        if (e.dynamicPricing != null && e.dynamicPricing.isActive()
+        if (quote.link()==null && e.dynamicPricing != null && e.dynamicPricing.isActive()
                 && (e.dynamicPricing.scope == DynamicPricing.Scope.GLOBAL
                 || e.dynamicPricing.hasRandomVolumeImpact() || (e.dynamicPricing.isRandomMode() && e.dynamicPricing.randomV2))) {
             ShopManager.broadcastShopUpdateExcept(shop, player);
@@ -436,6 +469,24 @@ public final class TradeService {
                                                     @Nullable ResourceHandler<ItemResource> output, String shopRef,
                                                     Object tabRef, Object entryRef, int requestedUnits,
                                                     Identifier source, @Nullable BlockPos sourcePos) {
+        ShopEntry selected = null;
+        Shop shop = player == null || shopRef == null ? null : ShopManager.get(shopRef);
+        int tab = shop == null ? -1 : resolveTabIndex(shop, tabRef);
+        if (tab >= 0 && tab < shop.tabs.size()) {
+            ShopTab t = shop.tabs.get(tab);
+            int entry = resolveEntryIndex(t, entryRef);
+            if (entry >= 0 && entry < t.entries.size()) selected = t.entries.get(entry);
+        }
+        try (var gate = com.qshop.market.LinkedMarketWorld.begin(selected)) {
+            if (!gate.acquired()) return TradeResult.failure(TradeResult.Status.FAILED, requestedUnits, "Linked market is settling a trade");
+            return executeContainerInGuard(player,input,output,shopRef,tabRef,entryRef,requestedUnits,source,sourcePos);
+        }
+    }
+
+    private static TradeResult executeContainerInGuard(ServerPlayer player, @Nullable ResourceHandler<ItemResource> input,
+                                                    @Nullable ResourceHandler<ItemResource> output, String shopRef,
+                                                    Object tabRef, Object entryRef, int requestedUnits,
+                                                    Identifier source, @Nullable BlockPos sourcePos) {
         if (player == null || shopRef == null || requestedUnits < 1) {
             return TradeResult.failure(TradeResult.Status.INVALID_ARGUMENT, requestedUnits,
                     "Invalid addon trade arguments");
@@ -513,8 +564,8 @@ public final class TradeService {
                     "Trade cancelled by an event handler");
         }
 
-        var quote = DynamicPricingService.capture(player.level().getServer(), player.getUUID(), shop, tabIndex, entryIndex, e);
-        var shadow = payPrecision == null ? null : TradePlannerShadow.start(shop.id, e.uuid, quote, e.dynamicPricing, requestedUnits, units,
+        var quote = DynamicPricingService.capture(player.level().getServer(),player.getUUID(),shop,tabIndex,entryIndex,e);
+        var shadow = payPrecision == null ? null : TradePlannerShadow.start(shop.id, e.uuid, quote, quote.pricing(), requestedUnits, units,
                 payPrecision, rewardPrecision, rewardCurrencies, TradePlanner.OutputPolicy.ALLOW_PARTIAL);
         if (!quote.ready()) {
             if (shadow != null) shadow.compare(TradePlan.Status.MARKET_SYNCING, 0, 0, 0);
@@ -614,8 +665,8 @@ public final class TradeService {
             }
         }
         DynamicPricingService.recordVolume(player.level().getServer(), player.getUUID(),
-                shop, tabIndex, entryIndex, e, units, quote);
-        if (e.dynamicPricing != null && e.dynamicPricing.isActive()
+                shop, tabIndex, entryIndex, e, units,quote);
+        if (quote.link()==null && e.dynamicPricing != null && e.dynamicPricing.isActive()
                 && (e.dynamicPricing.scope == DynamicPricing.Scope.GLOBAL
                 || e.dynamicPricing.hasRandomVolumeImpact() || (e.dynamicPricing.isRandomMode() && e.dynamicPricing.randomV2))) {
             ShopManager.broadcastShopUpdate(shop);

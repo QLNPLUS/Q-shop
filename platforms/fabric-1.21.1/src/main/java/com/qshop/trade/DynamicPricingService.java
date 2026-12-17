@@ -31,6 +31,7 @@ import java.util.UUID;
  * 服务端动态定价读写与结算服务(供 TradeService、ShopManager、指令、KubeJS 与附属模组共用)。
  */
 public final class DynamicPricingService {
+    // The linked path is opt-in; ungrouped entries still use the original market adapters.
 
     /** 随机模式首次初始化时生成的历史回顾点数(让走势图一打开就有真实参考曲线)。 */
     private static final int INITIAL_RANDOM_HISTORY_STEPS = 12;
@@ -77,7 +78,8 @@ public final class DynamicPricingService {
         String sig=signature(e,rule);
         var m=data.entryMarkets.get(key);
         var old=data.marketPrices.get(shop.id + "|" + e.uuid);
-        if (m==null || !m.signature.equals(sig)) {
+        boolean resume = com.qshop.market.LinkedMarketWorld.resumeStandalone(data, key);
+        if (m==null || resume || !m.signature.equals(sig)) {
             // Never infer historical trades or overwrite V1 data when enabling the new model.
             double start=EntryMarketRuntime.startingBaseline(m == null ? null : m.state,
                     m == null && old != null ? old.currentMultiplier : 1d, dp.minMultiplier, dp.maxMultiplier);
@@ -97,16 +99,25 @@ public final class DynamicPricingService {
     }
     /** Captures a single calculation and settlement context for all legs of a transaction. */
     public record Quote(ShopEntry entry, EntryPricingRule rule, long volume, double multiplier, boolean ready,
-                        @Nullable EntryMarkets.Entry v2State, @Nullable MarketPriceHistory.State legacyState) {
+                        @Nullable EntryMarkets.Entry v2State, @Nullable MarketPriceHistory.State legacyState,
+                        @Nullable com.qshop.market.LinkedMarketWorld.Link link) {
+        public Quote(ShopEntry entry, EntryPricingRule rule, long volume, double multiplier, boolean ready,
+                     @Nullable EntryMarkets.Entry v2State, @Nullable MarketPriceHistory.State legacyState) {
+            this(entry,rule,volume,multiplier,ready,v2State,legacyState,null);
+        }
+        public DynamicPricing pricing() { return link == null ? entry.dynamicPricing : link.pricing(); }
+        public long marketToken() { return link == null ? -1 : link.token(); }
         public double total(String currency,double base,boolean pay,int count) {
-            return totalFor(entry,rule,currency,base,pay,volume,count,multiplier);
+            return totalFor(entry,rule,currency,base,pay,volume,count,multiplier,pricing());
         }
         public int affordable(String currency,double balance,double base,int cap) {
-            return affordableFor(entry,rule,currency,balance,base,volume,cap,multiplier);
+            return affordableFor(entry,rule,currency,balance,base,volume,cap,multiplier,pricing());
         }
     }
     public static Quote capture(MinecraftServer server, @Nullable UUID player, Shop shop,int tab,int idx,ShopEntry e) {
         var rule=EntryPricingRule.resolve(e);
+        var linked=com.qshop.market.LinkedMarketWorld.capture(server,shop,e,rule);
+        if(linked!=null) return new Quote(e,rule,linked.volume(),linked.multiplier(),linked.ready(),null,null,linked);
         var dp=e.dynamicPricing;
         if(dp==null || !dp.isActive() || !rule.valid())
             return new Quote(e,rule,0L,1d,true,null,null);
@@ -218,6 +229,7 @@ public final class DynamicPricingService {
                 ShopTab tab = shop.tabs.get(ti);
                 for (int ei = 0; ei < tab.entries.size(); ei++) {
                     ShopEntry entry = tab.entries.get(ei);
+                    if (com.qshop.market.LinkedMarketWorld.isLinked(entry)) continue;
                     var dp=entry.dynamicPricing;
                     var rule=EntryPricingRule.resolve(entry);
                     if ((!v2(entry) || !dp.isActive() || !rule.valid()) && stable(entry)) {
@@ -243,6 +255,7 @@ public final class DynamicPricingService {
                 ShopManager.broadcastShopUpdate(shop);
             }
         }
+        com.qshop.market.LinkedMarketWorld.tick(server);
     }
 
     /** 读取指定条目当前的随机市场行情倍率(非随机模式返回 1.0)。 */
@@ -348,8 +361,12 @@ public final class DynamicPricingService {
     }
     public static void recordVolume(MinecraftServer server, @Nullable UUID playerUuid,
                  Shop shop,int tabIndex,int entryIndex,ShopEntry entry,int tradedUnits,Quote q) {
-        if (server==null || shop==null || entry==null || tradedUnits<=0 || q.entry()!=entry || !q.ready()
-                || entry.dynamicPricing==null || !entry.dynamicPricing.isActive() || !q.rule().valid()) return;
+        if (server==null || shop==null || entry==null || tradedUnits<=0 || q.entry()!=entry || !q.ready()) return;
+        if (q.link()!=null) {
+            com.qshop.market.LinkedMarketWorld.record(server,q.link(),tradedUnits);
+            return;
+        }
+        if (entry.dynamicPricing==null || !entry.dynamicPricing.isActive() || !q.rule().valid()) return;
         long delta=tradedUnits; // Successful trade units only: a bundle of 64 still counts as one.
         var dp=entry.dynamicPricing;
         int direction=q.rule().sign(dp);
@@ -410,8 +427,12 @@ public final class DynamicPricingService {
     }
     private static double totalFor(ShopEntry entry,EntryPricingRule rule,String currencyId,double basePrice,boolean isPaySide,
                                    long startVolume,int units,double marketMultiplier) {
+        return totalFor(entry,rule,currencyId,basePrice,isPaySide,startVolume,units,marketMultiplier,
+                entry == null ? null : entry.dynamicPricing);
+    }
+    private static double totalFor(ShopEntry entry,EntryPricingRule rule,String currencyId,double basePrice,boolean isPaySide,
+                                   long startVolume,int units,double marketMultiplier,DynamicPricing dp) {
         int dec = CurrencyRegistry.decimalsOf(currencyId);
-        DynamicPricing dp = entry == null ? null : entry.dynamicPricing;
         boolean floating = dp != null && dp.isActive() && rule.matches(isPaySide, currencyId);
         return TradeCurrencyMath.total(basePrice, dec, dp, floating, floating ? rule.sign(dp) : 0,
                 startVolume, units, floating ? volumePerUnit(entry) : 1, marketMultiplier);
@@ -429,8 +450,12 @@ public final class DynamicPricingService {
     }
     private static int affordableFor(ShopEntry entry,EntryPricingRule rule,String currencyId,double balance,double basePrice,
                                     long startVolume,int maxCap,double marketMultiplier) {
+        return affordableFor(entry,rule,currencyId,balance,basePrice,startVolume,maxCap,marketMultiplier,
+                entry == null ? null : entry.dynamicPricing);
+    }
+    private static int affordableFor(ShopEntry entry,EntryPricingRule rule,String currencyId,double balance,double basePrice,
+                                     long startVolume,int maxCap,double marketMultiplier,DynamicPricing dp) {
         int dec = CurrencyRegistry.decimalsOf(currencyId);
-        DynamicPricing dp = entry == null ? null : entry.dynamicPricing;
         boolean floating = dp != null && dp.isActive() && rule.matches(true, currencyId);
         return TradeCurrencyMath.affordable(balance, basePrice, dec, dp, floating, floating ? rule.sign(dp) : 0,
                 startVolume, floating ? volumePerUnit(entry) : 1, maxCap, marketMultiplier);
@@ -446,6 +471,7 @@ public final class DynamicPricingService {
             return false;
         }
         ShopEntry entry = list.get(entryIndex);
+        if (com.qshop.market.LinkedMarketWorld.isLinked(entry)) return false;
         String key = volumeKey(shop, tabIndex, entryIndex, entry);
         QShopSavedData data = QShopSavedData.get(server);
         data.dynamicVolumes.remove(key);

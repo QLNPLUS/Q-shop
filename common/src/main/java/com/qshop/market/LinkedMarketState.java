@@ -64,11 +64,11 @@ public final class LinkedMarketState {
         if (delta == 0 || sign == 0) return false;
         if (sign > 0) up = MarketLinkRules.addSaturated(up, delta);
         else down = MarketLinkRules.addSaturated(down, delta);
-        var before = multiplier(policy);
         RandomMarketEngine.trade(engine, delta, sign, policy.randomVolumeImpactPercent, policy.stepVolume,
                 policy.minMultiplier, policy.maxMultiplier);
         double after = multiplier(policy);
-        if (Double.compare(before, after) != 0) invalidateQuote();
+        // Volume is shared UI state even at clamped or zero instantaneous impact.
+        invalidateQuote();
         changePoint(after);
         return true;
     }
@@ -81,10 +81,11 @@ public final class LinkedMarketState {
         boolean result = RandomMarketEngine.advanceWithPressure(engine, successor, baseline, abs, sign,
                 up != 0 || down != 0, policy.marketParams(), policy.minMultiplier, policy.maxMultiplier);
         if (result) {
+            boolean volumeChanged = up != 0 || down != 0;
             up = 0;
             down = 0;
             double after = multiplier(policy);
-            if (Double.compare(before, after) != 0) invalidateQuote();
+            if (volumeChanged || Double.compare(before, after) != 0) invalidateQuote();
             addPoint(after);
         }
         return result;

@@ -38,6 +38,7 @@ public final class LinkedMarketWorld {
         Map<String, Set<String>> shopsByMarket = Map.of();
         final Map<UUID, String> viewers = new HashMap<>();
         final Set<String> pendingRefresh = new HashSet<>();
+        final Set<String> pendingShops = new HashSet<>();
         final Map<UUID,java.util.LinkedHashSet<Long>> submitted = new HashMap<>();
         final Set<String> warned = new HashSet<>();
         final Map<String, Boolean> readiness = new HashMap<>();
@@ -94,6 +95,7 @@ public final class LinkedMarketWorld {
             } else {
                 ctx.policies = fetched.markets();
                 ctx.policyVersion++;
+                ctx.pendingShops.addAll(ctx.viewers.values());
                 if (!fetched.problems().isEmpty()) LOG.warn("QShop skipped invalid linked markets: {}", fetched.problems());
             }
         } catch (RuntimeException | java.io.IOException error) {
@@ -239,8 +241,9 @@ public final class LinkedMarketWorld {
             // A nested scripted transaction must not advance the locked group in the middle of settlement.
             if (policy != null && !GUARDS.get().contains(id)) prepare(server, ctx, id, policy);
         }
-        if (ctx.pendingRefresh.isEmpty()) return;
-        Set<String> dirtyShops = new HashSet<>();
+        if (ctx.pendingRefresh.isEmpty() && ctx.pendingShops.isEmpty()) return;
+        Set<String> dirtyShops = new HashSet<>(ctx.pendingShops);
+        ctx.pendingShops.clear();
         for (String id : ctx.pendingRefresh) dirtyShops.addAll(ctx.shopsByMarket.getOrDefault(id, Set.of()));
         ctx.pendingRefresh.clear();
         ctx.viewers.entrySet().removeIf(entry -> server.getPlayerList().getPlayer(entry.getKey()) == null);

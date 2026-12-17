@@ -461,8 +461,19 @@ public class ShopScreen extends QShopScreen {
         updateGridMode();
     }
 
+    private boolean keepingLinkedMarketView;
+
+    /** A replacement screen displaying the same server shop inherits this existing subscription. */
+    void keepLinkedMarketViewForReplacement() {
+        keepingLinkedMarketView = true;
+    }
+
     @Override
     public void removed() {
+        if (!keepingLinkedMarketView && !isRequesterPicker() && data != null && data.shopId != null && data.shopId.length() <= 256
+                && minecraft != null && minecraft.getConnection() != null) {
+            QShopNetwork.CHANNEL.sendToServer(new com.qshop.net.LinkedMarketViewClosedPacket(data.shopId));
+        }
         finishGridDebugDrag();
         super.removed();
     }
@@ -2028,30 +2039,30 @@ public class ShopScreen extends QShopScreen {
 
     /** 动态价格方向: +1 涨价 / -1 降价 / 0 无变化或未启用 */
     private int dynamicTrendDirection(ClientShopEntry e, boolean isPaySide) {
-        if (e.dynamicPricing == null || !e.dynamicPricing.isActive()) return 0;
+        if (e.quotedPricing() == null || !e.quotedPricing().isActive()) return 0;
         var rule = e.pricingRule();
         if (!rule.valid() || rule.paySide() != isPaySide) {
             return 0;
         }
-        return ShopViewModel.trend(e.dynamicPricing, rule.sign(e.dynamicPricing), e.dynamicVolume,
+        return ShopViewModel.trend(e.quotedPricing(), rule.sign(e.quotedPricing()), e.dynamicVolume,
                 e.dynamicMarketMultiplier);
     }
 
     private double dynamicAmount(ClientShopEntry e, CurrencyAmount ca, boolean isPaySide, int units) {
         Currency cur = findCurrency(ca.currencyId());
         int dec = cur == null ? (QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.MAX_DECIMALS : 0) : cur.decimals;
-        var rule = e.dynamicPricing != null && e.dynamicPricing.isActive() ? e.pricingRule() : null;
+        var rule = e.quotedPricing() != null && e.quotedPricing().isActive() ? e.pricingRule() : null;
         boolean floating = rule != null && rule.matches(isPaySide, ca.currencyId());
-        return ShopViewModel.amount(ca.amount(), dec, units, floating, e.dynamicPricing,
-                floating ? rule.sign(e.dynamicPricing) : 0, e.dynamicVolume, e.dynamicMarketMultiplier);
+        return ShopViewModel.amount(ca.amount(), dec, units, floating, e.quotedPricing(),
+                floating ? rule.sign(e.quotedPricing()) : 0, e.dynamicVolume, e.dynamicMarketMultiplier);
     }
 
     private Component dynamicMultiplierBadge(ClientShopEntry e) {
-        if (e.dynamicPricing == null || !e.dynamicPricing.isActive() || !e.pricingRule().valid()) {
+        if (e.quotedPricing() == null || !e.quotedPricing().isActive() || !e.pricingRule().valid()) {
             return null;
         }
-        int sign = e.pricingRule().sign(e.dynamicPricing);
-        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume, e.dynamicMarketMultiplier);
+        int sign = e.pricingRule().sign(e.quotedPricing());
+        double mult = DynamicPricingMath.unitMultiplier(e.quotedPricing(), sign, e.dynamicVolume, e.dynamicMarketMultiplier);
         String pct = CurrencyMath.formatNumber(mult * 100.0D, 1) + "%";
         if (Math.abs(mult - 1.0D) <= 0.0005D) {
             return Component.literal(" (" + pct + ")").withStyle(s -> s.withColor(0xCCCCCC));
@@ -2088,23 +2099,23 @@ public class ShopScreen extends QShopScreen {
     }
 
     private void appendDynamicTooltipLines(List<Component> lines, ClientShopEntry e) {
-        if (e.dynamicPricing == null || !e.dynamicPricing.isActive()) {
+        if (e.quotedPricing() == null || !e.quotedPricing().isActive()) {
             return;
         }
         if (!e.pricingRule().valid()) return;
-        int sign = e.pricingRule().sign(e.dynamicPricing);
-        double mult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign, e.dynamicVolume, e.dynamicMarketMultiplier);
+        int sign = e.pricingRule().sign(e.quotedPricing());
+        double mult = DynamicPricingMath.unitMultiplier(e.quotedPricing(), sign, e.dynamicVolume, e.dynamicMarketMultiplier);
         String pct = CurrencyMath.formatNumber(mult * 100.0D, 1) + "%";
         boolean up = mult > 1.0D;
         boolean changed = Math.abs(mult - 1.0D) > 0.0005D;
         int color = !changed ? 0xCCCCCC : (up ? ShopLayoutDebug.chartUpColor() : ShopLayoutDebug.chartDownColor());
-        if (e.dynamicPricing.isRandomMode()) {
-            Component intervalText = Component.translatable("qshop.dynamic.interval." + e.dynamicPricing.randomInterval.name());
+        if (e.quotedPricing().isRandomMode()) {
+            Component intervalText = Component.translatable("qshop.dynamic.interval." + e.quotedPricing().randomInterval.name());
             lines.add(Component.translatable("qshop.gui.dynamic_tip_random", pct, intervalText)
                     .withStyle(s -> s.withColor(color)));
             return;
         }
-        Component scopeText = Component.translatable("qshop.dynamic.scope." + e.dynamicPricing.scope.name());
+        Component scopeText = Component.translatable("qshop.dynamic.scope." + e.quotedPricing().scope.name());
         lines.add(Component.translatable("qshop.gui.dynamic_tip",
                         pct, scopeText, e.dynamicVolume)
                 .withStyle(s -> s.withColor(color)));
@@ -2668,8 +2679,8 @@ public class ShopScreen extends QShopScreen {
     }
 
     private static boolean hasTradePriceChart(ClientShopEntry e) {
-        return e != null && e.dynamicPricing != null && e.dynamicPricing.isActive()
-                && e.dynamicQuoteReady && e.dynamicPricing.isRandomMode()
+        return e != null && e.quotedPricing() != null && e.quotedPricing().isActive()
+                && e.dynamicQuoteReady && e.quotedPricing().isRandomMode()
                 && e.pricingRule().valid();
     }
 
@@ -3073,7 +3084,8 @@ public class ShopScreen extends QShopScreen {
         if (!e.dynamicQuoteReady || e.uuid == null || e.uuid.isBlank()) return;
         int units = parseTradeInput(tradeUnitsBox == null ? TRADE_UNITS_DEFAULT : tradeUnitsBox.getValue());
         QShopNetwork.sendToServer(new TradePacket(new TradeRequest(data.shopId, serverTabIndex(activeTab),
-                serverIndex(tradeIndex), units, e.uuid)));
+                serverIndex(tradeIndex), units, e.uuid),e.marketQuoteToken,
+                java.util.concurrent.ThreadLocalRandom.current().nextLong(1,Long.MAX_VALUE)));
         closeTrade();
     }
 
@@ -3168,10 +3180,10 @@ public class ShopScreen extends QShopScreen {
             double balance = data.balances.getOrDefault(ce.getKey(), 0D);
             Currency cur = findCurrency(ce.getKey());
             int dec = cur == null ? (QShopCommonConfig.enableDecimalCurrency() ? CurrencyMath.MAX_DECIMALS : 0) : cur.decimals;
-            var rule = e.dynamicPricing != null && e.dynamicPricing.isActive() ? e.pricingRule() : null;
+            var rule = e.quotedPricing() != null && e.quotedPricing().isActive() ? e.pricingRule() : null;
             boolean floating = rule != null && rule.matches(true, ce.getKey());
             int byBalance = ShopViewModel.affordableUnits(balance, ce.getValue(), dec, max, floating,
-                    e.dynamicPricing, floating ? rule.sign(e.dynamicPricing) : 0, e.dynamicVolume, e.dynamicMarketMultiplier);
+                    e.quotedPricing(), floating ? rule.sign(e.quotedPricing()) : 0, e.dynamicVolume, e.dynamicMarketMultiplier);
             max = Math.min(max, byBalance);
         }
         return Math.max(0, max);
@@ -3370,8 +3382,8 @@ public class ShopScreen extends QShopScreen {
         ShopTextures.priceChartPanel(g, cx, cy);
 
         boolean isPaySide = e.pricingRule().paySide();
-        int sign = e.pricingRule().sign(e.dynamicPricing);
-        double curMult = DynamicPricingMath.unitMultiplier(e.dynamicPricing, sign,
+        int sign = e.pricingRule().sign(e.quotedPricing());
+        double curMult = DynamicPricingMath.unitMultiplier(e.quotedPricing(), sign,
                 e.dynamicVolume, e.dynamicMarketMultiplier);
 
         int upRgb = ShopLayoutDebug.chartUpColor();
@@ -3560,19 +3572,19 @@ public class ShopScreen extends QShopScreen {
         int footCx = tradeChartFooterX() + (CHART_W - 12) / 2;
         int footY = tradeChartFooterY();
         float footScale = 0.66f;
-        Component modeLine = e.dynamicPricing.isRandomMode()
+        Component modeLine = e.quotedPricing().isRandomMode()
                 ? Component.translatable("qshop.dynamic.mode.RANDOM")
                         .append(" · ")
-                        .append(Component.translatable("qshop.dynamic.interval." + e.dynamicPricing.randomInterval.name()))
-                : Component.translatable("qshop.dynamic.mode." + e.dynamicPricing.mode.name())
+                        .append(Component.translatable("qshop.dynamic.interval." + e.quotedPricing().randomInterval.name()))
+                : Component.translatable("qshop.dynamic.mode." + e.quotedPricing().mode.name())
                         .append(" · ")
                         .append(Component.translatable("qshop.gui.chart_trades", e.dynamicVolume));
         int modeW = Math.round(this.font.width(QText.clip(modeLine, this.font, (int) (110 / footScale))) * footScale);
         drawScaledString(g, QText.clip(modeLine, this.font, (int) (110 / footScale)),
                 footCx - modeW / 2, footY, footScale, 0xFFCCCCCC);
 
-        String rangeStr = CurrencyMath.formatNumber(e.dynamicPricing.minMultiplier * 100.0D, 0) + "% ~ "
-                + CurrencyMath.formatNumber(e.dynamicPricing.maxMultiplier * 100.0D, 0) + "%";
+        String rangeStr = CurrencyMath.formatNumber(e.quotedPricing().minMultiplier * 100.0D, 0) + "% ~ "
+                + CurrencyMath.formatNumber(e.quotedPricing().maxMultiplier * 100.0D, 0) + "%";
         Component rangeLine = Component.translatable("qshop.gui.chart_range", rangeStr);
         int rangeW = Math.round(this.font.width(rangeLine) * 0.62f);
         drawScaledString(g, rangeLine, footCx - rangeW / 2, footY + 8, 0.62f, 0xFFCCCCCC);

@@ -42,6 +42,16 @@ public final class ShopJson {
 
     // Shared by JSON files and the KubeJS options object; absent keys keep legacy behavior.
     public static void readPricingOptions(JsonObject source, DynamicPricing dp) {
+        if (source.has("marketId")) dp.marketId = source.get("marketId").isJsonPrimitive()
+                && source.getAsJsonPrimitive("marketId").isString() ? source.get("marketId").getAsString() : "!invalid";
+        if (source.has("marketUnitsPerTrade")) {
+            dp.marketUnitsPerTrade = 0;
+            var weight = source.get("marketUnitsPerTrade");
+            if (weight.isJsonPrimitive() && weight.getAsJsonPrimitive().isNumber()) {
+                try { dp.marketUnitsPerTrade = weight.getAsBigDecimal().intValueExact(); }
+                catch (ArithmeticException ignored) {}
+            }
+        }
         if (source.has("quoteSide")) dp.quoteSide = source.get("quoteSide").getAsString();
         if (source.has("quoteCurrency")) dp.quoteCurrency = source.get("quoteCurrency").getAsString();
         if (source.has("randomV2")) dp.randomV2 = source.get("randomV2").getAsBoolean();
@@ -56,6 +66,10 @@ public final class ShopJson {
     }
 
     private static void writePricingOptions(JsonObject target, DynamicPricing dp) {
+        if (dp.hasMarketLink()) {
+            target.addProperty("marketId", dp.marketId);
+            if (dp.marketUnitsPerTrade != 1) target.addProperty("marketUnitsPerTrade", dp.marketUnitsPerTrade);
+        }
         target.addProperty("quoteSide", dp.quoteSide);
         target.addProperty("quoteCurrency", dp.quoteCurrency);
         target.addProperty("randomV2", dp.randomV2);
@@ -247,10 +261,10 @@ public final class ShopJson {
         if (e.reset != LimitReset.NEVER) {
             o.addProperty("limitReset", e.reset.name());
         }
-        if (e.dynamicPricing != null && e.dynamicPricing.enabled) {
+        if (e.dynamicPricing != null && (e.dynamicPricing.enabled || e.dynamicPricing.hasMarketLink())) {
             e.dynamicPricing.sanitize();
             JsonObject dp = new JsonObject();
-            dp.addProperty("enabled", true);
+            dp.addProperty("enabled", e.dynamicPricing.enabled);
             dp.addProperty("mode", e.dynamicPricing.mode.name());
             dp.addProperty("scope", e.dynamicPricing.scope.name());
             dp.addProperty("direction", e.dynamicPricing.direction.name());

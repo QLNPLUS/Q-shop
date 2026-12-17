@@ -15,6 +15,8 @@ public class TradePacket {
     public int entryIndex = 0;
     public int units = 1;
     public String entryUuid = "";
+    private long marketToken = -1L;
+    private long clickNonce;
 
     public TradePacket() {
     }
@@ -24,6 +26,12 @@ public class TradePacket {
     }
 
     public TradePacket(TradeRequest request) {
+        this(request,-1L,0L);
+    }
+
+    public TradePacket(TradeRequest request, long marketToken, long nonce) {
+        this.marketToken = marketToken;
+        this.clickNonce = nonce;
         this.shopId = request.shopId();
         this.tabIndex = request.tabIndex();
         this.entryIndex = request.entryIndex();
@@ -42,11 +50,13 @@ public class TradePacket {
         buf.writeInt(request.entryIndex());
         buf.writeInt(request.units());
         buf.writeUtf(request.entryUuid());
+        buf.writeLong(p.marketToken);
+        buf.writeLong(p.clickNonce);
     }
 
     public static TradePacket decode(FriendlyByteBuf buf) {
         return new TradePacket(new TradeRequest(
-                buf.readUtf(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readUtf()));
+                buf.readUtf(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readUtf()),buf.readLong(),buf.readLong());
     }
 
     // Called by the play receiver on the authoritative server thread.
@@ -71,6 +81,12 @@ public class TradePacket {
             ShopManager.openShop(player, shop, true);
             return;
         }
-        TradeService.trade(player, shop.id, request.tabIndex(), request.entryIndex(), request.units());
+        var entry = shop.tabs.get(request.tabIndex()).entries.get(request.entryIndex());
+        if (com.qshop.market.LinkedMarketWorld.isLinked(entry)) {
+            if (!com.qshop.market.LinkedMarketWorld.acceptClientIntent(player.level().getServer(), player, clickNonce)) return;
+            TradeService.trade(player, shop.id, request.tabIndex(), request.entryIndex(), request.units(), marketToken);
+        } else {
+            TradeService.trade(player, shop.id, request.tabIndex(), request.entryIndex(), request.units());
+        }
     }
 }

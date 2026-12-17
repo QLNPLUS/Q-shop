@@ -1,6 +1,6 @@
 # QShop linked markets (development)
 
-This feature is opt-in. This development release implements linked trading on Minecraft 1.21.1 NeoForge only. Builds for other supported loaders still use standalone V2. Install the same QShop build on the client and dedicated server; grouped quotes use the protocol-7 trade envelope. Sell Box and currency provider APIs are unchanged.
+This feature is opt-in. This development build includes linked markets on Minecraft 1.20.1 Forge/Fabric, and on 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 NeoForge/Fabric. Install the matching target and version of QShop on both the client and dedicated server. Older QShop peers are not wire-compatible with this feature update. Sell Box and currency provider APIs are unchanged.
 
 ## Configure a group
 
@@ -54,7 +54,7 @@ For each joined offer set `marketId`, a positive integer `marketUnitsPerTrade` (
 ]
 ```
 
-On this NeoForge target, the existing KubeJS Builder uses the same entry parser:
+The existing KubeJS Builder uses the same entry parser on 1.20.1 Forge/Fabric and 1.21.1 or 26.1.2 NeoForge. Use JSON on the other targets; this feature does not add KubeJS support to them:
 
 ```js
 let configured = false
@@ -80,7 +80,7 @@ The point fee stays 1 per completed recipe. A currency on both sides is chosen b
 
 - Three completed 64-iron trades count 192 market units. A failed request counts none. Purchase limits still count trades, not market units. Offered item quantities never change.
 - With instant pressure enabled, the first recipe uses the current multiplier and subsequent recipes use its projected progression from the same snapshot. The sum is rounded once using normal QShop currency rules. The client's total, server affordability check and amount charged use the same weights.
-- Each market has one world state. Positive and negative completed trades may cancel their delayed pressure in the same bucket; an active bucket is never treated as idle just because its net pressure is zero. A grouped offer takes the shared movement without copying state between entries.
+- Each market has one world state. Once a sale settles, subscribed shop windows also refresh their shared volume when the multiplier stays identical (for example, at a cap or with zero instantaneous movement). Positive and negative completed trades may cancel their delayed pressure in the same bucket; an active bucket is never treated as idle just because its net pressure is zero. A grouped offer takes the shared movement without copying state between entries.
 - No published or legacy trade volume is imported. A new market starts at 1×. Existing independent V2 records stay separate; taking a bound offer out of its group resumes its previous standalone multiplier without playing the grouped history or its old delayed queue. Take a world backup before enabling a group. The separate `linked_markets_v1` data does not overwrite `entry_markets_v2`.
 - A product with a tight difference between buy and sell prices may be profitable to cycle after price moves, especially with large weights. Check both directions against the full band and currency rounding; avoid enabling overlapping rates, cross-item exchanges or market manipulation rules you have not tested. The mod does not change either trade's base price automatically.
 

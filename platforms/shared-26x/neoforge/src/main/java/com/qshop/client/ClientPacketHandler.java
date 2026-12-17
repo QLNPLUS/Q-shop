@@ -47,8 +47,12 @@ public final class ClientPacketHandler {
                 if (pkt.refresh) {
                     ShopScreen narrowed = ShopScreen.fromJeiFocus(pkt, focus, false);
                     if (narrowed == null) old.onClose();
-                    else mc.gui.setScreen(narrowed);
+                    else {
+                        old.keepLinkedMarketViewForReplacement();
+                        mc.gui.setScreen(narrowed);
+                    }
                 } else {
+                    old.keepLinkedMarketViewForReplacement();
                     mc.gui.setScreen(new ShopScreen(pkt, 0, ShopScreen.rememberedEditMode(), pkt.activeTab));
                 }
                 return;
@@ -56,6 +60,7 @@ public final class ClientPacketHandler {
             // 数据刷新会使交易条目的索引/物品失效，先打断旧交易窗再替换界面。
             old.interruptForDataRefresh();
             // 保留滚动/编辑模式/tab 状态;服务端刷新时交易窗口已经被打断
+            old.keepLinkedMarketViewForReplacement();
             mc.gui.setScreen(new ShopScreen(pkt, old.scroll, old.editMode, old.activeServerTabIndex(), old.tabScroll()));
         } else if (pkt.refresh) {
             // 服务端刷新包,但玩家已不在该商店界面(关闭/切到其他界面):忽略
@@ -72,6 +77,8 @@ public final class ClientPacketHandler {
         if (mc.player == null || packet.refresh || requesterPickerActive(mc.gui.screen())) return false;
         ShopScreen shop = ShopScreen.fromJeiFocus(packet, focus, true);
         if (shop == null) return false;
+        if (mc.gui.screen() instanceof ShopScreen old && old.view.sameShop(packet.shopId))
+            old.keepLinkedMarketViewForReplacement();
         mc.gui.setScreen(shop);
         return true;
     }

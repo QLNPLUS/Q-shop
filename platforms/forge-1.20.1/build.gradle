@@ -15,7 +15,7 @@ plugins {
 
 apply plugin: 'org.spongepowered.mixin'
 
-version = '2.3.3-beta.2'
+version = '2.3.4-linked-markets.dev.2'
 
 mixin {
     add sourceSets.main, 'qshop-cobbledollars.refmap.json'
@@ -240,6 +240,7 @@ def protocol6Check = addPricingCheck('qshopProtocol6Fixtures', 'com.qshop.net.Pr
 protocol6Check.configure {
     workingDir = new File(buildDir, 'protocol6-verification')
     args projectDir.name, new File(qshopCommonDir, "src/test/fixtures/protocol6/" + projectDir.name + ".hex").absolutePath
+    if (providers.gradleProperty("captureQShopWire").isPresent()) args 'capture'
 }
 def jeiPolicyCheck = addPricingCheck('qshopJeiPolicyChecks', 'com.qshop.jei.JeiPolicyChecks')
 def jeiServerCheck = addPricingCheck('qshopJeiServerCheck', 'com.qshop.net.jei.JeiCatalogServerAcceptance')

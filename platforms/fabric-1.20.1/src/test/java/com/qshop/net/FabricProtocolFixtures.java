@@ -33,7 +33,7 @@ public final class FabricProtocolFixtures {
         check(QShopNetwork.LOGIN_CHANNEL.toString().equals("qshop:fabric_protocol"), "stable login channel");
         var version = QShopNetwork.protocolPayload();
         try {
-            check(version.readableBytes() == Integer.BYTES && version.getInt(version.readerIndex()) == 6, "login v6");
+            check(version.readableBytes() == Integer.BYTES && version.getInt(version.readerIndex()) == 7, "login v7");
             int before = version.readerIndex();
             check(QShopNetwork.isCompatibleProtocol(version) && version.readerIndex() == before, "valid login without consuming query");
         } finally {
@@ -42,13 +42,13 @@ public final class FabricProtocolFixtures {
 
         var invalid = new FriendlyByteBuf(Unpooled.buffer());
         try {
-            invalid.writeInt(5);
+            invalid.writeInt(6);
             check(!QShopNetwork.isCompatibleProtocol(invalid), "wrong login version");
             invalid.clear();
-            invalid.writeByte(6);
+            invalid.writeByte(7);
             check(!QShopNetwork.isCompatibleProtocol(invalid), "incomplete login version");
             invalid.clear();
-            invalid.writeInt(6);
+            invalid.writeInt(7);
             invalid.writeByte(0);
             check(!QShopNetwork.isCompatibleProtocol(invalid), "overlong login version");
         } finally {
@@ -63,19 +63,19 @@ public final class FabricProtocolFixtures {
                 Map.entry(6, RemoveEntryPacket.class), Map.entry(7, ReorderEntryPacket.class), Map.entry(8, CopyEntryPacket.class),
                 Map.entry(9, SwapEntryPacket.class), Map.entry(10, AddTabPacket.class), Map.entry(11, EditTabPacket.class),
                 Map.entry(12, RemoveTabPacket.class), Map.entry(13, MoveTabPacket.class), Map.entry(14, EditShopInfoPacket.class),
-                Map.entry(15, ResetDynamicVolumePacket.class));
+                Map.entry(15, ResetDynamicVolumePacket.class), Map.entry(16, LinkedMarketViewClosedPacket.class));
         var oldClientSlots = Set.of(0, 3, 4);
         var observed = new HashSet<Integer>();
         var fromServer = QShopNetwork.clientboundPayloads();
         var fromClient = QShopNetwork.serverboundPayloads();
-        check(fromServer.size() == 3 && fromClient.size() == 13, "exact supported client/server counts");
+        check(fromServer.size() == 3 && fromClient.size() == 14, "exact supported client/server counts");
         for (var descriptors : List.of(fromServer, fromClient)) {
             for (var descriptor : descriptors) {
                 int id = Integer.parseInt(descriptor.id().getPath().split("/")[2]);
-                check(descriptor.id().toString().equals("qshop:fabric/v6/" + id) && observed.add(id), "stable unique channel " + id);
+                check(descriptor.id().toString().equals("qshop:fabric/v7/" + id) && observed.add(id), "stable unique channel " + id);
                 check(descriptor.type() == expected.get(id) && oldClientSlots.contains(id) == (descriptors == fromServer),
                         "packet type and direction " + id);
-                Object packet = descriptor.type().getConstructor().newInstance();
+                Object packet = id == 16 ? new LinkedMarketViewClosedPacket("fixture") : descriptor.type().getConstructor().newInstance();
                 assertRoundTrip(descriptor, packet);
                 if (descriptors == fromClient) {
                     check(QShopNetwork.serverboundPayload(packet) == descriptor, "client route " + id);

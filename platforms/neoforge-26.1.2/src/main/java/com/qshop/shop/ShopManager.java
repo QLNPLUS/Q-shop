@@ -300,6 +300,7 @@ public final class ShopManager {
             LOGGER.error("QShop: 读取商店目录失败", e);
         }
         LOGGER.info("QShop: 已加载 {} 个商店", SHOPS.size());
+        com.qshop.market.LinkedMarketWorld.reload(server,worldConfigDir().resolve("markets.json"));
         broadcastAllShops();
     }
 
@@ -345,6 +346,7 @@ public final class ShopManager {
         writeShopFile(shop);
         SHOPS.put(shop.id, shop);
         BY_UUID.put(shop.uuid, shop);
+        com.qshop.market.LinkedMarketWorld.invalidate(server);
         broadcastShopUpdate(shop);
     }
 
@@ -455,6 +457,7 @@ public final class ShopManager {
 
     /** 向在线客户端推送商店变化；客户端只会应用当前打开该商店的刷新包。 */
     public static void openShop(ServerPlayer player, Shop shop, boolean refresh) {
+        if (!refresh && shop != null) com.qshop.market.LinkedMarketWorld.watch(player.level().getServer(),player,shop.id);
         OpenShopPacket packet = buildShopView(player, shop, refresh, null);
         if (packet != null) QShopNetwork.sendToPlayer(player, packet);
     }
@@ -465,6 +468,7 @@ public final class ShopManager {
      */
     public static OpenShopPacket openShopFromJei(ServerPlayer player, Shop shop, StableEntryRef focus) {
         if (!JeiCatalogService.mayOpen(player, shop, focus)) return null;
+        com.qshop.market.LinkedMarketWorld.watch(player.level().getServer(),player,shop.id);
         return buildShopView(player, shop, false, focus);
     }
 
@@ -531,6 +535,8 @@ public final class ShopManager {
                 List<Double> priceHistory;
                 if (!quote.ready()) {
                     priceHistory = List.of();
+                } else if (quote.link() != null) {
+                    priceHistory = quote.link().history();
                 } else if (quote.v2State() != null) {
                     priceHistory = List.copyOf(quote.v2State().history);
                 } else {
@@ -540,6 +546,10 @@ public final class ShopManager {
                 ClientShopEntry clientEntry = ClientShopEntry.from(e, i, requirementsMet, usedGlobal, usedPlayer,
                         quote.volume(), quote.multiplier(), priceHistory);
                 clientEntry.dynamicQuoteReady = quote.ready();
+                if (quote.link() != null) {
+                    clientEntry.marketQuotePricing = quote.pricing();
+                    clientEntry.marketQuoteToken = quote.marketToken();
+                }
                 if (focus != null) {
                     clientEntry.displayName = JeiCatalogService.safeLabel(clientEntry.displayName);
                     clientEntry.description = "";

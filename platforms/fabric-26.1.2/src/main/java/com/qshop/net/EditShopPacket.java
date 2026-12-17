@@ -184,7 +184,7 @@ public class EditShopPacket implements CustomPacketPayload {
             buf.writeUtf(stageDescription == null ? "" : stageDescription);
         }
         buf.writeBoolean(p.showWhenRequirementsNotMet);
-        boolean dpEnabled = p.dynamicPricing != null && p.dynamicPricing.enabled;
+        boolean dpEnabled = p.dynamicPricing != null && (p.dynamicPricing.enabled || p.dynamicPricing.hasMarketLink());
         buf.writeBoolean(dpEnabled);
         if (dpEnabled) {
             DynamicPricing dp = p.dynamicPricing;

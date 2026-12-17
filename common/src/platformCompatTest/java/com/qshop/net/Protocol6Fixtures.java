@@ -45,7 +45,7 @@ public final class Protocol6Fixtures {
         fixtures.put("trade", trade);
         if (linked) {
             byte[] grouped = encodeTrade(linkedTrade());
-            check(HEX.formatHex(grouped).endsWith("000000000000007b0000000000005909"), "independent v7 token and nonce");
+            check(HEX.formatHex(grouped).endsWith("000000000000007b0000000000005909"), "independent linked token and nonce");
             fixtures.put("linked-trade", grouped);
         }
         fixtures.put("raw-trade", encodeTrade(new TradePacket("店", -1, 5, 0, "")));
@@ -53,7 +53,7 @@ public final class Protocol6Fixtures {
         fixtures.put("open-default", Protocol6Target.encodeOpen(open(false)));
         fixtures.put("edit", Protocol6Target.encodeEdit(edit(true)));
         fixtures.put("edit-default", Protocol6Target.encodeEdit(edit(false)));
-        String header = (linked ? "# QShop protocol-7 linked markets" : "# QShop protocol-6 baseline " + BASELINE) + " target=" + args[0];
+        String header = (linked ? "# QShop linked market body with quote token and nonce" : "# QShop protocol-6 baseline " + BASELINE) + " target=" + args[0];
         if (capture) {
             fixtures.forEach(Protocol6Fixtures::checkRoundTrip);
             var lines = new java.util.ArrayList<String>();
@@ -83,7 +83,7 @@ public final class Protocol6Fixtures {
         }
         if (!capture) {
             checkPresentation();
-            System.out.println((linked ? "QSHOP_PROTOCOL7" : "QSHOP_PROTOCOL6") + " PASS target=" + args[0] + " checks=" + checks);
+            System.out.println((linked ? "QSHOP_LINKED_WIRE" : "QSHOP_PROTOCOL6") + " PASS target=" + args[0] + " checks=" + checks);
         }
     }
 

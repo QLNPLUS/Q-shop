@@ -42,6 +42,17 @@ public final class LinkedMarketChecks {
         eq(com.qshop.network.ShopViewModel.amount(640,0,3,true,policy,1,0,1),pay,"GUI and server use the same weighted slope");
         expect(com.qshop.network.ShopViewModel.affordableUnits(1300,640,0,3,true,policy,1,193,1.03015625)==1,
                 "GUI affordability agrees with weighted server cost");
+        var flat = policy.copy();
+        flat.randomVolumeImpactPercent=0;
+        var neutral = new LinkedMarketState("flat",1,1);
+        long beforeFlat=neutral.revision();
+        expect(neutral.record(1,5,1,flat) && neutral.revision()!=beforeFlat
+                && neutral.engine().periodUnits==5,"zero-impact market publishes updated volume");
+        eq(neutral.multiplier(flat),1,"zero-impact volume does not move the quote");
+        long afterFlat=neutral.revision();
+        expect(neutral.advance(2,1,flat) && neutral.revision()!=afterFlat
+                && neutral.engine().periodUnits==0,"zero-impact market publishes bucket reset");
+
         expect(m.record(3,64,1,policy),"three bundles committed");
         expect(m.increaseUnits()==192 && m.decreaseUnits()==0,"three 64-unit bundles record 192");
         eq(m.multiplier(policy),1.03,"next quote follows committed slippage");
