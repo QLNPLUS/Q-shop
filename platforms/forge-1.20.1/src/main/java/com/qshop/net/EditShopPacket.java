@@ -45,6 +45,11 @@ public class EditShopPacket {
     public boolean showWhenRequirementsNotMet = false;
     public DynamicPricing dynamicPricing = new DynamicPricing();
     public boolean preferCommand = false;
+    public boolean closeBeforeCommands;
+    public EditShopPacket withCloseBeforeCommands(boolean close) {
+        closeBeforeCommands = close;
+        return this;
+    }
 
     public EditShopPacket() {
     }
@@ -195,6 +200,7 @@ public class EditShopPacket {
             ClientShopEntry.writePricingExtension(buf, dp);
         }
         buf.writeBoolean(p.preferCommand);
+        if (p.closeBeforeCommands) buf.writeBoolean(true);
     }
 
     public static EditShopPacket decode(FriendlyByteBuf buf) {
@@ -263,6 +269,7 @@ public class EditShopPacket {
             p.dynamicPricing = dp;
         }
         p.preferCommand = buf.isReadable() && buf.readBoolean();
+        p.closeBeforeCommands = buf.isReadable() && buf.readBoolean();
         return p;
     }
 
@@ -327,6 +334,7 @@ public class EditShopPacket {
         e.requiredStageDescriptions.clear();
         e.requiredStageDescriptions.addAll(requiredStageDescriptions);
         e.showWhenRequirementsNotMet = showWhenRequirementsNotMet;
+        e.closeBeforeCommands = closeBeforeCommands && !e.commands.isEmpty();
         e.dynamicPricing = dynamicPricing == null ? new DynamicPricing() : dynamicPricing.copy();
 
         List<CurrencyAmount> normalizedPayCur = normalizeCurrencies(payCurrencies);

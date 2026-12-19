@@ -125,6 +125,46 @@ public final class RequesterPickerChecks {
             buf.release();
         }
 
+
+        // Rendering inputs survive the very same native wire used by Requester; the private server data still does not.
+        String name = "Synthetic variant A";
+        offer.item.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(name));
+        offer.displayItem.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(name));
+        tab.icon.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(name));
+        OpenShopPacket styled = project(shop);
+        RegistryFriendlyByteBuf variantBuf = new RegistryFriendlyByteBuf(Unpooled.buffer(),
+                RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY), ConnectionType.NEOFORGE);
+        try {
+            OpenShopPacket.encode(styled, variantBuf);
+            check(!variantBuf.toString(StandardCharsets.ISO_8859_1).contains(PRIVATE),
+                    "cosmetic fields do not weaken server-private metadata filtering");
+            var decoded = OpenShopPacket.decode(variantBuf);
+            var item = decoded.entries.get(0);
+            check(name.equals(item.displayItem.getHoverName().getString()) && name.equals(item.item.getHoverName().getString())
+                    && name.equals(item.rewardItems.get(0).getHoverName().getString())
+                    && name.equals(decoded.tabs.get(0).icon.getHoverName().getString()),
+                    "public variant name survives tab, offer icon, base stack and reward leg after actual codec round trip");
+        } finally { variantBuf.release(); }
+
+        var gun = new CompoundTag();
+        gun.putString("GunId", "tacz:example_a");
+        gun.putString("GunFireMode", "SEMI");
+        gun.putInt("GunCurrentAmmoCount", 7);
+        gun.putString("owner_data", PRIVATE);
+        var part = new CompoundTag(); part.putString("id", "tacz:attachment"); part.putByte("Count", (byte)1);
+        var sub = new CompoundTag(); sub.putString("AttachmentId", "tacz:optic_a"); sub.putString("owner_data", PRIVATE);
+        part.put("tag", sub); gun.put("AttachmentSCOPE", part);
+        var projected = RequesterPreviewData.variant(gun, false);
+        var expected = gun.copy(); expected.remove("owner_data");
+        var safePart = part.copy(); var safeSub = sub.copy(); safeSub.remove("owner_data");
+        safePart.put("tag", safeSub); expected.put("AttachmentSCOPE", safePart);
+        check(expected.equals(projected) && !projected.equals(gun),
+                "TaCZ model ID, mode, count & nested attachment identity copied, outer/inner private data omitted");
+
+        offer.displayItem.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("x".repeat(20000)));
+        check(project(shop) == null, "oversized cosmetic offer omitted instead of substituting the wrong item");
+        offer.displayItem = privateItem(1);
+
         tab.requesterVisibility = SHOWN;
         offer.requesterVisibility = SHOWN;
         shop.requesterVisibility = HIDDEN;

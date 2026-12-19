@@ -45,6 +45,7 @@ public class ClientShopEntry {
     public final List<String> requiredStages = new ArrayList<>();
     public final List<String> requiredStageDescriptions = new ArrayList<>();
     public boolean showWhenRequirementsNotMet = false;
+    public boolean closeBeforeCommands;
     public int usedGlobal = 0;
     public int usedPlayer = 0;
     /** 动态定价配置、当前周期累计交易量、随机行情倍率及历史走势点 */
@@ -181,6 +182,7 @@ public class ClientShopEntry {
         c.requiredStages.addAll(e.requiredStages);
         c.requiredStageDescriptions.addAll(e.requiredStageDescriptions);
         c.showWhenRequirementsNotMet = e.showWhenRequirementsNotMet;
+        c.closeBeforeCommands = e.closeBeforeCommands;
         c.usedGlobal = usedGlobal;
         c.usedPlayer = usedPlayer;
         c.dynamicPricing = e.dynamicPricing == null ? new DynamicPricing() : e.dynamicPricing.copy();
@@ -232,7 +234,7 @@ public class ClientShopEntry {
         for (String description : e.requiredStageDescriptions) {
             buf.writeUtf(description == null ? "" : description);
         }
-        buf.writeBoolean(e.showWhenRequirementsNotMet);
+        buf.writeByte((e.showWhenRequirementsNotMet ? 1 : 0) | (e.closeBeforeCommands ? 2 : 0));
         buf.writeInt(e.usedGlobal);
         buf.writeInt(e.usedPlayer);
         boolean dpEnabled = e.dynamicPricing != null && (e.dynamicPricing.enabled || e.dynamicPricing.hasMarketLink());
@@ -313,7 +315,9 @@ public class ClientShopEntry {
         for (int i = 0; i < n; i++) {
             c.requiredStageDescriptions.add(buf.readUtf());
         }
-        c.showWhenRequirementsNotMet = buf.readBoolean();
+        int entryFlags = buf.readUnsignedByte();
+        c.showWhenRequirementsNotMet = (entryFlags & 1) != 0;
+        c.closeBeforeCommands = (entryFlags & 2) != 0;
         c.usedGlobal = buf.readInt();
         c.usedPlayer = buf.readInt();
         if (buf.readBoolean()) {

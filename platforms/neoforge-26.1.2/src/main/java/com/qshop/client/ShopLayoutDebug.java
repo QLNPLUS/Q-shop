@@ -32,6 +32,7 @@ public final class ShopLayoutDebug {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "qshop_layout.json";
     private static final Identifier STYLE_FILE = Identifier.fromNamespaceAndPath("qshop", "style.json");
+    private static final Identifier BUNDLED_LAYOUT = Identifier.fromNamespaceAndPath("qshop", "qshop_layout.json");
     private static final int MAX_OFFSET = 512;
     private static final EnumMap<Layout, EnumMap<Widget, Position>> DEFAULT_POSITIONS = defaultPositions();
     private static final EnumMap<Layout, EnumMap<Widget, Position>> POSITIONS = emptyPositions();
@@ -779,14 +780,15 @@ public final class ShopLayoutDebug {
         styleChartFlatColor = -1;
         styleChartGridColor = -1;
         styleChartBaselineColor = -1;
-        loadResourcePackStyle();
+        loadResourcePackStyle(BUNDLED_LAYOUT);
+        loadResourcePackStyle(STYLE_FILE);
         loadLocalLayout();
     }
 
-    private static void loadResourcePackStyle() {
+    private static void loadResourcePackStyle(Identifier location) {
         try {
             Minecraft minecraft = Minecraft.getInstance();
-            Resource resource = minecraft.getResourceManager().getResource(STYLE_FILE).orElse(null);
+            Resource resource = minecraft.getResourceManager().getResource(location).orElse(null);
             if (resource == null) {
                 return;
             }

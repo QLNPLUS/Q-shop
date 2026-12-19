@@ -191,6 +191,7 @@ public class ShopEditDialog extends QShopScreen {
     private String stagesStr = "";
     private String stageDescriptionsStr = "";
     private boolean showWhenRequirementsNotMet = false;
+    private boolean closeBeforeCommands;
     private final List<CommandData> commands = new ArrayList<>();
 
     // ---- 交易分页滚动状态 ----
@@ -301,6 +302,7 @@ public class ShopEditDialog extends QShopScreen {
             this.stagesStr = String.join(",", entry.requiredStages);
             this.stageDescriptionsStr = String.join(",", entry.requiredStageDescriptions);
             this.showWhenRequirementsNotMet = entry.showWhenRequirementsNotMet;
+            this.closeBeforeCommands = entry.closeBeforeCommands;
         }
     }
 
@@ -547,6 +549,12 @@ public class ShopEditDialog extends QShopScreen {
             relY += 18;
         }
 
+        if (!commands.isEmpty()) {
+            addScrolledWidget(new QCheckbox(left + LABEL_X, viewTop + relY,
+                    Component.translatable("qshop.gui.close_before_commands"), closeBeforeCommands,
+                    value -> closeBeforeCommands = value));
+            relY += 18;
+        }
         div2RelY = relY + 2;
         relY += 8;
 
@@ -913,7 +921,7 @@ public class ShopEditDialog extends QShopScreen {
                 globalLimit, playerLimit, reset.name(), cmds,
                 titleStr, descStr, displayItem,
                 splitList(questsStr), splitList(stagesStr), splitStageDescriptions(stageDescriptionsStr),
-                showWhenRequirementsNotMet, config, preferCommand));
+                showWhenRequirementsNotMet, config, preferCommand).withCloseBeforeCommands(closeBeforeCommands));
         back();
     }
 

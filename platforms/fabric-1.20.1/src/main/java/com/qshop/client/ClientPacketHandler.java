@@ -83,6 +83,22 @@ public final class ClientPacketHandler {
         }
     }
 
+    public static void tradeSuccess(com.qshop.net.TradeSuccessPacket packet) {
+        if (packet.closeToken == 0L) {
+            tradeSuccess();
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        boolean closed = false;
+        // Do not dismiss the requester's picker or a different mod's GUI if the user switched screens.
+        if (mc.screen instanceof ShopScreen shop && !shop.isRequesterPicker() && shop.view.sameShop(packet.shopToClose)) {
+            shop.onClose();
+            closed = mc.screen == null;
+        }
+        if (mc.getConnection() != null)
+            QShopClient.sendToServer(com.qshop.net.TradePacket.closeReply(packet.closeToken, closed));
+    }
+
     public static void tradeSuccess() {
         QShopSoundEffects.playTradeSuccess();
     }

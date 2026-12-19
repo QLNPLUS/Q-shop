@@ -10,7 +10,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /** NeoForge play payload registration and dispatch helpers. */
 public final class QShopNetwork {
     // Payloads changed with entry pricing, quote readiness, and stable trade entry IDs.
-    private static final String PROTOCOL_VERSION = "7";
+    private static final String PROTOCOL_VERSION = "8";
 
     private QShopNetwork() {
     }

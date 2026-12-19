@@ -39,6 +39,11 @@ public class TradePacket {
         this.entryUuid = request.entryUuid();
     }
 
+    /** Server-issued token only; no command, price, entry or permission is accepted here. */
+    public static TradePacket closeReply(long token, boolean closed) {
+        return new TradePacket(new TradeRequest("", -2, closed ? -2 : -3, 1, ""), -1L, token);
+    }
+
     private TradeRequest request() {
         return new TradeRequest(shopId, tabIndex, entryIndex, units, entryUuid);
     }
@@ -62,6 +67,10 @@ public class TradePacket {
     // Called by the play receiver on the authoritative server thread.
     void handle(ServerPlayer player) {
         if (player == null) return;
+        if (shopId.isEmpty() && tabIndex == -2 && (entryIndex == -2 || entryIndex == -3)) {
+            TradeService.confirmShopClose(player, clickNonce, entryIndex == -2);
+            return;
+        }
         TradeRequest request = request();
         var shop = ShopManager.get(request.shopId());
         if (shop == null) {

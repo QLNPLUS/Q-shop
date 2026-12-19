@@ -1,4 +1,5 @@
 {
+  "qshop.gui.close_before_commands": "Close shop before running commands",
   "qshop.currency.cobbledollars_native": "CobbleDollars",
   "qshop.msg.cobbledollars_unavailable": "CobbleDollars is unavailable for this trade (requires an online account and exact whole amounts).",
   "qshop.requester.picker.shops": "Select a shop for Requester",

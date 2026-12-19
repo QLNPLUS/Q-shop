@@ -15,7 +15,7 @@ plugins {
 
 apply plugin: 'org.spongepowered.mixin'
 
-version = '2.4.0'
+version = '2.4.1-dev.1'
 
 mixin {
     add sourceSets.main, 'qshop-cobbledollars.refmap.json'

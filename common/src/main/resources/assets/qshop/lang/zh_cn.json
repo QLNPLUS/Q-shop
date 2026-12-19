@@ -1,4 +1,5 @@
 {
+  "qshop.gui.close_before_commands": "关闭界面后运行指令",
   "qshop.currency.cobbledollars_native": "CobbleDollars",
   "qshop.msg.cobbledollars_unavailable": "这笔交易无法使用 CobbleDollars：需要在线账户，余额及金额须为允许范围内的整数。",
   "qshop.requester.picker.shops": "为请求器选择商店",

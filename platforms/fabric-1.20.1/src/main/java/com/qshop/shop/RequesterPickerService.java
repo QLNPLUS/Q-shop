@@ -47,12 +47,13 @@ public final class RequesterPickerService {
     public static List<RequesterShop> shops(ServerPlayer viewer, UUID ownerId, Predicate<ShopEntry> supported) {
         Scope scope = Scope.create(viewer, ownerId);
         if (scope == null || supported == null) return List.of();
+        PreviewBudget budget = new PreviewBudget();
         List<RequesterShop> rows = new ArrayList<>();
         int scanned = 0;
         for (Shop shop : ShopManager.all()) {
             if (++scanned > MAX_SHOPS_SCANNED || rows.size() >= MAX_SHOPS) break;
             if (scan(scope, shop, supported, true) != null) {
-                rows.add(new RequesterShop(shop.id, bounded(shop.displayNameOrId(), 256), icon(shop.icon)));
+                rows.add(new RequesterShop(shop.id, bounded(shop.displayNameOrId(), 256), budget.icon(shop.icon)));
             }
         }
         return List.copyOf(rows);
@@ -72,12 +73,17 @@ public final class RequesterPickerService {
                 entry -> CobbleDollarsCompat.requesterEligible(scope.owner, entry)
                         && RequesterOfferAccess.ownerRequirements(scope.server, scope.ownerId, scope.owner, entry)
                         && (scope.viewer == scope.owner || RequesterOfferAccess.nativeRequirements(scope.viewer, entry)),
-                entry -> nativeStockVisible(scope, shop, entry), firstOnly);
+                entry -> nativeStockVisible(scope, shop, entry), firstOnly, new PreviewBudget());
     }
 
     // Shared by list and detail. Authority is injected by scan above, never by a packet or client input.
     static OpenShopPacket project(Shop shop, Predicate<ShopEntry> supported, Predicate<ShopTab> tabAccess,
                                   Predicate<ShopEntry> entryAccess, Predicate<ShopEntry> stockVisible, boolean firstOnly) {
+        return project(shop, supported, tabAccess, entryAccess, stockVisible, firstOnly, new PreviewBudget());
+    }
+
+    private static OpenShopPacket project(Shop shop, Predicate<ShopEntry> supported, Predicate<ShopTab> tabAccess,
+                                  Predicate<ShopEntry> entryAccess, Predicate<ShopEntry> stockVisible, boolean firstOnly, PreviewBudget budget) {
         if (shop == null || shop.id == null || shop.id.isBlank() || shop.id.length() > 128
                 || shop.tabs.size() > MAX_SCAN || !RequesterOfferAccess.showShop(shop)) return null;
         List<ClientTab> tabs = new ArrayList<>();
@@ -97,7 +103,7 @@ public final class RequesterPickerService {
             row.uuid = tabId;
             row.name = bounded(tab.displayName(), 256);
             row.description = bounded(tab.description, 512);
-            row.icon = icon(tab.icon);
+            row.icon = budget.icon(tab.icon);
             row.requirementsMet = true;
             Map<String, Integer> entryIds = occurrences(tab.entries.stream().map(e -> e.uuid).toList());
             for (int ei = 0; ei < tab.entries.size() && ei < MAX_SCAN && scanned++ < MAX_SCAN
@@ -107,17 +113,12 @@ public final class RequesterPickerService {
                 if (entryId == null || entryIds.get(entryId) != 1 || !RequesterOfferAccess.showEntry(shop, tab, entry)
                         || !entryAccess.test(entry) || entry.isEmptyTrade() || !supported.test(entry)
                         || !withinBounds(entry) || !stockVisible.test(entry)) continue;
-                if (firstOnly) return new OpenShopPacket(); // marker only; never transmitted
                 ClientShopEntry offer = ClientShopEntry.from(entry, ei, true, 0, 0);
                 offer.uuid = entryId;
                 offer.displayName = bounded(offer.displayName, 256);
                 offer.description = bounded(offer.description, 512);
-                offer.displayItem = icon(offer.displayItem);
-                offer.item = cosmeticStack(offer.item);
-                offer.give.replaceAll(RequesterPickerService::cosmeticStack);
-                offer.receive.replaceAll(RequesterPickerService::cosmeticStack);
-                offer.payItems.replaceAll(RequesterPickerService::cosmeticStack);
-                offer.rewardItems.replaceAll(RequesterPickerService::cosmeticStack);
+                if (!budget.project(offer)) continue; // omit an unrepresentable offer, never show the wrong variant
+                if (firstOnly) return new OpenShopPacket(); // marker only; never transmitted
                 offer.commands.clear();
                 offer.requiredQuests.clear();
                 offer.requiredStages.clear();
@@ -139,7 +140,7 @@ public final class RequesterPickerService {
         var currencies = CurrencyRegistry.all().stream().filter(c -> currencyIds.contains(c.id)).toList();
         String displayCurrency = currencyIds.contains(shop.currency) ? shop.currency : currencyIds.stream().findFirst().orElse("");
         return new OpenShopPacket(shop.id, bounded(shop.displayNameOrKey(), 256), displayCurrency,
-                icon(shop.icon), tabs, Map.of(), currencies, false, shop.dataVersion, false);
+                budget.icon(shop.icon), tabs, Map.of(), currencies, false, shop.dataVersion, false);
     }
 
     private static boolean nativeStockVisible(Scope scope, Shop shop, ShopEntry entry) {
@@ -191,12 +192,73 @@ public final class RequesterPickerService {
         }
     }
 
-    private static ItemStack icon(ItemStack stack) {
-        return stack == null || stack.isEmpty() ? ItemStack.EMPTY : new ItemStack(stack.getItem());
+    /** Presentation only. The trade, persistence and delivery paths continue to use the original server stack. */
+    private static final class PreviewBudget {
+        static final int MAX_STACK_BYTES = 16384, MAX_TOTAL_BYTES = 262144;
+        private int used;
+        
+        ItemStack icon(ItemStack source) {
+            try { return stack(source, 1); }
+            catch (RuntimeException tooLargeOrInvalid) { return ItemStack.EMPTY; }
+        }
+        boolean project(ClientShopEntry offer) {
+            int checkpoint = used;
+            try {
+                offer.displayItem = stack(offer.displayItem, 1);
+                offer.item = stack(offer.item);
+                offer.give.replaceAll(this::stack);
+                offer.receive.replaceAll(this::stack);
+                offer.payItems.replaceAll(this::stack);
+                offer.rewardItems.replaceAll(this::stack);
+                return true;
+            } catch (RuntimeException tooLargeOrInvalid) {
+                used = checkpoint;
+                return false;
+            }
+        }
+        ItemStack stack(ItemStack source) { return stack(source, source == null ? 0 : source.getCount()); }
+        ItemStack stack(ItemStack source, int count) {
+            if (source == null || source.isEmpty()) return ItemStack.EMPTY;
+            ItemStack out = visibleStack(source, count);
+            var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer(128, MAX_STACK_BYTES));
+            try {
+                buf.writeItem(out);
+                if (used + buf.writerIndex() > MAX_TOTAL_BYTES) throw new IllegalArgumentException("preview byte budget");
+                used += buf.writerIndex();
+                return out;
+            } finally {
+                buf.release();
+            }
+        }
     }
 
-    private static ItemStack cosmeticStack(ItemStack stack) {
-        return stack == null || stack.isEmpty() ? ItemStack.EMPTY : new ItemStack(stack.getItem(), stack.getCount());
+    private static ItemStack visibleStack(ItemStack source, int count) {
+        var out = new ItemStack(source.getItem(), count);
+        var tag = source.getTag();
+        if (tag == null) return out;
+        boolean tacz = "tacz".equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(source.getItem()).getNamespace());
+        var pub = tacz ? RequesterPreviewData.variant(tag, false) : new net.minecraft.nbt.CompoundTag();
+        for (String key : List.of("CustomModelData", "Damage", "Potion", "CustomPotionColor", "HideFlags",
+                "Unbreakable", "TrimMaterial", "TrimPattern")) RequesterPreviewData.simple(tag, pub, key);
+        if (tag.get("display") instanceof net.minecraft.nbt.CompoundTag display) {
+            var visible = new net.minecraft.nbt.CompoundTag();
+            RequesterPreviewData.simple(display, visible, "Name"); RequesterPreviewData.simple(display, visible, "color");
+            if (display.get("Lore") instanceof net.minecraft.nbt.ListTag lore && lore.getElementType() == 8
+                    && lore.sizeInBytes() < 8192) visible.put("Lore", lore.copy());
+            if (!visible.isEmpty()) pub.put("display", visible);
+        }
+        for (String key : List.of("Enchantments", "StoredEnchantments")) {
+            if (!(tag.get(key) instanceof net.minecraft.nbt.ListTag enchants) || enchants.size() > 64) continue;
+            var visible = new net.minecraft.nbt.ListTag();
+            for (var element : enchants) if (element instanceof net.minecraft.nbt.CompoundTag enchant) {
+                var id = new net.minecraft.nbt.CompoundTag();
+                RequesterPreviewData.simple(enchant, id, "id"); RequesterPreviewData.simple(enchant, id, "lvl");
+                if (!id.isEmpty()) visible.add(id);
+            }
+            if (!visible.isEmpty()) pub.put(key, visible);
+        }
+        if (!pub.isEmpty()) out.setTag(pub);
+        return out;
     }
 
     private static int length(String text) {

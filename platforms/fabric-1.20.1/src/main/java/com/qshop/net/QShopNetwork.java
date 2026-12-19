@@ -26,7 +26,7 @@ import java.util.function.Function;
 
 /** Fabric 1.20.1 login and play transport. Client-only calls live in QShopClient. */
 public final class QShopNetwork {
-    static final int PROTOCOL_VERSION = 7;
+    static final int PROTOCOL_VERSION = 8;
     public static final ResourceLocation LOGIN_CHANNEL = new ResourceLocation(QShopMod.MODID, "fabric_protocol");
 
     public static final Payload<OpenShopPacket> OPEN_SHOP =

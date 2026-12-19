@@ -67,7 +67,28 @@ public final class TradeService {
         trade(player,shopId,tabIndex,entryIndex,requestedUnits,Long.MIN_VALUE);
     }
 
+    private static final com.qshop.trade.core.ShopCloseGate<ServerPlayer> CLOSE_GATE =
+            new com.qshop.trade.core.ShopCloseGate<>();
+
+    public static void confirmShopClose(ServerPlayer player, long token, boolean closed) {
+        var intent = CLOSE_GATE.take(player, token);
+        if (intent == null || !closed) return;
+        Shop shop = ShopManager.get(intent.shop());
+        if (shop == null || intent.tab() < 0 || intent.tab() >= shop.tabs.size()) return;
+        var entries = shop.tabs.get(intent.tab()).entries;
+        if (intent.entry() < 0 || intent.entry() >= entries.size()
+                || !intent.entrySnapshot().equals(com.qshop.shop.ShopJson.entryToJson(entries.get(intent.entry())).toString())) {
+            tell(player, Component.translatable("qshop.msg.trade_entry_changed"));
+            return;
+        }
+        trade(player,intent.shop(),intent.tab(),intent.entry(),intent.units(),intent.marketToken(),true);
+    }
+
     public static void trade(ServerPlayer player, String shopId, int tabIndex, int entryIndex, int requestedUnits, long marketToken) {
+        trade(player,shopId,tabIndex,entryIndex,requestedUnits,marketToken,false);
+    }
+
+    private static void trade(ServerPlayer player, String shopId, int tabIndex, int entryIndex, int requestedUnits, long marketToken, boolean closed) {
         Shop shop = ShopManager.get(shopId);
         ShopEntry selected = null;
         if (shop != null && tabIndex >= 0 && tabIndex < shop.tabs.size()) {
@@ -79,11 +100,11 @@ public final class TradeService {
                 tell(player, Component.translatable("qshop.msg.market_syncing"));
                 return;
             }
-            tradeInGuard(player,shopId,tabIndex,entryIndex,requestedUnits,marketToken);
+            tradeInGuard(player,shopId,tabIndex,entryIndex,requestedUnits,marketToken,closed);
         }
     }
 
-    private static void tradeInGuard(ServerPlayer player, String shopId, int tabIndex, int entryIndex, int requestedUnits, long marketToken) {
+    private static void tradeInGuard(ServerPlayer player, String shopId, int tabIndex, int entryIndex, int requestedUnits, long marketToken, boolean closed) {
         Shop shop = ShopManager.get(shopId);
         if (shop == null) {
             tell(player, Component.translatable("qshop.msg.shop_missing", shopId));
@@ -162,7 +183,9 @@ public final class TradeService {
                 return;
             }
         }
-        if (!QShopTradeEvents.postBefore(player, shop, tabIndex, entryIndex, e, requestedUnits)) {
+        boolean needsClose = e.closeBeforeCommands && !e.commands.isEmpty();
+        if (!closed && needsClose && CLOSE_GATE.waiting(player)) return;
+        if (!closed && !QShopTradeEvents.postBefore(player, shop, tabIndex, entryIndex, e, requestedUnits)) {
             return;
         }
 
@@ -224,6 +247,15 @@ public final class TradeService {
         if (shadow != null) shadow.compare(TradePlan.Status.PLANNED, units, units, units);
         if (!CobbleDollarsSettlement.canSettleExternal(player, e, quote, payCurrencies, rewardCurrencies, units)) {
             tell(player, Component.translatable("qshop.msg.cobbledollars_unavailable"));
+            return;
+        }
+        // Preflight completed without withdrawing anything. After the matching UI is gone,
+        // repeat all stock, wallet, market and inventory checks before settling exactly once.
+        if (needsClose && !closed) {
+            long token = CLOSE_GATE.issue(player, new com.qshop.trade.core.ShopCloseGate.Intent(
+                    shopId, tabIndex, entryIndex, requestedUnits, marketToken,
+                    com.qshop.shop.ShopJson.entryToJson(e).toString()));
+            if (token != 0L) QShopNetwork.sendToPlayer(player, new TradeSuccessPacket(shopId, token));
             return;
         }
         Map<String, Double> oldPayBalances = new LinkedHashMap<>();
@@ -359,7 +391,7 @@ public final class TradeService {
         // ---- 刷新界面与钱包(全服动态价格变动时同时推送给其他在线玩家) ----
         QShopNetwork.sendToPlayer(player, new SyncWalletPacket(CurrencyService.INSTANCE.snapshot(player)));
         QShopNetwork.sendToPlayer(player, new TradeSuccessPacket());
-        ShopManager.openShop(player, shop);
+        if (!closed) ShopManager.openShop(player, shop);
         if (quote.link()==null && e.dynamicPricing != null && e.dynamicPricing.isActive()
                 && (e.dynamicPricing.scope == DynamicPricing.Scope.GLOBAL
                 || e.dynamicPricing.hasRandomVolumeImpact() || (e.dynamicPricing.isRandomMode() && e.dynamicPricing.randomV2))) {

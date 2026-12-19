@@ -322,6 +322,7 @@ public final class ShopJson {
             }
             o.add("requiredStageDescriptions", arr);
         }
+        if (e.closeBeforeCommands) o.addProperty("closeBeforeCommands", true);
         if (e.showWhenRequirementsNotMet) {
             o.addProperty("showWhenRequirementsNotMet", true);
         }
@@ -448,6 +449,7 @@ public final class ShopJson {
                 e.requiredStageDescriptions.add(el.getAsString().trim());
             }
         }
+        e.closeBeforeCommands = o.has("closeBeforeCommands") && o.get("closeBeforeCommands").getAsBoolean();
         e.showWhenRequirementsNotMet = o.has("showWhenRequirementsNotMet")
                 && o.get("showWhenRequirementsNotMet").getAsBoolean();
         if (e.dynamicPricing != null && e.dynamicPricing.enabled && !EntryPricingRule.resolve(e).valid()) {

@@ -22,7 +22,7 @@ public final class QShopClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(SyncWalletPacket.TYPE,
                 (packet, context) -> ClientPacketHandler.syncWallet(packet));
         ClientPlayNetworking.registerGlobalReceiver(TradeSuccessPacket.TYPE,
-                (packet, context) -> ClientPacketHandler.tradeSuccess());
+                (packet, context) -> ClientPacketHandler.tradeSuccess(packet));
         JeiCatalogClientTransport.init();
     }
 

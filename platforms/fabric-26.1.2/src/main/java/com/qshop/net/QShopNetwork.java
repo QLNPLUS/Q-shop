@@ -28,7 +28,7 @@ import java.util.function.BiConsumer;
 
 /** Typed Fabric play payloads and an explicit, fail-closed login handshake. */
 public final class QShopNetwork {
-    public static final int PROTOCOL_VERSION = 9;
+    public static final int PROTOCOL_VERSION = 10;
     public static final Identifier LOGIN_CHANNEL =
             Identifier.fromNamespaceAndPath(QShopMod.MODID, "fabric_protocol");
     private static final Map<ServerLoginPacketListenerImpl, CompletableFuture<Void>> PENDING_LOGINS =

@@ -99,6 +99,7 @@ public class ShopEntry {
 
     /** 条件未满足时是否仍在非编辑模式显示该条目(点击后跳转对应 FTB 任务)。 */
     public boolean showWhenRequirementsNotMet = false;
+    public boolean closeBeforeCommands = false;
 
     public boolean hasStructuredSides() {
         return !payItems.isEmpty() || !payCurrencies.isEmpty()
@@ -442,6 +443,7 @@ public class ShopEntry {
         c.requiredStages.addAll(requiredStages);
         c.requiredStageDescriptions.addAll(requiredStageDescriptions);
         c.showWhenRequirementsNotMet = showWhenRequirementsNotMet;
+        c.closeBeforeCommands = closeBeforeCommands;
         return c;
     }
 }

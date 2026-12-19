@@ -1,4 +1,5 @@
 {
+  "qshop.gui.close_before_commands": "Laden vor der Befehlsausführung schließen",
   "qshop.requester.picker.shops": "Shop für den Requester wählen",
   "qshop.requester.picker.empty": "Keine verfügbaren Angebote",
   "qshop.requester.cmd.target_missing": "Shop, Registerkarte oder Angebot nicht gefunden.",

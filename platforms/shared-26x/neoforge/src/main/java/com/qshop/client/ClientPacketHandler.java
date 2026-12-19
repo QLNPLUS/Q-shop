@@ -27,7 +27,7 @@ public final class ClientPacketHandler {
     public static void bindPayloads(RegisterClientPayloadHandlersEvent event) {
         event.register(OpenShopPacket.TYPE, (packet, context) -> context.enqueueWork(() -> openShop(packet)));
         event.register(SyncWalletPacket.TYPE, (packet, context) -> context.enqueueWork(() -> syncWallet(packet)));
-        event.register(TradeSuccessPacket.TYPE, (packet, context) -> context.enqueueWork(ClientPacketHandler::tradeSuccess));
+        event.register(TradeSuccessPacket.TYPE, (packet, context) -> context.enqueueWork(() -> tradeSuccess(packet)));
     }
 
     private static boolean requesterPickerActive(Screen screen) {
@@ -96,6 +96,22 @@ public final class ClientPacketHandler {
         if (mc.gui.screen() instanceof ShopScreen screen && !screen.isRequesterPicker()) {
             screen.onWalletSync(pkt.balances);
         }
+    }
+
+    public static void tradeSuccess(com.qshop.net.TradeSuccessPacket packet) {
+        if (packet.closeToken == 0L) {
+            tradeSuccess();
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        boolean closed = false;
+        // Do not dismiss the requester's picker or a different mod's GUI if the user switched screens.
+        if (mc.gui.screen() instanceof ShopScreen shop && !shop.isRequesterPicker() && shop.view.sameShop(packet.shopToClose)) {
+            shop.onClose();
+            closed = mc.gui.screen() == null;
+        }
+        if (mc.getConnection() != null)
+            QShopClientNetwork.sendToServer(com.qshop.net.TradePacket.closeReply(packet.closeToken, closed));
     }
 
     public static void tradeSuccess() {

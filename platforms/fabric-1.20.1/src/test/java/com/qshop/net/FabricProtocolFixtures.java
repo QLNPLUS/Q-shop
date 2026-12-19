@@ -24,6 +24,7 @@ public final class FabricProtocolFixtures {
         checkProtocol();
         checkDescriptors();
         checkTaggedEdit();
+        checkCloseHandshake();
         checkWallet();
         checkWalletReadiness();
         System.out.println("QSHOP_FABRIC_PROTOCOL PASS target=fabric-1.20.1 checks=" + checks);
@@ -33,7 +34,7 @@ public final class FabricProtocolFixtures {
         check(QShopNetwork.LOGIN_CHANNEL.toString().equals("qshop:fabric_protocol"), "stable login channel");
         var version = QShopNetwork.protocolPayload();
         try {
-            check(version.readableBytes() == Integer.BYTES && version.getInt(version.readerIndex()) == 7, "login v7");
+            check(version.readableBytes() == Integer.BYTES && version.getInt(version.readerIndex()) == 8, "login v8");
             int before = version.readerIndex();
             check(QShopNetwork.isCompatibleProtocol(version) && version.readerIndex() == before, "valid login without consuming query");
         } finally {
@@ -45,10 +46,13 @@ public final class FabricProtocolFixtures {
             invalid.writeInt(6);
             check(!QShopNetwork.isCompatibleProtocol(invalid), "wrong login version");
             invalid.clear();
-            invalid.writeByte(7);
+            invalid.writeByte(8);
             check(!QShopNetwork.isCompatibleProtocol(invalid), "incomplete login version");
             invalid.clear();
             invalid.writeInt(7);
+            check(!QShopNetwork.isCompatibleProtocol(invalid), "previous v7 rejected");
+            invalid.clear();
+            invalid.writeInt(8);
             invalid.writeByte(0);
             check(!QShopNetwork.isCompatibleProtocol(invalid), "overlong login version");
         } finally {
@@ -72,7 +76,7 @@ public final class FabricProtocolFixtures {
         for (var descriptors : List.of(fromServer, fromClient)) {
             for (var descriptor : descriptors) {
                 int id = Integer.parseInt(descriptor.id().getPath().split("/")[2]);
-                check(descriptor.id().toString().equals("qshop:fabric/v7/" + id) && observed.add(id), "stable unique channel " + id);
+                check(descriptor.id().toString().equals("qshop:fabric/v8/" + id) && observed.add(id), "stable unique channel " + id);
                 check(descriptor.type() == expected.get(id) && oldClientSlots.contains(id) == (descriptors == fromServer),
                         "packet type and direction " + id);
                 Object packet = id == 16 ? new LinkedMarketViewClosedPacket("fixture") : descriptor.type().getConstructor().newInstance();
@@ -100,6 +104,24 @@ public final class FabricProtocolFixtures {
         }
     }
 
+    private static void checkCloseHandshake() {
+        var b = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            TradeSuccessPacket.encode(new TradeSuccessPacket("example", 42L), b);
+            var p = TradeSuccessPacket.decode(b);
+            check(p.closeToken == 42L && p.shopToClose.equals("example") && !b.isReadable(), "close request round-trip");
+            b.clear();
+            TradeSuccessPacket.encode(new TradeSuccessPacket(), b);
+            check(!b.isReadable() && TradeSuccessPacket.decode(b).closeToken == 0L, "legacy success remains empty");
+            b.clear();
+            var on = new EditShopPacket().withCloseBeforeCommands(true);
+            EditShopPacket.encode(on, b);
+            check(EditShopPacket.decode(b).closeBeforeCommands && !b.isReadable(), "checked toggle edit round-trip");
+            b.clear();
+            EditShopPacket.encode(new EditShopPacket(), b);
+            check(!EditShopPacket.decode(b).closeBeforeCommands && !b.isReadable(), "default toggle edit round-trip");
+        } finally { b.release(); }
+    }
     private static void checkTaggedEdit() {
         var edit = new EditShopPacket();
         var stack = new ItemStack(Items.ENCHANTED_BOOK, 4);

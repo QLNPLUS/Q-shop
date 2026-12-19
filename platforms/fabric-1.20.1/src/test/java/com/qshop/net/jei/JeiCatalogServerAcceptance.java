@@ -222,7 +222,7 @@ public final class JeiCatalogServerAcceptance {
         check(ids.size() == 4 && ids.stream().allMatch(id -> id.getNamespace().equals("qshop")
                 && id.getPath().startsWith("fabric/jei/v2/")), "distinct optional Fabric channels");
         check(ids.stream().noneMatch(id -> id.equals(com.qshop.net.QShopNetwork.LOGIN_CHANNEL)
-                || id.getPath().startsWith("fabric/v7/")), "no primary protocol overlap");
+                || id.getPath().startsWith("fabric/v8/")), "no primary protocol overlap");
         check(JeiCatalogNetwork.VERSION == JeiCatalogProtocol.V2 && JeiCatalogNetwork.VERSION.descriptions,
                 "Fabric optional channel is description-aware, not Forge v1");
     }
