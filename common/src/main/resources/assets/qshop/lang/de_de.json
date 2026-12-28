@@ -27,6 +27,7 @@
   "qshop.gui.close": "✕",
   "qshop.gui.layout_switch": "Layout wechseln",
   "qshop.gui.search": "Suchen",
+  "qshop.gui.search_space": "Nicht genug Platz für die Suche bei dieser Skalierung. Passe die UI-Skalierung an.",
   "qshop.gui.search_hint": "Items, #Tags, @Namespaces suchen",
   "qshop.gui.add": "Eintrag hinzufügen",
   "qshop.gui.add_entry": "Hinzufügen",

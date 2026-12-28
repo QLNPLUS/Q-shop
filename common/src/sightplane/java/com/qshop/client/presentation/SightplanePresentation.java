@@ -350,7 +350,7 @@ final class SightplanePresentation {
         return true;
     }
     EditBox inputField(Font font,int x,int y,int w,int h,Component label,int capGui) throws Throwable {
-        if(w<10||h<10||capGui<1)return null;
+        if(!ShopInputFieldPolicy.canConstruct(w,h,capGui))return null;
         return (EditBox)textFieldCtor.invoke(font,rect.invoke(x,y,w,h),label,(Supplier<Object>)()->theme,capGui);
     }
     boolean tooltip(GuiGraphics g,Font font,List<Component> values,int mx,int my,int w,int h) throws Throwable {

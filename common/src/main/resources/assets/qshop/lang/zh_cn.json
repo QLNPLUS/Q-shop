@@ -29,6 +29,7 @@
   "qshop.gui.close": "✕",
   "qshop.gui.layout_switch": "切换布局",
   "qshop.gui.search": "搜索",
+  "qshop.gui.search_space": "当前界面空间不足以显示搜索框。调整界面缩放后可重新打开。",
   "qshop.gui.search_hint": "搜索物品、#标签、@命名空间",
   "qshop.gui.add": "添加条目",
   "qshop.gui.add_entry": "添加",

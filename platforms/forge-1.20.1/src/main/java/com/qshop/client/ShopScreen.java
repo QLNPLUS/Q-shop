@@ -1,6 +1,7 @@
 package com.qshop.client;
 
 import com.qshop.client.presentation.ShopUi;
+import com.qshop.client.presentation.ShopInputFieldPolicy;
 
 import com.qshop.client.layout.EntryGridLayout;
 import com.qshop.client.layout.ShopPresentation;
@@ -242,11 +243,24 @@ public class ShopScreen extends QShopScreen {
 
     /** Search text is rendered one pixel lower without moving the hitbox or input background. */
     private static final class SearchEditBox extends EditBox {
+        private boolean openingDraft,editableDraft=true;
+        private int selectionAnchor;
         private SearchEditBox(net.minecraft.client.gui.Font font, int x, int y, int w, int h,
                               Component message) {
             super(font, x, y, w, h, message);
         }
 
+        void prepareOpeningDraft(){openingDraft=true;}
+        int selectionAnchor(){return selectionAnchor;}
+        @Override public void setHighlightPos(int pos){
+            super.setHighlightPos(pos);selectionAnchor=Math.max(0,Math.min(pos,getValue().length()));
+        }
+        @Override public void setEditable(boolean value){super.setEditable(value);editableDraft=value;}
+        @Override public boolean canConsumeInput(){
+            // Explicitly focused native draft accepts keyboard immediately
+            // during the small invisible opening interval, never a mouse hit.
+            return ShopInputFieldPolicy.openingKeyboardAllowed(openingDraft,active,isFocused(),editableDraft)||super.canConsumeInput();
+        }
         @Override
         public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             g.pose().pushPose();
@@ -730,12 +744,9 @@ public class ShopScreen extends QShopScreen {
         moveHeaderWidget(headerSearchButton,searchOrdinal());moveHeaderWidget(headerCloseButton,0);
         int cap=actualInputCap();
         moveRequesterButtons();
-        if(searchBox!=null){
-            var old=searchBox;boolean focused=old.isFocused();searchInputCap=cap;
-            searchBox=createWorkspaceSearch(old.getValue(),cap);removeWidget(old);addRenderableWidget(searchBox);
-            searchBox.active=searchActive;searchBox.setEditable(searchActive);
-            restoreFieldSelection(old,searchBox);if(focused){setFocused(searchBox);searchBox.setFocused(true);}
-        }
+        refreshSearchAvailability();
+        if(searchBox!=null)syncWorkspaceSearch(cap);
+
         if(tradeIndex>=0&&selectionValid()&&tradeUnitsBox!=null){
             var old=tradeUnitsBox;boolean focused=old.isFocused();quantityInputCap=cap;
             tradeUnitsBox=createWorkspaceQuantity(old.getValue(),cap);tradeWidgets.remove(old);removeWidget(old);addTradeWidget(tradeUnitsBox);
@@ -847,10 +858,11 @@ public class ShopScreen extends QShopScreen {
         return ShopLayoutDebug.y(ShopLayoutDebug.Widget.SEARCH_BUTTON,headerControlY(searchOrdinal()));
     }
 
-    private int[] workspaceSearch(){
+    private int[] workspaceSearch(){return workspaceSearch(searchReveal);}
+    private int[] workspaceSearch(float reveal){
         var w=workspace();
         var button=w.headerButton(searchOrdinal());int control=button.x1()-button.x0(),right=button.x1(),left=Math.min(button.x0(),w.contentX()+Math.max(98,4*control));
-        return ShopUi.expandSearch(left,button.y0(),Math.max(control,right-left),button.y1()-button.y0(),control,168,Math.max(12,control),w.gap(),searchReveal);
+        return ShopUi.expandSearch(left,button.y0(),Math.max(control,right-left),button.y1()-button.y0(),control,168,Math.max(12,control),w.gap(),reveal);
     }
     private int searchBoxX() {
         if(ShopSurface.active()){
@@ -903,7 +915,7 @@ public class ShopScreen extends QShopScreen {
         this.clearWidgets();
         headerAddButton=headerEditButton=headerSearchButton=headerCloseButton=null;requesterBackButton=null;
         searchBox = null;searchFieldSkinned=false;
-        if(ShopSurface.active())searchReveal=searchActive?1f:0f;
+        if(ShopSurface.active()){searchReveal=searchActive?1f:0f;refreshSearchAvailability();}
 
         if (searchActive) {
             if(ShopSurface.active()) {
@@ -954,6 +966,7 @@ public class ShopScreen extends QShopScreen {
         searchButton.setActive(searchActive);
         searchButton.setTooltip(Tooltip.create(Component.translatable("qshop.gui.search")));
         if(ShopSurface.active())moveHeaderWidget(searchButton,searchOrdinal());addRenderableWidget(searchButton);headerSearchButton=searchButton;
+        if(ShopSurface.active())refreshSearchAvailability();
 
         /* 已注释停用 7x3 / 8x4 布局切换按钮，统一使用 8x4 布局
         QIconButton layoutButton = new QIconButton(layoutButtonX(), layoutButtonY(), ShopTextures.Icon.LAYOUT,
@@ -972,13 +985,15 @@ public class ShopScreen extends QShopScreen {
 
     private void toggleSearch() {
         if(ShopSurface.active()){
+            if(!searchActive&&!refreshSearchAvailability())return;
             searchActive=!searchActive;
             if(!isRequesterPicker())QShopCommonConfig.setSearchActive(searchActive);
             if(headerSearchButton!=null)headerSearchButton.setActive(searchActive);
             if(searchActive){
                 if(searchBox==null){searchInputCap=actualInputCap();searchBox=createWorkspaceSearch(searchQuery,searchInputCap);addRenderableWidget(searchBox);}
-                searchBox.active=true;searchBox.visible=true;searchBox.setEditable(true);
+                searchBox.active=true;searchBox.visible=ShopInputFieldPolicy.revealReady(workspaceSearch(),actualInputCap());searchBox.setEditable(true);
                 if(!searchBox.getValue().equals(searchQuery))searchBox.setValue(searchQuery);
+                if(!searchQuery.isEmpty()){applyActiveTabEntries();scroll=0;scrollAnim=0;}
                 searchBox.setFocused(true);setFocused(searchBox);
             }else{
                 if(searchBox!=null){if(getFocused()==searchBox)setFocused(null);searchBox.setFocused(false);searchBox.active=false;searchBox.setEditable(false);}
@@ -1537,8 +1552,7 @@ public class ShopScreen extends QShopScreen {
         searchReveal=(float)ShopUi.searchProgress(searchReveal,searchActive,frameDeltaSeconds());
         if(searchBox==null)return;
         if(!searchActive&&searchReveal==0f){removeWidget(searchBox);searchBox=null;searchFieldSkinned=false;return;}
-        var receipt=workspaceSearch();searchBox.visible=receipt==null||receipt[12]!=0;
-        moveWidget(searchBox,searchBoxX(),searchBoxY(),searchBoxWidth(),searchBoxHeight());
+        syncWorkspaceSearch(actualInputCap());
     }
     private ShopSurfaceLayout.Store columnsStore;
     private boolean columnsEdit;
@@ -4155,14 +4169,69 @@ public class ShopScreen extends QShopScreen {
         return Math.max(2,ShopUi.metric("body",8,QShopScreenInput.renderScale()));
     }
     private EditBox createWorkspaceSearch(String value,int cap){
-        EditBox box=ShopUi.inputField(font,searchBoxX(),searchBoxY(),searchBoxWidth(),searchBoxHeight(),
-                Component.translatable("qshop.gui.search"),cap);
+        int[] receipt=workspaceSearch();
+        boolean ready=ShopInputFieldPolicy.revealReady(receipt,cap);
+        EditBox box=ready?createSkinnedSearch(receipt,cap):null;
         searchFieldSkinned=box!=null;
-        if(box==null)box=new SearchEditBox(font,searchBoxX(),searchBoxY(),searchBoxWidth(),searchBoxHeight(),Component.translatable("qshop.gui.search"));
-        if(!searchFieldSkinned)box.setBordered(false);
-        box.setMaxLength(128);box.setValue(value);box.setHint(Component.translatable("qshop.gui.search_hint"));
-        box.setResponder(v->{searchQuery=v==null?"":v;applyActiveTabEntries();scroll=0;scrollAnim=0;});
+        if(box==null){
+            var nativeDraft=new SearchEditBox(font,searchBoxX(),searchBoxY(),searchBoxWidth(),searchBoxHeight(),Component.translatable("qshop.gui.search"));
+            nativeDraft.setBordered(false);
+            if(!ready&&ShopInputFieldPolicy.revealReady(workspaceSearch(1f),cap))nativeDraft.prepareOpeningDraft();
+            box=nativeDraft;
+        }
+        configureWorkspaceSearch(box,value);box.visible=ready;
         return box;
+    }
+    private EditBox createSkinnedSearch(int[] receipt,int cap){
+        return ShopUi.inputField(font,receipt[4],receipt[5],receipt[6],receipt[7],Component.translatable("qshop.gui.search"),cap);
+    }
+    private void configureWorkspaceSearch(EditBox box,String value){
+        box.setMaxLength(128);
+        box.setValue(value);
+        box.setHint(Component.translatable("qshop.gui.search_hint"));
+        // Initial value restoration occurs before this sole responder exists.
+        // Identical native values never redo filtering or reset the real scroll.
+        box.setResponder(v->{String next=v==null?"":v;if(java.util.Objects.equals(searchQuery,next))return;
+            searchQuery=next;applyActiveTabEntries();scroll=0;scrollAnim=0;});
+    }
+    private boolean refreshSearchAvailability(){
+        boolean fit=ShopInputFieldPolicy.revealReady(workspaceSearch(1f),actualInputCap());
+        if(headerSearchButton!=null)headerSearchButton.setTooltip(Tooltip.create(Component.translatable(fit?"qshop.gui.search":"qshop.gui.search_space")));
+        if(fit||!searchActive)return fit;
+        // A genuinely unfit full-width lane must not leave an invisible focus
+        // or secretly filtered catalogue. Preserve the query as a local draft
+        // for a future real opening, without altering persisted preference.
+        searchActive=false;searchReveal=0;
+        if(searchBox!=null){
+            searchBox.setResponder(null);searchBox.setFocused(false);if(getFocused()==searchBox)setFocused(null);
+            removeWidget(searchBox);searchBox=null;searchFieldSkinned=false;
+        }
+        if(headerSearchButton!=null)headerSearchButton.setActive(false);
+        if(!searchQuery.isEmpty()){applyActiveTabEntries();scroll=0;scrollAnim=0;}
+        return false;
+    }
+    private void syncWorkspaceSearch(int requestedCap){
+        if(searchBox==null)return;
+        int[] receipt=workspaceSearch();
+        boolean ready=ShopInputFieldPolicy.revealReady(receipt,requestedCap);
+        searchBox.visible=ready;
+        if(receipt!=null&&receipt.length>=13)moveWidget(searchBox,receipt[4],receipt[5],Math.max(1,receipt[6]),receipt[7]);
+        if(!ShopInputFieldPolicy.needsReplacement(searchActive,searchFieldSkinned,searchInputCap,requestedCap,receipt))return;
+        EditBox previous=searchBox;
+        EditBox actual=createSkinnedSearch(receipt,requestedCap);
+        if(actual==null)return; // existing real native draft remains, optional fallback owns availability
+        boolean focused=previous.isFocused()||getFocused()==previous;
+        configureWorkspaceSearch(actual,previous.getValue());
+        actual.active=searchActive;actual.visible=true;actual.setEditable(searchActive);
+        restoreFieldSelection(previous,actual);
+        // Remove the old responder and real hit target before adding the new one.
+        // Neither value restoration nor cursor/anchor changes invoke filtering.
+        previous.setResponder(null);previous.setFocused(false);
+        if(getFocused()==previous)setFocused(null);
+        removeWidget(previous);
+        searchBox=actual;searchFieldSkinned=true;searchInputCap=requestedCap;
+        addRenderableWidget(actual);
+        if(focused){setFocused(actual);actual.setFocused(true);}
     }
     private ShopSurfaceLayout.Clip quantityRect(int ordinal){return workspace().quantity(ordinal);}
     private int quantityWidth(int ordinal){var r=quantityRect(ordinal);return r.x1()-r.x0();}
@@ -4182,26 +4251,15 @@ public class ShopScreen extends QShopScreen {
     }
     private void restoreFieldSelection(EditBox previous,EditBox next){
         String text=previous.getValue(),highlight=previous.getHighlighted();
-        int cursor=Math.max(0,Math.min(previous.getCursorPosition(),text.length())),anchor=cursor;
-        if(!highlight.isEmpty()){
-            int n=highlight.length();
-            if(cursor>=n&&text.regionMatches(cursor-n,highlight,0,n))anchor=cursor-n;
-            else if(cursor+n<=text.length()&&text.regionMatches(cursor,highlight,0,n))anchor=cursor+n;
-        }
+        int cursor=Math.max(0,Math.min(previous.getCursorPosition(),text.length()));
+        int anchor=ShopInputFieldPolicy.selectionAnchor(text,cursor,highlight,previous instanceof SearchEditBox nativeSearch?nativeSearch.selectionAnchor():-1);
         next.setCursorPosition(cursor);next.setHighlightPos(anchor);
     }
-    /** Native UI Lib text metrics committed at the actual local scale. Recreate
-     * only a field when its integer cap changes, never rebuild the shop/trade
-     * selection or quantity draft on Shift+wheel. */
+    /** The animated search input is synchronized once during reveal.
+     * Quantity retains its existing committed-cap field refresh, without
+     * reopening a shop or changing the authoritative quote/draft. */
     private void refreshScaledInputFields(){
         int cap=actualInputCap();
-        if(cap!=searchInputCap&&searchFieldSkinned&&searchBox!=null){
-            searchInputCap=cap;
-            var previous=searchBox;boolean focused=previous.isFocused();searchBox=createWorkspaceSearch(previous.getValue(),cap);
-            removeWidget(previous);addRenderableWidget(searchBox);searchBox.active=searchActive;searchBox.setEditable(searchActive);
-            searchBox.visible=previous.visible;restoreFieldSelection(previous,searchBox);
-            if(focused){setFocused(searchBox);searchBox.setFocused(true);}
-        }
         if(cap!=quantityInputCap&&quantityFieldSkinned&&tradeUnitsBox!=null&&selectionValid()){
             quantityInputCap=cap;
             var previous=tradeUnitsBox;boolean focused=previous.isFocused();tradeUnitsBox=createWorkspaceQuantity(previous.getValue(),cap);
