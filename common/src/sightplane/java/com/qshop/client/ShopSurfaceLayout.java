@@ -65,4 +65,22 @@ final class ShopSurfaceLayout {
         double center=viewport/2.0;
         return (int)Math.round((center+(coordinate-center)*localScale)*guiScale);
     }
+
+    /** One committed transform and occluder set for the entire behind-modal
+     * layer. Each independent draw node shares these physical boundaries.
+     * Local child clips cannot overwrite the outer modal exclusion. */
+    static final class Occlusion {
+        private final int width,height;
+        private final double localScale,guiScale;
+        private final Clip framebuffer;
+        private final Clip[] covers;
+        Occlusion(int width,int height,int frameWidth,int frameHeight,double localScale,double guiScale,Clip... logicalCovers){
+            this.width=width;this.height=height;this.localScale=localScale;this.guiScale=guiScale;
+            this.framebuffer=Clip.box(0,0,frameWidth,frameHeight);
+            this.covers=new Clip[logicalCovers.length];
+            for(int i=0;i<covers.length;i++)covers[i]=pixels(logicalCovers[i]);
+        }
+        Clip pixels(Clip logical){return rasterize(logical,width,height,localScale,guiScale).intersection(framebuffer);}
+        java.util.List<Clip> exposed(Clip logical){return visibleFragments(pixels(logical),covers);}
+    }
 }

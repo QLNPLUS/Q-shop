@@ -742,33 +742,36 @@ public class ShopScreen extends QShopScreen {
         // } else {
         //     ShopTextures.panel(g, panelX(), panelY());
         // }
-        ShopTextures.panelWide(g, panelX(), panelY());
+        final var behind=tradeOcclusion();
+        drawBehind(g,behind,ShopSurfaceLayout.Clip.box(panelX(),panelY(),panelWidth(),GUI_H),false,()-> {
+            ShopTextures.panelWide(g, panelX(), panelY());
 
-        if(ShopSurface.active()&&!searchActive){
-            int inset=headerInset(), x=panelX()+inset, y=panelY()+inset;
-            int right=liveHeaderRight();
-            Component caption=title;
-            if(activeTab>=0 && activeTab<visibleTabs.size()){
-                String name=visibleTabs.get(activeTab).name;
-                if(name!=null&&!name.isBlank())caption=QText.name(name,"qshop.shop."+data.shopId,data.shopId);
+            if(ShopSurface.active()&&!searchActive){
+                int inset=headerInset(), x=panelX()+inset, y=panelY()+inset;
+                int right=liveHeaderRight();
+                Component caption=title;
+                if(activeTab>=0 && activeTab<visibleTabs.size()){
+                    String name=visibleTabs.get(activeTab).name;
+                    if(name!=null&&!name.isBlank())caption=QText.name(name,"qshop.shop."+data.shopId,data.shopId);
+                }
+                int room=Math.max(1,right-x-ShopSurface.metric("peerGap",3));
+                if(!ShopSurface.plain(g,caption,x,y,room,16,"heading",false,ShopSurface.ink("text",0xffffffff)))
+                    g.drawString(font,QText.clip(caption,font,room),x,y+3,0xffffffff);
             }
-            int room=Math.max(1,right-x-ShopSurface.metric("peerGap",3));
-            if(!ShopSurface.plain(g,caption,x,y,room,16,"heading",false,ShopSurface.ink("text",0xffffffff)))
-                g.drawString(font,QText.clip(caption,font,room),x,y+3,0xffffffff);
-        }
-
-        // 左侧子商店 tab 栏(顶部商店名,中间子商店,底部余额)
-        renderTabBar(g, mouseX, mouseY);
+        });
+        renderTabBar(g, mouseX, mouseY,behind);
 
         // 空商店提示(网格区域居中)
         if (data.entries.isEmpty()) {
             Component emptyMessage = visibleTabs.isEmpty()
                     ? Component.translatable("qshop.gui.no_visible_tabs")
                     : Component.translatable("qshop.gui.empty");
-            if(!ShopSurface.text(g,emptyMessage,gridX(),gridY()+gridViewportHeight()/2-7,cols*stepX,14,
-                    "body",true,ShopSurface.ink("muted",0xffdddddd)))
-                g.drawCenteredString(this.font, emptyMessage,
-                    gridX() + (cols * stepX) / 2, gridY() + gridViewportHeight() / 2 - 4, 0xFFFFFF);
+            drawBehind(g,behind,ShopSurfaceLayout.Clip.box(gridX(),gridY(),cols*stepX,gridViewportHeight()),false,()->{
+                if(!ShopSurface.text(g,emptyMessage,gridX(),gridY()+gridViewportHeight()/2-7,cols*stepX,14,
+                        "body",true,ShopSurface.ink("muted",0xffdddddd)))
+                    g.drawCenteredString(this.font, emptyMessage,
+                        gridX() + (cols * stepX) / 2, gridY() + gridViewportHeight() / 2 - 4, 0xFFFFFF);
+            });
         }
 
         // 像素平滑滚动动画(基于真实帧间隔指数缓动,帧率无关)
@@ -783,17 +786,9 @@ public class ShopScreen extends QShopScreen {
         int gx = gridX();
         int gy = gridY();
         int viewH = gridViewportHeight();
-        if(ShopSurface.active() && tradeIndex>=0){
-            drawTradeBackdropGrid(g,gx,gy,viewH,mouseX,mouseY);
-            // A modal owns all pointer and tooltip arbitration. These ink fragments
-            // may render the same native model in more than one scissor pass, but
-            // must never contribute competing item hits or trade callbacks.
-            cellItemHits.clear();
-        }else{
-            ShopTextures.enableScissor(g,gx,gy,cols*stepX,viewH);
-            drawGridCells(g,gx,gy,viewH,hovered,mouseX,mouseY);
-            ShopTextures.disableScissor(g);
-        }
+        drawBehind(g,behind,ShopSurfaceLayout.Clip.box(gx,gy,cols*stepX,viewH),true,
+                ()->drawGridCells(g,gx,gy,viewH,behind==null?hovered:-1,mouseX,mouseY));
+        if(behind!=null)cellItemHits.clear();
 
         // 主网格滚动条(可滚动时才显示;滑块与 scrollAnim 同步平滑移动)
         if (maxScroll > 0) {
@@ -803,17 +798,19 @@ public class ShopScreen extends QShopScreen {
             int knobH = Math.max(8, zoneH * zoneH / total);
             int knobY = zoneY + Math.round((zoneH - knobH) * Mth.clamp(scrollAnim / maxScroll, 0f, 1f));
             int sbX = gridScrollbarX();
-            ShopTextures.scrollTrack(g, sbX, zoneY, zoneH);
-            ShopTextures.scrollKnob(g, sbX - 1, knobY, knobH);
+            drawBehind(g,behind,ShopSurfaceLayout.Clip.box(sbX-1,zoneY,5,zoneH),false,()-> {
+                ShopTextures.scrollTrack(g, sbX, zoneY, zoneH);
+                ShopTextures.scrollKnob(g, sbX - 1, knobY, knobH);
+            });
         }
 
         if (searchActive && searchBox != null) {
-            ShopTextures.input(g, searchBoxX(), searchBoxY(), searchBoxWidth(), SEARCH_BOX_H,
-                    searchBox.isFocused());
+            drawBehind(g,behind,ShopSurfaceLayout.Clip.box(searchBoxX(),searchBoxY(),searchBoxWidth(),SEARCH_BOX_H),false,
+                    ()->ShopTextures.input(g,searchBoxX(),searchBoxY(),searchBoxWidth(),SEARCH_BOX_H,searchBox.isFocused()));
         }
 
         // 主界面控件先绘制，浮层不会再被关闭/编辑按钮覆盖。
-        renderWidgets(g, mouseX, mouseY, partialTick, false);
+        renderWidgets(g,mouseX,mouseY,partialTick,false,behind);
 
         // 悬浮 tooltip(菜单/交易窗打开时不显示,避免盖住它们)
         // 槽位部分 = 物品/组合交易 tooltip;价格条部分 = 完整价格 / 交换数量(与余额 tooltip 同理)
@@ -840,7 +837,7 @@ public class ShopScreen extends QShopScreen {
         flushAll(g);
 
         // tab 栏渐隐遮罩:在全部基础层落屏后立即绘制,确保压在图标/文字之上
-        renderTabMasks(g);
+        if(behind==null)renderTabMasks(g); // active surfaces have no legacy fade-mask art
 
         // 拖拽幽灵高于主界面的物品和控件。
         if (dragActive && pressedIndex >= 0 && menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0) {
@@ -878,7 +875,7 @@ public class ShopScreen extends QShopScreen {
         if (tradeIndex >= 0) {
             g.pose().pushPose();
             g.pose().translate(0, 0, TRADE_LAYER_Z - 1.0f);
-            drawTradeScrim(g);
+            drawTradeScrim(g,behind);
             g.flush();
             g.pose().translate(0, 0, 1.0f);
             drawTradePanel(g, mouseX, mouseY);
@@ -921,6 +918,10 @@ public class ShopScreen extends QShopScreen {
 
     }
 
+    private void recordCellHit(CellItemHit hit){
+        if(!ShopSurface.active() || tradeIndex<0)cellItemHits.add(hit);
+    }
+
     private void drawGridCells(GuiGraphics g,int gx,int gy,int viewH,int hovered,int mouseX,int mouseY){
         for (PlacedCell pc : placedCells) {
             int y = Math.round(gy + pc.row * stepY - scrollAnim);
@@ -932,39 +933,42 @@ public class ShopScreen extends QShopScreen {
         }
     }
 
-    /** Keep the independent modal glass transparent without allowing goods, stale
-     * prices or stack counts from the covered shop grid to read as transaction
-     * content. Reuse the real measured popup geometry, including the optional
-     * chart, under precisely the same centered local scale as the screen. */
-    private void drawTradeBackdropGrid(GuiGraphics g,int gx,int gy,int viewH,int mouseX,int mouseY) {
+    private ShopSurfaceLayout.Occlusion tradeOcclusion() {
+        if(!ShopSurface.active() || tradeIndex<0)return null;
         var window=Minecraft.getInstance().getWindow();
         double zoom=QShopScreenInput.renderScale(),nativeScale=window.getGuiScale();
-        var source=ShopSurfaceLayout.rasterize(
-                ShopSurfaceLayout.Clip.box(gx,gy,cols*stepX,viewH),width,height,zoom,nativeScale);
-        source=source.intersection(ShopSurfaceLayout.Clip.box(0,0,window.getWidth(),window.getHeight()));
-        var trade=ShopSurfaceLayout.rasterize(ShopSurfaceLayout.Clip.box(
-                tradePanelX(),tradePanelY(),tradePanelW(),tradePanelH()),width,height,zoom,nativeScale);
-        List<ShopSurfaceLayout.Clip> fragments;
-        if(hasTradePriceChart()){
-            // The chart uses the same actual height as the confirmation popup.
-            var chart=ShopSurfaceLayout.rasterize(ShopSurfaceLayout.Clip.box(
-                    tradeChartX(),tradeChartY(),CHART_W,tradePanelH()),width,height,zoom,nativeScale);
-            fragments=ShopSurfaceLayout.visibleFragments(source,trade,chart);
-        }else{
-            fragments=ShopSurfaceLayout.visibleFragments(source,trade);
+        var trade=ShopSurfaceLayout.Clip.box(tradePanelX(),tradePanelY(),tradePanelW(),tradePanelH());
+        var covers=hasTradePriceChart()
+                ? new ShopSurfaceLayout.Clip[]{trade,ShopSurfaceLayout.Clip.box(tradeChartX(),tradeChartY(),CHART_W,tradePanelH())}
+                : new ShopSurfaceLayout.Clip[]{trade};
+        return new ShopSurfaceLayout.Occlusion(width,height,window.getWidth(),window.getHeight(),zoom,nativeScale,covers);
+    }
+
+    /** Paint one node of the background draw-list against the committed modal
+     * exclusion and, where required, its native child view rectangle. No nested
+     * scissor enables: every pass owns one mutually exclusive intersection.
+     * Input/scroll bookkeeping belongs outside the paint Runnable. */
+    private void drawBehind(GuiGraphics g,ShopSurfaceLayout.Occlusion behind,ShopSurfaceLayout.Clip region,
+                            boolean legacyChildClip,Runnable paint){
+        if(behind==null){
+            if(!legacyChildClip){paint.run();return;}
+            ShopTextures.enableScissor(g,region.x0(),region.y0(),region.x1()-region.x0(),region.y1()-region.y0());
+            try{paint.run();}finally{ShopTextures.disableScissor(g);}
+            return;
         }
+        var fragments=behind.exposed(region);
+        if(fragments.isEmpty())return;
+        var window=Minecraft.getInstance().getWindow();
         g.flush();
         try {
-            for(var visible : fragments){
+            for(var visible:fragments){
                 com.mojang.blaze3d.systems.RenderSystem.enableScissor(
                         visible.x0(),window.getHeight()-visible.y1(),
                         visible.x1()-visible.x0(),visible.y1()-visible.y0());
-                drawGridCells(g,gx,gy,viewH,-1,mouseX,mouseY);
+                paint.run();
                 g.flush();
             }
         } finally {
-            // As in ShopTextures' native scissor, never let a clipped state leak
-            // into the subsequently drawn real confirmation controls or tooltips.
             ShopTextures.disableScissor(g);
         }
     }
@@ -1192,9 +1196,20 @@ public class ShopScreen extends QShopScreen {
     }
 
     private void renderWidgets(GuiGraphics g, int mouseX, int mouseY, float partialTick, boolean tradeLayer) {
-        for (var child : this.children()) {
-            if (child instanceof AbstractWidget widget && tradeWidgets.contains(widget) == tradeLayer) {
-                widget.render(g, mouseX, mouseY, partialTick);
+        renderWidgets(g,mouseX,mouseY,partialTick,tradeLayer,null);
+    }
+
+    private void renderWidgets(GuiGraphics g,int mouseX,int mouseY,float partialTick,boolean tradeLayer,
+                               ShopSurfaceLayout.Occlusion behind) {
+        for(var child:this.children()){
+            if(child instanceof AbstractWidget widget && tradeWidgets.contains(widget)==tradeLayer){
+                if(behind==null){widget.render(g,mouseX,mouseY,partialTick);continue;}
+                var tooltip=widget.getTooltip();
+                widget.setTooltip(null);
+                try {
+                    drawBehind(g,behind,ShopSurfaceLayout.Clip.box(widget.getX(),widget.getY(),widget.getWidth(),widget.getHeight()),
+                            false,()->widget.render(g,-10000,-10000,partialTick));
+                } finally { widget.setTooltip(tooltip); }
             }
         }
     }
@@ -1247,69 +1262,69 @@ public class ShopScreen extends QShopScreen {
     }
 
     /** 左侧子商店 tab 栏:顶部商店名,中间可滚动的子商店列表,底部余额 */
-    private void renderTabBar(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderTabBar(GuiGraphics g,int mouseX,int mouseY,ShopSurfaceLayout.Occlusion behind) {
         int x = tabBarX();
         int y = tabBarY();
-        ShopTextures.tabBar(g, x, y);
-
-        // 顶部:商店图标 + 名称
-        if (!data.icon.isEmpty()) {
-            g.renderItem(data.icon, x + (TAB_BAR_W - 16) / 2, y + 3);
-        }
-        if (!ShopSurface.plain(g,this.title,x+2,y+19,TAB_BAR_W-4,14,"heading",true,ShopSurface.ink("text",0xffffffff)))
-            g.drawCenteredString(this.font, QText.clip(this.title, this.font, TAB_BAR_W - 4),
-                x + TAB_BAR_W / 2, y + 21, 0xFFFFFF);
-
+        drawBehind(g,behind,ShopSurfaceLayout.Clip.box(x,y,TAB_BAR_W,GUI_H),false,()->ShopTextures.tabBar(g,x,y));
+        drawBehind(g,behind,ShopSurfaceLayout.Clip.box(x,y,TAB_BAR_W,38),false,()-> {
+            // 顶部:商店图标 + 名称
+            if (!data.icon.isEmpty()) {
+                g.renderItem(data.icon, x + (TAB_BAR_W - 16) / 2, y + 3);
+            }
+            if (!ShopSurface.plain(g,this.title,x+2,y+19,TAB_BAR_W-4,14,"heading",true,ShopSurface.ink("text",0xffffffff)))
+                g.drawCenteredString(this.font, QText.clip(this.title, this.font, TAB_BAR_W - 4),
+                    x + TAB_BAR_W / 2, y + 21, 0xFFFFFF);
+        });
         // 子商店列表使用独立裁剪区和平滑像素滚动。
         int ty0 = y + 38;
         int endY = ty0 + TAB_LIST_H;
         tabScroll = Mth.clamp(tabScroll, 0, maxTabScroll());
         tabScrollAnim = smoothApproach(tabScrollAnim, tabScroll, frameDeltaSeconds(), 16.0f, 0.05f);
-        ShopTextures.enableScissor(g, x + 3, ty0, tabButtonWidth(), TAB_LIST_H);
         int tabBtnW = tabButtonWidth();
-        boolean tabInteractive = menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0;
-        for (int i = 0; i < visibleTabs.size(); i++) {
-            int ty = Math.round(ty0 + i * TAB_PITCH - tabScrollAnim);
-            if (ty + TAB_H <= ty0 || ty >= endY) {
-                continue;
+        drawBehind(g,behind,ShopSurfaceLayout.Clip.box(x+3,ty0,tabBtnW,TAB_LIST_H),true,()-> {
+            boolean tabInteractive = menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0;
+            for (int i = 0; i < visibleTabs.size(); i++) {
+                int ty = Math.round(ty0 + i * TAB_PITCH - tabScrollAnim);
+                if (ty + TAB_H <= ty0 || ty >= endY) {
+                    continue;
+                }
+                ClientTab t = visibleTabs.get(i);
+                boolean sel = i == activeTab;
+                boolean hover = tabInteractive && mouseX >= x + 3 && mouseX <= x + 3 + tabBtnW
+                        && mouseY >= Math.max(ty, ty0) && mouseY <= Math.min(ty + TAB_H, endY);
+                ShopTextures.tabButton(g, x + 3, ty, tabBtnW, sel, hover, !t.requirementsMet);
+                boolean iconVisible = !t.icon.isEmpty();
+                if (iconVisible) {
+                    g.renderItem(t.icon, x + 3 + (tabBtnW - 16) / 2, ty + 1);
+                }
+                // 名称限制在按钮内部,避免压到下一项(支持 § 颜色代码)
+                String name = t.name == null || t.name.isEmpty() ? data.shopName : t.name;
+                float textScale = 0.55f;
+                Component n = QText.clip(QText.name(name, "qshop.shop." + data.shopId, data.shopId),
+                        this.font, (int) ((tabBtnW - 4) / textScale));
+                int captionY=iconVisible ? ty+17 : ty;
+                if(ShopSurface.plain(g,n,x+5,captionY,tabBtnW-4,iconVisible?7:TAB_H,"body",true,
+                        ShopSurface.ink(t.requirementsMet?"text":"muted",0xffffffff))) continue;
+                float nx = x + 3 + (tabBtnW - this.font.width(n) * textScale) / 2f;
+                float ny = ty + ShopPresentation.tabTextTop(iconVisible, TAB_H, this.font.lineHeight, textScale);
+                g.pose().pushPose();
+                g.pose().translate(nx, ny, 0);
+                g.pose().scale(textScale, textScale, 1.0f);
+                g.drawString(this.font, n, 0, 0, 0xFFFFFF);
+                g.pose().popPose();
             }
-            ClientTab t = visibleTabs.get(i);
-            boolean sel = i == activeTab;
-            boolean hover = tabInteractive && mouseX >= x + 3 && mouseX <= x + 3 + tabBtnW
-                    && mouseY >= Math.max(ty, ty0) && mouseY <= Math.min(ty + TAB_H, endY);
-            ShopTextures.tabButton(g, x + 3, ty, tabBtnW, sel, hover, !t.requirementsMet);
-            boolean iconVisible = !t.icon.isEmpty();
-            if (iconVisible) {
-                g.renderItem(t.icon, x + 3 + (tabBtnW - 16) / 2, ty + 1);
-            }
-            // 名称限制在按钮内部,避免压到下一项(支持 § 颜色代码)
-            String name = t.name == null || t.name.isEmpty() ? data.shopName : t.name;
-            float textScale = 0.55f;
-            Component n = QText.clip(QText.name(name, "qshop.shop." + data.shopId, data.shopId),
-                    this.font, (int) ((tabBtnW - 4) / textScale));
-            int captionY=iconVisible ? ty+17 : ty;
-            if(ShopSurface.plain(g,n,x+5,captionY,tabBtnW-4,iconVisible?7:TAB_H,"body",true,
-                    ShopSurface.ink(t.requirementsMet?"text":"muted",0xffffffff))) continue;
-            float nx = x + 3 + (tabBtnW - this.font.width(n) * textScale) / 2f;
-            float ny = ty + ShopPresentation.tabTextTop(iconVisible, TAB_H, this.font.lineHeight, textScale);
-            g.pose().pushPose();
-            g.pose().translate(nx, ny, 0);
-            g.pose().scale(textScale, textScale, 1.0f);
-            g.drawString(this.font, n, 0, 0, 0xFFFFFF);
-            g.pose().popPose();
-        }
 
-        // 编辑模式的添加按钮参与同一滚动内容，不再与最后一个 tab 重叠。
-        if (view.editingAllowed() && editMode) {
-            int ay = tabAddY();
-            if (ay + 14 > ty0 && ay < endY) {
-                boolean ah = tabInteractive && mouseX >= x + 3 && mouseX <= x + 3 + tabBtnW
-                        && mouseY >= Math.max(ay, ty0) && mouseY <= Math.min(ay + 14, endY);
-                ShopTextures.button(g, x + 3, ay, tabBtnW, 14, ah, true);
-                g.drawCenteredString(this.font, "+", x + 3 + tabBtnW / 2, ay + 2, 0xFFFFFF);
+            // 编辑模式的添加按钮参与同一滚动内容，不再与最后一个 tab 重叠。
+            if (view.editingAllowed() && editMode) {
+                int ay = tabAddY();
+                if (ay + 14 > ty0 && ay < endY) {
+                    boolean ah = tabInteractive && mouseX >= x + 3 && mouseX <= x + 3 + tabBtnW
+                            && mouseY >= Math.max(ay, ty0) && mouseY <= Math.min(ay + 14, endY);
+                    ShopTextures.button(g, x + 3, ay, tabBtnW, 14, ah, true);
+                    g.drawCenteredString(this.font, "+", x + 3 + tabBtnW / 2, ay + 2, 0xFFFFFF);
+                }
             }
-        }
-        ShopTextures.disableScissor(g);
+        });
 
         // 遮罩移入 render() 末尾绘制(renderTabMasks),确保压在图标/文字之上
 
@@ -1322,8 +1337,10 @@ public class ShopScreen extends QShopScreen {
             int knobH = Math.max(8, zoneH * zoneH / total);
             int knobY = zoneY + Math.round((zoneH - knobH) * Mth.clamp(tabScrollAnim / maxTab, 0f, 1f));
             int sbX = tabScrollbarX();
-            ShopTextures.scrollTrack(g, sbX, zoneY, zoneH);
-            ShopTextures.scrollKnob(g, sbX - 1, knobY, knobH);
+            drawBehind(g,behind,ShopSurfaceLayout.Clip.box(sbX-1,zoneY,5,zoneH),false,()-> {
+                ShopTextures.scrollTrack(g, sbX, zoneY, zoneH);
+                ShopTextures.scrollKnob(g, sbX - 1, knobY, knobH);
+            });
         }
 
         // 底部:余额(0.6 字号 + K/M 缩写;悬停显示完整余额 tooltip;支持 § 颜色)
@@ -1344,11 +1361,13 @@ public class ShopScreen extends QShopScreen {
             float by = y + GUI_H - 10;
             int balanceHitTop = Math.round(by) - 1;
             int balanceHitBottom = balanceHitTop + 8;
-            g.pose().pushPose();
-            g.pose().translate(bx, by, 0);
-            g.pose().scale(0.6f, 0.6f, 1.0f);
-            g.drawString(this.font, clipped, 0, 0, 0xFFFFFF);
-            g.pose().popPose();
+            drawBehind(g,behind,ShopSurfaceLayout.Clip.box(x,y+GUI_H-13,TAB_BAR_W,13),false,()-> {
+                g.pose().pushPose();
+                g.pose().translate(bx, by, 0);
+                g.pose().scale(0.6f, 0.6f, 1.0f);
+                g.drawString(this.font, clipped, 0, 0, 0xFFFFFF);
+                g.pose().popPose();
+            });
             if (menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0
                     && mouseX >= bx - 2 && mouseX <= bx + bw + 2
                     && mouseY >= balanceHitTop && mouseY <= balanceHitBottom) {
@@ -1776,7 +1795,7 @@ public class ShopScreen extends QShopScreen {
                 g.renderItem(icon, ix, iy);
                 if (!noCount) {
                     g.renderItemDecorations(this.font, icon, ix, iy);
-                    cellItemHits.add(new CellItemHit(pc.entryIndex, ix, iy, 16, 16, icon));
+                    recordCellHit(new CellItemHit(pc.entryIndex, ix, iy, 16, 16, icon));
                 }
             } else if (!e.payCurrencies.isEmpty() && !e.rewardCurrencies.isEmpty()) {
                 ShopTextures.currencyExchangeIcon(g, x + (slotW - 16) / 2, y + (slotH - 16) / 2);
@@ -1820,7 +1839,7 @@ public class ShopScreen extends QShopScreen {
             g.renderItem(e.displayItem, ix, iy);
             if (!noCount) {
                 g.renderItemDecorations(this.font, e.displayItem, ix, iy);
-                cellItemHits.add(new CellItemHit(entryIndex, ix, iy, 16, 16, e.displayItem));
+                recordCellHit(new CellItemHit(entryIndex, ix, iy, 16, 16, e.displayItem));
             }
             return;
         }
@@ -1839,7 +1858,7 @@ public class ShopScreen extends QShopScreen {
                 g.renderItem(s, startX, iy);
                 if (!noCount) {
                     g.renderItemDecorations(this.font, s, startX, iy);
-                    cellItemHits.add(new CellItemHit(entryIndex, startX, iy, 16, 16, s));
+                    recordCellHit(new CellItemHit(entryIndex, startX, iy, 16, 16, s));
                 }
                 drawScaledString(g, extraCur, startX + 19, y + (slotH - 5) / 2, sc, 0xFFFFFF);
                 return;
@@ -1876,7 +1895,7 @@ public class ShopScreen extends QShopScreen {
             int iy = y + (slotH - 16) / 2;
             g.renderItem(icon, ix, iy);
             if (!noCount) {
-                cellItemHits.add(new CellItemHit(entryIndex, ix, iy, 16, 16, icon));
+                recordCellHit(new CellItemHit(entryIndex, ix, iy, 16, 16, icon));
             }
         }
     }
@@ -1895,7 +1914,7 @@ public class ShopScreen extends QShopScreen {
             g.renderItem(s, ix, iy);
             if (!noCount) {
                 g.renderItemDecorations(this.font, s, ix, iy);
-                cellItemHits.add(new CellItemHit(entryIndex, ix, iy, 16, 16, s));
+                recordCellHit(new CellItemHit(entryIndex, ix, iy, 16, 16, s));
             }
             return;
         }
@@ -1910,7 +1929,7 @@ public class ShopScreen extends QShopScreen {
                 g.renderItem(s, ix, iy);
                 if (!noCount) {
                     g.renderItemDecorations(this.font, s, ix, iy);
-                    cellItemHits.add(new CellItemHit(entryIndex, ix, iy, 16, 16, s));
+                    recordCellHit(new CellItemHit(entryIndex, ix, iy, 16, 16, s));
                 }
             }
             return;
@@ -1930,7 +1949,7 @@ public class ShopScreen extends QShopScreen {
                 float zOff = i * 22f;
                 renderScaledItemWithCount(g, s, ix, iy, scale, zOff, noCount);
                 if (!noCount) {
-                    cellItemHits.add(new CellItemHit(entryIndex, ix, iy, iconPx, iconPx, s));
+                    recordCellHit(new CellItemHit(entryIndex, ix, iy, iconPx, iconPx, s));
                 }
             }
             return;
@@ -1954,7 +1973,7 @@ public class ShopScreen extends QShopScreen {
             float zOff = i * 22f;
             renderScaledItemWithCount(g, s, ix, iy, scale, zOff, noCount);
             if (!noCount) {
-                cellItemHits.add(new CellItemHit(entryIndex, ix, iy, iconPx, iconPx, s));
+                recordCellHit(new CellItemHit(entryIndex, ix, iy, iconPx, iconPx, s));
             }
         }
         if (count > 6) {
@@ -3380,11 +3399,13 @@ public class ShopScreen extends QShopScreen {
      * (顶部图标+标题+类型、中部上得下付垂直居中、原生 1.0x 清晰字体、白字限购/数量/滑块)。
      */
     // Cover only the two shop surfaces, using their live F8 origins, not the world behind them.
-    private void drawTradeScrim(GuiGraphics g) {
+    private void drawTradeScrim(GuiGraphics g,ShopSurfaceLayout.Occlusion behind) {
         int px = panelX(), py = panelY();
         int tx = tabBarX(), ty = tabBarY();
-        g.fill(px, py, px + panelWidth(), py + GUI_H, ShopPresentation.SCRIM);
-        g.fill(tx, ty, tx + TAB_BAR_W, ty + GUI_H, ShopPresentation.SCRIM);
+        drawBehind(g,behind,ShopSurfaceLayout.Clip.box(px,py,panelWidth(),GUI_H),false,
+                ()->g.fill(px,py,px+panelWidth(),py+GUI_H,ShopPresentation.SCRIM));
+        drawBehind(g,behind,ShopSurfaceLayout.Clip.box(tx,ty,TAB_BAR_W,GUI_H),false,
+                ()->g.fill(tx,ty,tx+TAB_BAR_W,ty+GUI_H,ShopPresentation.SCRIM));
     }
 
     private void drawTradePanel(GuiGraphics g, int mouseX, int mouseY) {

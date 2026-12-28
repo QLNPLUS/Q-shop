@@ -35,7 +35,10 @@ public final class ShopSurfaceLayoutTest {
     }
     private static ShopSurfaceLayout.Clip clip(int x,int y,int w,int h){return ShopSurfaceLayout.Clip.box(x,y,w,h);}
     private static void partition(ShopSurfaceLayout.Clip source,ShopSurfaceLayout.Clip... excludes){
-        var pieces=ShopSurfaceLayout.visibleFragments(source,excludes);
+        verifyPartition(source,ShopSurfaceLayout.visibleFragments(source,excludes),excludes);
+    }
+    private static void verifyPartition(ShopSurfaceLayout.Clip source,java.util.List<ShopSurfaceLayout.Clip> pieces,
+                                        ShopSurfaceLayout.Clip... excludes){
         long expected=0,actual=0;
         for(var piece:pieces) {
             check(!piece.empty(),"no empty fragments");
@@ -79,6 +82,35 @@ public final class ShopSurfaceLayoutTest {
             var chart=ShopSurfaceLayout.rasterize(clip(66,68,10,18),213,147,zoom,scale);
             check(trade.x0()==chart.x1(),"equal rasterized adjacent edges");
             partition(src,trade,chart);
+        }
+        // Actual 1280x960 GUI3 double-popup screenshot geometry. Treat each
+        // layer as an independent paint node; no ordinary pane, header, tab
+        // list, search/controls, balance or grid can reveal ink within covers.
+        // Other nodes may layer normally outside covers (e.g. panel beneath title).
+        for(int scale=1;scale<=4;scale++)for(double zoom:new double[]{.625,.83,1.0,1.125,1.73}){
+            int fw=1280,fh=960,vw=(fw+scale-1)/scale,vh=(fh+scale-1)/scale;
+            int px=101,top=60,tx=46;
+            var chart=clip(47,73,124,174);
+            var trade=clip(180,73,200,174);
+            var shared=new ShopSurfaceLayout.Occlusion(vw,vh,fw,fh,zoom,scale,chart,trade);
+            var chartPixels=shared.pixels(chart);var tradePixels=shared.pixels(trade);
+            var layers=new ShopSurfaceLayout.Clip[]{
+                    clip(px,top,280,200),clip(tx,top,46,200), // both panes + scrim
+                    clip(px+4,top+4,240,16),clip(tx,top,46,38), // titles and shop logo
+                    clip(tx+3,top+38,40,139),clip(tx+39,top+38,5,139), // tabs and rail
+                    clip(tx,top+187,46,13), // balance readout
+                    clip(px+12,top+22,256,164),clip(px+267,top+22,5,164), // grid and rail
+                    clip(px+4,top+5,240,14),clip(px+242,top+4,16,16),clip(px+260,top+4,16,16),
+                    clip(-10,-5,20,20),clip(vw-3,vh-4,20,20) // screen edges
+            };
+            for(var layer:layers)verifyPartition(shared.pixels(layer),shared.exposed(layer),chartPixels,tradePixels);
+            if(scale==3&&zoom==1.0){
+                // The chart overdraw crop from the real Forge report must not
+                // own any old tab glyph pixels with the committed exclusions.
+                var tab=layers[4];
+                for(var visible:shared.exposed(tab))for(int y=320;y<=338;y++)for(int x=173;x<=247;x++)
+                    check(!visible.contains(x,y),"suppressed QA tab glyph crop");
+            }
         }
     }
     private static void check(boolean pass,String label){if(!pass)throw new AssertionError(label);}
