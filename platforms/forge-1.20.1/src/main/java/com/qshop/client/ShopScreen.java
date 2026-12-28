@@ -775,16 +775,17 @@ public class ShopScreen extends QShopScreen {
         int gx = gridX();
         int gy = gridY();
         int viewH = gridViewportHeight();
-        ShopTextures.enableScissor(g, gx, gy, cols * stepX, viewH);
-        for (PlacedCell pc : placedCells) {
-            int y = Math.round(gy + pc.row * stepY - scrollAnim);
-            if (y + stepY <= gy || y >= gy + viewH) {
-                continue;
-            }
-            int x = gx + pc.col * stepX;
-            drawCell(g, pc, x, y, pc.entryIndex == hovered, mouseX, mouseY, false);
+        if(ShopSurface.active() && tradeIndex>=0){
+            drawTradeBackdropGrid(g,gx,gy,viewH,mouseX,mouseY);
+            // A modal owns all pointer and tooltip arbitration. These ink fragments
+            // may render the same native model in more than one scissor pass, but
+            // must never contribute competing item hits or trade callbacks.
+            cellItemHits.clear();
+        }else{
+            ShopTextures.enableScissor(g,gx,gy,cols*stepX,viewH);
+            drawGridCells(g,gx,gy,viewH,hovered,mouseX,mouseY);
+            ShopTextures.disableScissor(g);
         }
-        ShopTextures.disableScissor(g);
 
         // 主网格滚动条(可滚动时才显示;滑块与 scrollAnim 同步平滑移动)
         if (maxScroll > 0) {
@@ -910,6 +911,54 @@ public class ShopScreen extends QShopScreen {
 
         renderLayoutDebug(g);
 
+    }
+
+    private void drawGridCells(GuiGraphics g,int gx,int gy,int viewH,int hovered,int mouseX,int mouseY){
+        for (PlacedCell pc : placedCells) {
+            int y = Math.round(gy + pc.row * stepY - scrollAnim);
+            if (y + stepY <= gy || y >= gy + viewH) {
+                continue;
+            }
+            int x = gx + pc.col * stepX;
+            drawCell(g, pc, x, y, pc.entryIndex == hovered, mouseX, mouseY, false);
+        }
+    }
+
+    /** Keep the independent modal glass transparent without allowing goods, stale
+     * prices or stack counts from the covered shop grid to read as transaction
+     * content. Reuse the real measured popup geometry, including the optional
+     * chart, under precisely the same centered local scale as the screen. */
+    private void drawTradeBackdropGrid(GuiGraphics g,int gx,int gy,int viewH,int mouseX,int mouseY) {
+        var window=Minecraft.getInstance().getWindow();
+        double zoom=QShopScreenInput.renderScale(),nativeScale=window.getGuiScale();
+        var source=ShopSurfaceLayout.rasterize(
+                ShopSurfaceLayout.Clip.box(gx,gy,cols*stepX,viewH),width,height,zoom,nativeScale);
+        source=source.intersection(ShopSurfaceLayout.Clip.box(0,0,window.getWidth(),window.getHeight()));
+        var trade=ShopSurfaceLayout.rasterize(ShopSurfaceLayout.Clip.box(
+                tradePanelX(),tradePanelY(),tradePanelW(),tradePanelH()),width,height,zoom,nativeScale);
+        List<ShopSurfaceLayout.Clip> fragments;
+        if(hasTradePriceChart()){
+            // The chart uses the same actual height as the confirmation popup.
+            var chart=ShopSurfaceLayout.rasterize(ShopSurfaceLayout.Clip.box(
+                    tradeChartX(),tradeChartY(),CHART_W,tradePanelH()),width,height,zoom,nativeScale);
+            fragments=ShopSurfaceLayout.visibleFragments(source,trade,chart);
+        }else{
+            fragments=ShopSurfaceLayout.visibleFragments(source,trade);
+        }
+        g.flush();
+        try {
+            for(var visible : fragments){
+                com.mojang.blaze3d.systems.RenderSystem.enableScissor(
+                        visible.x0(),window.getHeight()-visible.y1(),
+                        visible.x1()-visible.x0(),visible.y1()-visible.y0());
+                drawGridCells(g,gx,gy,viewH,-1,mouseX,mouseY);
+                g.flush();
+            }
+        } finally {
+            // As in ShopTextures' native scissor, never let a clipped state leak
+            // into the subsequently drawn real confirmation controls or tooltips.
+            ShopTextures.disableScissor(g);
+        }
     }
 
     private void renderLayoutDebug(GuiGraphics g) {
@@ -3865,6 +3914,7 @@ public class ShopScreen extends QShopScreen {
     // ---------------- 渲染辅助 ----------------
 
     private void renderCellTooltip(GuiGraphics g, int index, int mouseX, int mouseY) {
+        if(ShopSurface.active() && tradeIndex>=0)return;
         ClientShopEntry e = data.entries.get(index);
         if (!e.dynamicQuoteReady) {
             renderQShopTooltip(g, List.of(Component.translatable("qshop.msg.market_syncing")));
@@ -4018,6 +4068,7 @@ public class ShopScreen extends QShopScreen {
 
     /** 悬停价格条:与下方价格条内容一一对应(纯出售显示完整收购价,多货币/多项时逐行换行) */
     private void renderPriceTooltip(GuiGraphics g, int index, int mouseX, int mouseY) {
+        if(ShopSurface.active() && tradeIndex>=0)return;
         ClientShopEntry e = data.entries.get(index);
         if (!e.dynamicQuoteReady) {
             renderQShopTooltip(g, List.of(Component.translatable("qshop.msg.market_syncing")));

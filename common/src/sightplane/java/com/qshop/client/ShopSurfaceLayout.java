@@ -22,4 +22,47 @@ final class ShopSurfaceLayout {
         return Math.max(1, Math.min(4,1+Math.floorDiv(available-cardHeight,pitch)));
     }
     static int tradeX(int chartX,int chartWidth,int gap){return chartX+chartWidth+gap;}
+
+    /** Half-open coordinates. Every fragment owns a disjoint set of pixels. */
+    record Clip(int x0,int y0,int x1,int y1) {
+        static Clip box(int x,int y,int w,int h){return new Clip(x,y,x+w,y+h);}
+        boolean empty(){return x0>=x1||y0>=y1;}
+        boolean contains(int x,int y){return x>=x0&&x<x1&&y>=y0&&y<y1;}
+        Clip intersection(Clip other){
+            return new Clip(Math.max(x0,other.x0),Math.max(y0,other.y0),
+                    Math.min(x1,other.x1),Math.min(y1,other.y1));
+        }
+    }
+
+    /** Subtract the UNION of zero, one or several real modal bounds. No overlapping
+     * fragments: top/bottom span the whole source width, side strips only the middle. */
+    static java.util.List<Clip> visibleFragments(Clip source,Clip... covered){
+        if(source.empty())return java.util.List.of();
+        java.util.List<Clip> result=java.util.List.of(source);
+        for(Clip cover:covered){
+            var next=new java.util.ArrayList<Clip>();
+            for(Clip r:result){
+                Clip o=r.intersection(cover);
+                if(o.empty()){next.add(r);continue;}
+                add(next,new Clip(r.x0,r.y0,r.x1,o.y0));
+                add(next,new Clip(r.x0,o.y1,r.x1,r.y1));
+                add(next,new Clip(r.x0,o.y0,o.x0,o.y1));
+                add(next,new Clip(o.x1,o.y0,r.x1,o.y1));
+            }
+            result=next;
+        }
+        return java.util.List.copyOf(result);
+    }
+    private static void add(java.util.List<Clip> into,Clip r){if(!r.empty())into.add(r);}
+
+    /** Shared framebuffer edge rounding; do not floor the left and independently
+     * ceil a width, since fractional local zoom would double-own boundary pixels. */
+    static Clip rasterize(Clip r,int viewportW,int viewportH,double localScale,double guiScale){
+        return new Clip(edge(r.x0,viewportW,localScale,guiScale),edge(r.y0,viewportH,localScale,guiScale),
+                        edge(r.x1,viewportW,localScale,guiScale),edge(r.y1,viewportH,localScale,guiScale));
+    }
+    private static int edge(int coordinate,int viewport,double localScale,double guiScale){
+        double center=viewport/2.0;
+        return (int)Math.round((center+(coordinate-center)*localScale)*guiScale);
+    }
 }

@@ -29,6 +29,57 @@ public final class ShopSurfaceLayoutTest {
             }
         }
         System.out.println("12 layout cases passed");
+        fragmentProperties();
+        System.out.println("Modal occlusion: explicit fixtures, 3000 random cases and framebuffer zoom/rounding cases passed");
+
+    }
+    private static ShopSurfaceLayout.Clip clip(int x,int y,int w,int h){return ShopSurfaceLayout.Clip.box(x,y,w,h);}
+    private static void partition(ShopSurfaceLayout.Clip source,ShopSurfaceLayout.Clip... excludes){
+        var pieces=ShopSurfaceLayout.visibleFragments(source,excludes);
+        long expected=0,actual=0;
+        for(var piece:pieces) {
+            check(!piece.empty(),"no empty fragments");
+            check(piece.x0()>=source.x0()&&piece.y0()>=source.y0()&&piece.x1()<=source.x1()&&piece.y1()<=source.y1(),"within source");
+            actual+=(long)(piece.x1()-piece.x0())*(piece.y1()-piece.y0());
+        }
+        for(int y=source.y0();y<source.y1();y++)for(int x=source.x0();x<source.x1();x++){
+            boolean covered=false;
+            for(var omit:excludes)if(omit.contains(x,y)){covered=true;break;}
+            int owners=0;
+            for(var piece:pieces)if(piece.contains(x,y))owners++;
+            check(owners==(covered?0:1),"exact ownership: covered=0, exposed=1");
+            if(!covered)expected++;
+        }
+        check(expected==actual,"sum of areas equals exact exposed pixel count");
+    }
+    private static void fragmentProperties(){
+        var background=clip(10,20,30,40);
+        partition(background); // no modal
+        partition(background,clip(100,200,1,1)); // no intersection
+        partition(background,background); // complete coverage
+        partition(background,clip(0,0,80,90)); // larger modal completely covers source
+        partition(background,clip(20,30,4,10)); // island => 4 strips
+        partition(background,clip(0,10,20,20),clip(30,40,20,30)); // two corner intersections
+        partition(background,clip(15,30,10,20),clip(22,32,13,20)); // overlapping covers
+        partition(background,clip(20,20,0,10)); // zero width
+        partition(clip(10,10,0,0),background); // empty source
+        var random=new java.util.Random(1228);
+        for(int i=0;i<3000;i++){
+            var src=clip(random.nextInt(11)-5,random.nextInt(11)-5,random.nextInt(24),random.nextInt(24));
+            var c1=clip(random.nextInt(45)-20,random.nextInt(45)-20,random.nextInt(28),random.nextInt(28));
+            var c2=clip(random.nextInt(45)-20,random.nextInt(45)-20,random.nextInt(28),random.nextInt(28));
+            partition(src,c1,c2);
+            partition(src,c2,c1); // independent of chart/trade subtraction order
+        }
+        // Centered local zoom + Minecraft GUI scaling; validate the actual
+        // framebuffer rectangles, not only integer coordinates on the UI plane.
+        for(int scale=1;scale<=4;scale++)for(double zoom:new double[]{.625,.83,1.0,1.125,1.73}){
+            var src=ShopSurfaceLayout.rasterize(clip(70,60,24,20),213,147,zoom,scale);
+            var trade=ShopSurfaceLayout.rasterize(clip(76,64,25,10),213,147,zoom,scale);
+            var chart=ShopSurfaceLayout.rasterize(clip(66,68,10,18),213,147,zoom,scale);
+            check(trade.x0()==chart.x1(),"equal rasterized adjacent edges");
+            partition(src,trade,chart);
+        }
     }
     private static void check(boolean pass,String label){if(!pass)throw new AssertionError(label);}
 }
