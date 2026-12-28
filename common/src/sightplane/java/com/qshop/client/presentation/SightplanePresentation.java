@@ -41,7 +41,7 @@ final class SightplanePresentation {
         rect=ctor("UiGeometry$Rect",i,i,i,i);
         theme=type("HoloTheme").getMethod("defaults").invoke(null);
         button=method("UiButton","buttonFace",g,r,t,b,b,b,b);
-        input=method("UiButton","inputFace",g,r,t,b);
+        input=method("UiButton","inputFace",g,r,t,b,b);
         panel=method("UiPanel","draw",g,r,type("UiPanel$Surface"),t,type("SlotFrost"),b);
         field=constant("UiPanel$Surface","FIELD"); popup=method("UiPopup","draw",g,r,t);
         backdrop=method("HoloUi","backdrop",g,i,i,t,Runnable.class);
@@ -106,9 +106,9 @@ final class SightplanePresentation {
             case "modal" -> popup.invoke(g,r,theme);
             case "backdrop" -> backdrop.invoke(g,w,h,theme,NO_EXTRA_BLUR);
             case "button","tab" -> button.invoke(g,r,theme,active,hot,pressed||on,focus);
-            case "input" -> input.invoke(g,r,theme,focus);
+            case "input" -> input.invoke(g,r,theme,focus,active);
             case "slot" -> {tile.invoke(g,r,theme); if(hot&&active)g.fill(x,y,x+w,y+h,ink("hover",0));if(on||focus)outline.invoke(g,r,ink("accent",-1));if(!active)frame.invoke(g,r,ink("muted",-1));}
-            case "checkbox" -> {input.invoke(g,r,theme,hot||focus); if(on)text(g,Component.literal("✓"),x,y,w,h,"body",true,ink("accent",-1));}
+            case "checkbox" -> {input.invoke(g,r,theme,hot||focus,active); if(on)text(g,Component.literal("✓"),x,y,w,h,"body",true,ink(active?"accent":"muted",-1));}
             case "selection" -> outline.invoke(g,r,ink("accent",-1));
             case "divider_h","divider_v" -> divider.invoke(g,r,role.equals("divider_h")?vertical:horizontal,theme,scale,false,false,false);
             case "track","track_h" -> rail.invoke(g,r,theme,scale,role.endsWith("_h")?horizontal:vertical);
