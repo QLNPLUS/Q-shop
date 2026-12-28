@@ -248,3 +248,4 @@ tasks.register('verifyQShopSurfaceOverlay') {
     }
 }
 tasks.named('check') { dependsOn 'verifyQShopSurfaceOverlay' }
+apply from: '../../gradle/sightplane-surface-check.gradle'
