@@ -67,7 +67,7 @@ final class SightplanePresentation {
             {"contentPadding","contentPaddingPx"},{"paneGap","panelGutterPx"}})
             pixels.put(kv[0],(Integer)spacing.getClass().getMethod(kv[1]).invoke(spacing));
         for(String[] kv:new String[][]{{"heading","HEADING_CAP_PX"},{"body","BODY_CAP_PX"},{"description","DESCRIPTION_CAP_PX"},
-            {"lineHeight","DESCRIPTION_LINE_HEIGHT_PX"},{"hairline","HAIRLINE_PX"}})pixels.put(kv[0],token(kv[1]));
+            {"lineHeight","DESCRIPTION_LINE_HEIGHT_PX"},{"hairline","HAIRLINE_PX"},{"controlHeight","CONTROL_HEIGHT_PX"},{"controlMinHeight","CONTROL_MIN_HEIGHT_PX"}})pixels.put(kv[0],token(kv[1]));
     }
     int[] workspace(int width,int height,int groups,int columns,int rows,int pitch,int titleH,int captionH,int pad,int gutter,int gap,int outer) throws Throwable {
         return (int[])workspace.invoke(width,height,groups,columns,rows,pitch,titleH,captionH,pad,gutter,gap,outer);
