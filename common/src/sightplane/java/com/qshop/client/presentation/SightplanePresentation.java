@@ -24,7 +24,8 @@ final class SightplanePresentation {
     private static final MethodHandles.Lookup LOOKUP=MethodHandles.publicLookup();
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
-        fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow,headMeasureBelowStyled,headPaintBelowStyled,styledRows,styledMeasure,styledDraw,styledLine,scrollTabs,expandSearch,searchProgress,quantityGroup,readoutMeasure,readoutDraw;
+        fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow,headMeasureBelowStyled,headPaintBelowStyled,styledRows,styledMeasure,styledDraw,styledLine,scrollTabs,expandSearch,searchProgress,quantityGroup,readoutMeasure,readoutDraw,
+        densityCandidates,panelPlan,formRows,inspectorFit,inspectorDescription,inspectorAsset,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH;
     private final Object theme,field,vertical,horizontal,pack,paneStyle,headStyle;
     private Object font,sceneGlass,heading;
     private final Map<String,Object> glyphs=new HashMap<>();
@@ -95,6 +96,18 @@ final class SightplanePresentation {
         quantityGroup=method("UiQuantityGroup","fit",i,i,i,i,i,i,i,i,i,i);
         readoutMeasure=method("UiNumericReadout","measure",Component.class,Component.class,Component.class,b,i,type("UiScale"),type("UiTypography"),t);
         readoutDraw=method("UiNumericReadout","draw",g,r,Component.class,Component.class,Component.class,b,type("UiScale"),type("UiTypography"),t);
+        densityCandidates=method("UiDensity","candidateTokens");
+        panelPlan=method("UiPanelContent","planRects",i,i,i,i,i,i,i,i,i,i);
+        formRows=method("UiFormViewport","planRects",i,i,i,i,i,int[].class,int[].class);
+        inspectorFit=method("UiInspectorWorkspace","fit",i,i,double.class,i,int[].class,int[][].class);
+        inspectorDescription=method("UiInspectorWorkspace","description",int[].class,i,i);
+        inspectorAsset=method("UiInspectorWorkspace","assetViewport",int[].class,b,i);
+        inspectorLines=method("UiInspectorWorkspace","rowLines",int[].class,i);
+        scrollModelCtor=ctor("UiScrollModel",i,i,i);
+        scrollThumb=method("UiScrollModel","thumb",r,ax,type("UiScale"));
+        scrollOffset=method("UiScrollModel","offsetAt",r,ax,type("UiScale"),double.class,double.class);
+        rectX=method("UiGeometry$Rect","x");rectY=method("UiGeometry$Rect","y");
+        rectW=method("UiGeometry$Rect","w");rectH=method("UiGeometry$Rect","h");
         for(String[] kv:new String[][]{{"text","TEXT"},{"body","TEXT"},{"muted","MUTED_TEXT"},{"description","DESCRIPTION_TEXT"},
             {"accent","ACCENT"},{"error","CONFLICT"},{"border","PANEL_BORDER"},{"divider","RULE"},{"hover","HOVER"}})inks.put(kv[0],token(kv[1]));
         Object spacing=constant("UiSpacing","DEFAULT");
@@ -103,6 +116,32 @@ final class SightplanePresentation {
             pixels.put(kv[0],(Integer)spacing.getClass().getMethod(kv[1]).invoke(spacing));
         for(String[] kv:new String[][]{{"heading","HEADING_CAP_PX"},{"body","BODY_CAP_PX"},{"description","DESCRIPTION_CAP_PX"},{"readout","READOUT_CAP_PX"},
             {"lineHeight","DESCRIPTION_LINE_HEIGHT_PX"},{"hairline","HAIRLINE_PX"},{"controlHeight","CONTROL_HEIGHT_PX"},{"controlMinHeight","CONTROL_MIN_HEIGHT_PX"}})pixels.put(kv[0],token(kv[1]));
+    }
+    int[][] densityCandidates() throws Throwable{return (int[][])densityCandidates.invoke();}
+    int[] panelPlan(int x,int y,int w,int h,int inset,int hit,int headerH,int afterGap,int footerH,int beforeGap) throws Throwable{
+        return (int[])panelPlan.invoke(x,y,w,h,inset,hit,headerH,afterGap,footerH,beforeGap);
+    }
+    int[] formRows(int x,int y,int w,int h,int offset,int[] heights,int[] gaps) throws Throwable{
+        return (int[])formRows.invoke(x,y,w,h,offset,heights,gaps);
+    }
+    int[] inspectorWorkspace(int w,int h,double local,int minimum,int[] spec) throws Throwable{
+        double effective=Minecraft.getInstance().getWindow().getGuiScale()*local;
+        return (int[])inspectorFit.invoke(w,h,effective,minimum,spec,densityCandidates());
+    }
+    int[] inspectorDescription(int[] receipt,int lineH,int count) throws Throwable{return (int[])inspectorDescription.invoke(receipt,lineH,count);}
+    int[] inspectorAsset(int[] receipt,boolean leading,int descriptionH) throws Throwable{return (int[])inspectorAsset.invoke(receipt,leading,descriptionH);}
+    int[] inspectorLines(int[] receipt,int y) throws Throwable{return (int[])inspectorLines.invoke(receipt,y);}
+    private Object scrollScale(double local) throws Throwable{
+        return scaleCtor.invoke(Math.max(1,Minecraft.getInstance().getWindow().getGuiScale()*local));
+    }
+    int[] scrollThumb(int x,int y,int w,int h,int visible,int total,int offset,double local,boolean horizontalAxis) throws Throwable{
+        var model=scrollModelCtor.invoke(visible,Math.max(visible,total),offset);
+        var thumbRect=scrollThumb.invoke(model,rect.invoke(x,y,w,h),horizontalAxis?horizontal:vertical,scrollScale(local));
+        return new int[]{(int)rectX.invoke(thumbRect),(int)rectY.invoke(thumbRect),(int)rectW.invoke(thumbRect),(int)rectH.invoke(thumbRect)};
+    }
+    int scrollOffset(int x,int y,int w,int h,int visible,int total,int offset,double coordinate,double grab,double local,boolean horizontalAxis) throws Throwable{
+        var model=scrollModelCtor.invoke(visible,Math.max(visible,total),offset);
+        return (int)scrollOffset.invoke(model,rect.invoke(x,y,w,h),horizontalAxis?horizontal:vertical,scrollScale(local),coordinate,grab);
     }
     int[] workspace(int width,int height,int groups,int columns,int rows,int pitch,int titleH,int captionH,int pad,int gutter,int gap,int outer) throws Throwable {
         return (int[])workspace.invoke(width,height,groups,columns,rows,pitch,titleH,captionH,pad,gutter,gap,outer);

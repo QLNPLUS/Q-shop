@@ -13,9 +13,11 @@ public final class ShopUi {
     private static SightplanePresentation driver;
     private static boolean checked;
     private static String availability="absent";
+    private static java.lang.ref.WeakReference<net.minecraft.client.gui.screens.Screen> unsupportedWorkspace=new java.lang.ref.WeakReference<>(null);
     private ShopUi(){}
     public static boolean enabled(){
         if(!ShopClientUiConfig.useLibrary()) return false;
+        if(unsupportedWorkspace.get()!=null&&unsupportedWorkspace.get()==net.minecraft.client.Minecraft.getInstance().screen)return false;
         if(!checked) probe();
         return driver!=null;
     }
@@ -34,6 +36,8 @@ public final class ShopUi {
         if(previous!=null)try{previous.closeScreen();}catch(RuntimeException|LinkageError ignored){}catch(Throwable closeError){if(closeError instanceof Error fatal)throw fatal;}
         QShopMod.LOGGER.warn("[QShop presentation] Optional surface unavailable; preserving original interface: {}", e.toString());
     }
+    public static void rejectWorkspace(net.minecraft.client.gui.screens.Screen screen){unsupportedWorkspace=new java.lang.ref.WeakReference<>(screen);}
+    public static void retryWorkspace(net.minecraft.client.gui.screens.Screen screen){if(unsupportedWorkspace.get()==screen)unsupportedWorkspace.clear();}
     public static String status(){if(!ShopClientUiConfig.useLibrary())return "off"; enabled();return availability;}
     public static boolean draw(GuiGraphics g,String role,int x,int y,int w,int h,int state){
         if(!enabled())return false;
@@ -132,6 +136,56 @@ public final class ShopUi {
     public static boolean readout(GuiGraphics g,int x,int y,int w,int h,Component label,Component value,Component unit,boolean unitBefore,double localScale){
         if(!enabled())return false;
         try{return driver.readout(g,x,y,w,h,label,value,unit,unitBefore,localScale);}catch(Throwable e){failed(e);return false;}
+    }
+    /** Same profile candidates as the shared direct-library clients; physical px,
+     * never a second host-defined density table. */
+    public static int[][] densityCandidatesPx(){
+        if(!enabled())return null;
+        try{return driver.densityCandidates();}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] panelPlan(int x,int y,int w,int h,int inset,int scrollHit,int headerH,int afterHeaderGap,int footerH,int beforeFooterGap){
+        if(!enabled())return null;
+        try{return driver.panelPlan(x,y,w,h,inset,scrollHit,headerH,afterHeaderGap,footerH,beforeFooterGap);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] formRows(int x,int y,int w,int h,int scrollOffset,int[] rowHeights,int[] gapsBefore){
+        if(!enabled())return null;
+        try{return driver.formRows(x,y,w,h,scrollOffset,rowHeights,gapsBefore);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] inspectorWorkspace(int vw,int vh,double localScale,int minimumTitleBand,int[] spec){
+        if(!enabled())return null;
+        try{return driver.inspectorWorkspace(vw,vh,localScale,minimumTitleBand,spec);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] inspectorDescription(int[] receipt,int lineHeight,int lineCount){
+        if(!enabled())return null;
+        try{return driver.inspectorDescription(receipt,lineHeight,lineCount);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] inspectorAssetViewport(int[] receipt,boolean leading,int descriptionHeight){
+        if(!enabled())return null;
+        try{return driver.inspectorAsset(receipt,leading,descriptionHeight);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] inspectorRowLines(int[] receipt,int rowY){
+        if(!enabled())return null;
+        try{return driver.inspectorLines(receipt,rowY);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] scrollThumb(int x,int y,int w,int h,int visible,int total,int offset){
+        return scrollThumb(x,y,w,h,visible,total,offset,1,false);
+    }
+    public static int[] scrollThumb(int x,int y,int w,int h,int visible,int total,int offset,double localScale){
+        return scrollThumb(x,y,w,h,visible,total,offset,localScale,false);
+    }
+    public static int[] scrollThumb(int x,int y,int w,int h,int visible,int total,int offset,double localScale,boolean horizontal){
+        if(!enabled()||w<=0||h<=0||visible<=0)return null;
+        try{return driver.scrollThumb(x,y,w,h,visible,total,offset,localScale,horizontal);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int scrollOffset(int x,int y,int w,int h,int visible,int total,int offset,double coordinate,double grab){
+        return scrollOffset(x,y,w,h,visible,total,offset,coordinate,grab,1,false);
+    }
+    public static int scrollOffset(int x,int y,int w,int h,int visible,int total,int offset,double coordinate,double grab,double localScale){
+        return scrollOffset(x,y,w,h,visible,total,offset,coordinate,grab,localScale,false);
+    }
+    public static int scrollOffset(int x,int y,int w,int h,int visible,int total,int offset,double coordinate,double grab,double localScale,boolean horizontal){
+        if(!enabled()||w<=0||h<=0||visible<=0)return offset;
+        try{return driver.scrollOffset(x,y,w,h,visible,total,offset,coordinate,grab,localScale,horizontal);}catch(Throwable e){failed(e);return offset;}
     }
     public static void closeScreen(){
         if(driver!=null)try{driver.closeScreen();}catch(Throwable e){failed(e);}
