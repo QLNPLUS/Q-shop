@@ -1,0 +1,418 @@
+{
+  "repository": "QLNPLUS/Q-shop",
+  "project": 1654563,
+  "slug": "q-shop",
+  "branch": "ops/qshop-2.4.1-ports-20261228",
+  "review_environment": "qshop-cf-2-3-2-owner-review",
+  "attempt": "cf-1654563-ports-20261228-first-attempt",
+  "files": [
+    {
+      "tag": "v2.4.1-fabric-26.4.1",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "fabric-26.4.1",
+      "filename": "qshop-fabric-26.4.1-2.4.1.jar",
+      "sha256": "9dca6f4b896c43be47a25858cbcee0e712738fda7657befe8955e762cca83c54",
+      "size": 778403,
+      "release": 500752278,
+      "asset": 958011849,
+      "version_ids": [
+        17636,
+        7499,
+        14454,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 26.4.1 · Fabric\n\nServer shop, wallet and trading support. Requires Fabric API. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 需要 Fabric API。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-fabric-26.4.1-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "26.4.1",
+          "Fabric",
+          "Java 25",
+          "Client",
+          "Server"
+        ],
+        "relations": {
+          "projects": [
+            {
+              "projectId": 306612,
+              "type": "requiredDependency"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tag": "v2.4.1-neoforge-26.4.1",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "neoforge-26.4.1",
+      "filename": "qshop-neoforge-26.4.1-2.4.1.jar",
+      "sha256": "ba905e8db1c46336b71a1aeeed09e9c4f65c7811975bf09a6a9547c1fe28c625",
+      "size": 772532,
+      "release": 500752429,
+      "asset": 958012498,
+      "version_ids": [
+        17636,
+        10150,
+        14454,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 26.4.1 · NeoForge\n\nServer shop, wallet and trading support. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-neoforge-26.4.1-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "26.4.1",
+          "NeoForge",
+          "Java 25",
+          "Client",
+          "Server"
+        ]
+      }
+    },
+    {
+      "tag": "v2.4.1-fabric-1.21.11",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "fabric-1.21.11",
+      "filename": "qshop-fabric-1.21.11-2.4.1.jar",
+      "sha256": "48ee3d5a9c72cad2721cf8d17063c13405748bf120ec0f563b7eb213ba98881b",
+      "size": 777245,
+      "release": 500752550,
+      "asset": 958013140,
+      "version_ids": [
+        14406,
+        7499,
+        11135,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 1.21.11 · Fabric\n\nServer shop, wallet and trading support. Requires Fabric API. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 需要 Fabric API。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-fabric-1.21.11-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "1.21.11",
+          "Fabric",
+          "Java 21",
+          "Client",
+          "Server"
+        ],
+        "relations": {
+          "projects": [
+            {
+              "projectId": 306612,
+              "type": "requiredDependency"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tag": "v2.4.1-neoforge-1.21.11",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "neoforge-1.21.11",
+      "filename": "qshop-neoforge-1.21.11-2.4.1.jar",
+      "sha256": "b90ac057ca96bc856c0b71701e93c3617d1f4e0625398bdad6072192c0b29bb7",
+      "size": 769959,
+      "release": 500752731,
+      "asset": 958013729,
+      "version_ids": [
+        14406,
+        10150,
+        11135,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 1.21.11 · NeoForge\n\nServer shop, wallet and trading support. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-neoforge-1.21.11-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "1.21.11",
+          "NeoForge",
+          "Java 21",
+          "Client",
+          "Server"
+        ]
+      }
+    },
+    {
+      "tag": "v2.4.1-fabric-1.21.10",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "fabric-1.21.10",
+      "filename": "qshop-fabric-1.21.10-2.4.1.jar",
+      "sha256": "b51e1ca5e68f78f7b5e05133e89c2b43cd804227cfd3cb03a38c39133436a348",
+      "size": 776045,
+      "release": 500752861,
+      "asset": 958014171,
+      "version_ids": [
+        13964,
+        7499,
+        11135,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 1.21.10 · Fabric\n\nServer shop, wallet and trading support. Requires Fabric API. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 需要 Fabric API。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-fabric-1.21.10-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "1.21.10",
+          "Fabric",
+          "Java 21",
+          "Client",
+          "Server"
+        ],
+        "relations": {
+          "projects": [
+            {
+              "projectId": 306612,
+              "type": "requiredDependency"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tag": "v2.4.1-neoforge-1.21.10",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "neoforge-1.21.10",
+      "filename": "qshop-neoforge-1.21.10-2.4.1.jar",
+      "sha256": "ad9ad7c6d869f2737d572f6a6e2315447fb435b3881971e9e30a273129db45eb",
+      "size": 768658,
+      "release": 500753078,
+      "asset": 958015119,
+      "version_ids": [
+        13964,
+        10150,
+        11135,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 1.21.10 · NeoForge\n\nServer shop, wallet and trading support. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-neoforge-1.21.10-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "1.21.10",
+          "NeoForge",
+          "Java 21",
+          "Client",
+          "Server"
+        ]
+      }
+    },
+    {
+      "tag": "v2.4.1-fabric-1.21.8",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "fabric-1.21.8",
+      "filename": "qshop-fabric-1.21.8-2.4.1.jar",
+      "sha256": "b976e0a76de696f964d5b32afa9f583e6f36292d3cfc5a101960c71c6ccd3295",
+      "size": 787253,
+      "release": 500753230,
+      "asset": 958015730,
+      "version_ids": [
+        13620,
+        7499,
+        11135,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 1.21.8 · Fabric\n\nServer shop, wallet and trading support. Requires Fabric API. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 需要 Fabric API。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-fabric-1.21.8-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "1.21.8",
+          "Fabric",
+          "Java 21",
+          "Client",
+          "Server"
+        ],
+        "relations": {
+          "projects": [
+            {
+              "projectId": 306612,
+              "type": "requiredDependency"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tag": "v2.4.1-neoforge-1.21.8",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "neoforge-1.21.8",
+      "filename": "qshop-neoforge-1.21.8-2.4.1.jar",
+      "sha256": "5953db15da8fe3419d63db2fcb482082479db142d94244d6d8c581916d463859",
+      "size": 779612,
+      "release": 500753477,
+      "asset": 958016325,
+      "version_ids": [
+        13620,
+        10150,
+        11135,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 1.21.8 · NeoForge\n\nServer shop, wallet and trading support. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-neoforge-1.21.8-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "1.21.8",
+          "NeoForge",
+          "Java 21",
+          "Client",
+          "Server"
+        ]
+      }
+    },
+    {
+      "tag": "v2.4.1-fabric-1.21.5",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "fabric-1.21.5",
+      "filename": "qshop-fabric-1.21.5-2.4.1.jar",
+      "sha256": "9eb155d700d74ba59d8fdf8448e641d79f10eacca71558ffb0a641868ff2c2d5",
+      "size": 787244,
+      "release": 500753720,
+      "asset": 958016966,
+      "version_ids": [
+        12934,
+        7499,
+        11135,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 1.21.5 · Fabric\n\nServer shop, wallet and trading support. Requires Fabric API. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 需要 Fabric API。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-fabric-1.21.5-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "1.21.5",
+          "Fabric",
+          "Java 21",
+          "Client",
+          "Server"
+        ],
+        "relations": {
+          "projects": [
+            {
+              "projectId": 306612,
+              "type": "requiredDependency"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tag": "v2.4.1-neoforge-1.21.5",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "neoforge-1.21.5",
+      "filename": "qshop-neoforge-1.21.5-2.4.1.jar",
+      "sha256": "57adc2db9be16a5fef50a0dbfe2db52fb33a05da330c70b32e41aaaf53ab34b6",
+      "size": 779505,
+      "release": 500754042,
+      "asset": 958017597,
+      "version_ids": [
+        12934,
+        10150,
+        11135,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 1.21.5 · NeoForge\n\nServer shop, wallet and trading support. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-neoforge-1.21.5-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "1.21.5",
+          "NeoForge",
+          "Java 21",
+          "Client",
+          "Server"
+        ]
+      }
+    },
+    {
+      "tag": "v2.4.1-fabric-1.21.4",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "fabric-1.21.4",
+      "filename": "qshop-fabric-1.21.4-2.4.1.jar",
+      "sha256": "705b2434bf02e4dccfd3e12dfebb08fac16cae633d2718f8274cd2c2af72136f",
+      "size": 788849,
+      "release": 500754281,
+      "asset": 958018222,
+      "version_ids": [
+        12281,
+        7499,
+        11135,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 1.21.4 · Fabric\n\nServer shop, wallet and trading support. Requires Fabric API. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 需要 Fabric API。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-fabric-1.21.4-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "1.21.4",
+          "Fabric",
+          "Java 21",
+          "Client",
+          "Server"
+        ],
+        "relations": {
+          "projects": [
+            {
+              "projectId": 306612,
+              "type": "requiredDependency"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tag": "v2.4.1-neoforge-1.21.4",
+      "source": "a17618744798ce999b25c58c0c64c3e0d42a728d",
+      "target": "neoforge-1.21.4",
+      "filename": "qshop-neoforge-1.21.4-2.4.1.jar",
+      "sha256": "2f0253bb7c958586797bef8993702ee1596fc2a4cd0120127abd089d87d5099a",
+      "size": 781146,
+      "release": 500754614,
+      "asset": 958018777,
+      "version_ids": [
+        12281,
+        10150,
+        11135,
+        9638,
+        9639
+      ],
+      "meta": {
+        "changelog": "QShop 2.4.1 · Minecraft 1.21.4 · NeoForge\n\nServer shop, wallet and trading support. Build checks and an isolated dedicated server smoke test passed. Client interaction has not been tested.\n\n---\n\n适配服务器商店、钱包和交易功能。 已通过构建检查和隔离专用服务器基础测试，尚未验证客户端交互。",
+        "changelogType": "markdown",
+        "displayName": "qshop-neoforge-1.21.4-2.4.1",
+        "releaseType": "beta",
+        "gameVersions": [
+          "1.21.4",
+          "NeoForge",
+          "Java 21",
+          "Client",
+          "Server"
+        ]
+      }
+    }
+  ]
+}

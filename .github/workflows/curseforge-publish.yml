@@ -1,129 +1,93 @@
-# TEMPLATE: stage with qshop-release-origin.py on an allowlisted prepare-only run first.
-# No release/push trigger. Verify mode never refers to an environment or a publish action.
-name: Verify or explicitly publish one accepted CurseForge artifact
-
+name: Reviewed QShop family ports — fixed Beta batch
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Verify only (default), or request one protected upload
+        description: Verify bytes, publish GitHub prereleases, or submit the exact Beta batch after GitHub
         required: true
-        type: choice
         default: verify
-        options: [verify, upload]
-      target:
-        description: Exact one loader/Minecraft target; only first two for add-ons
-        required: true
         type: choice
-        options: [forge-1.20.1, neoforge-1.21.1, neoforge-26.1.2, fabric-1.20.1]
-      source_sha:
-        description: Exact successful prepare revision (40 lowercase hex)
-        required: true
-        type: string
-      run_id:
-        description: Exact successful prepare run ID
-        required: true
-        type: string
-      run_attempt:
-        description: Exact successful prepare attempt
-        required: true
-        type: string
-      artifact_id:
-        description: Exact original Actions ZIP artifact ID for that attempt
-        required: true
-        type: string
-      outer_sha256:
-        description: Independently pinned original Actions ZIP SHA-256
-        required: true
-        type: string
-      manifest_sha256:
-        description: Independently approved exact innermost lock SHA-256
-        required: true
-        type: string
+        options: [verify, github, curseforge]
       confirm:
-        description: Exact APPROVE CF line from verified summary; required only for upload
+        description: PUBLISH followed by the frozen SHA-256 lock; blank for verify
         required: false
         type: string
-
-permissions:
-  contents: read
-  actions: read
-
+      base_run:
+        description: For add-ons only, the completed QShop CurseForge submission run ID
+        required: false
+        type: string
+permissions: {}
+concurrency:
+  group: fixed-cf-1654563-20261228
+  cancel-in-progress: false
 env:
-  PREPARE_WORKFLOW_PATH: ${{ vars.QSHOP_PREPARE_WORKFLOW_PATH }}
-  PREPARE_WORKFLOW_ID: ${{ vars.QSHOP_PREPARE_WORKFLOW_ID }}
-  PREPARE_BRANCH_FORGE120: ${{ vars.QSHOP_PREPARE_BRANCH_FORGE120 }}
-  PREPARE_BRANCH_NEO121: ${{ vars.QSHOP_PREPARE_BRANCH_NEO121 }}
-  PREPARE_BRANCH_NEO126: ${{ vars.QSHOP_PREPARE_BRANCH_NEO126 }}
-  PREPARE_BRANCH_FABRIC120: ${{ vars.QSHOP_PREPARE_BRANCH_FABRIC120 }}
-  TARGET: ${{ inputs.target }}
-  SOURCE_SHA: ${{ inputs.source_sha }}
-  RUN_ID: ${{ inputs.run_id }}
-  RUN_ATTEMPT: ${{ inputs.run_attempt }}
-  ARTIFACT_ID: ${{ inputs.artifact_id }}
-  OUTER_SHA: ${{ inputs.outer_sha256 }}
-  MANIFEST_SHA: ${{ inputs.manifest_sha256 }}
-
+  LOCK: '22421ccfc057e259bf75dc7cfb58e242ca7ed814a2a0b71fa63955dce688aaee'
+  CONFIRM: ${{ inputs.confirm }}
+  BASE_RUN: ${{ inputs.base_run }}
 jobs:
-  verify:
-    # A feature branch cannot substitute its own gate or publish template.
-    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+  github:
+    if: github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/ops/qshop-2.4.1-ports-20261228' && github.actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      approval: ${{ steps.gate.outputs.approval }}
+    timeout-minutes: 15
+    permissions:
+      contents: write # needed to inspect unpublished drafts; never gets a CurseForge credential
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Verify exact original package (no configured secrets)
-        id: gate
+      - name: Validate the twelve exact assets and release their drafts only if requested
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/qshop-release-verify-ci.sh
-
-  publish:
-    needs: verify
-    if: ${{ inputs.mode == 'upload' && needs.verify.result == 'success' && inputs.confirm != '' && inputs.confirm == needs.verify.outputs.approval }}
-    # Configure required reviewers and allowed default-branch policy separately.
-    # Put both enabling variable and unique secret ONLY on this protected environment.
-    environment: curseforge-publish
+          SUBCOMMAND: ${{ inputs.mode == 'github' && 'github' || 'verify' }}
+        run: python3 -B .github/release/fixed-publisher.py "$SUBCOMMAND"
+  pre-submit:
+    if: inputs.mode == 'curseforge'
+    needs: github
+    environment: qshop-cf-2-3-2-owner-review
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    concurrency:
-      group: qshop-curseforge-${{ inputs.target }}
-      cancel-in-progress: false
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Re-verify the same immutable archive after protection (no rebuild)
-        id: gate
+      - name: Verify environment approval or the completed parent-mod submission; record one attempt
         env:
           GH_TOKEN: ${{ github.token }}
-          QSHOP_UPLOAD_ENABLED: ${{ vars.QSHOP_CURSEFORGE_PUBLISH_ENABLED }}
-          REQUESTED_APPROVAL: ${{ inputs.confirm }}
-          REQUIRE_EXACT_APPROVAL: 'yes'
-        run: bash .github/scripts/qshop-release-verify-ci.sh
-      - name: Require protected environment-only credential
-        env:
-          CF_TOKEN: ${{ secrets.QSHOP_CURSEFORGE_ENV_TOKEN }}
-        run: test -n "$CF_TOKEN"
-      - name: Upload one verified exact JAR to the static CurseForge project
-        # No GitHub or Modrinth credential is passed to this uploader.
-        uses: Kira-NT/mc-publish@c23376546a97f5ba7984e94445da359459b14419 # v3.3
+        run: python3 -B .github/release/fixed-publisher.py pre-submit
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          curseforge-id: ${{ steps.gate.outputs.project_id }}
-          curseforge-token: ${{ secrets.QSHOP_CURSEFORGE_ENV_TOKEN }}
-          curseforge-files: ${{ steps.gate.outputs.artifact_path }}
-          curseforge-name: ${{ steps.gate.outputs.artifact_name }}
-          curseforge-version: ${{ steps.gate.outputs.artifact_version }}
-          curseforge-version-type: ${{ steps.gate.outputs.version_type }}
-          curseforge-changelog-file: ${{ steps.gate.outputs.changelog_file }}
-          curseforge-loaders: ${{ steps.gate.outputs.loader }}
-          curseforge-game-versions: ${{ steps.gate.outputs.minecraft }}
-          curseforge-game-version-filter: none
-          curseforge-java: ${{ steps.gate.outputs.java }}
-          curseforge-dependencies: ${{ steps.gate.outputs.dependencies }}
-          retry-attempts: 1
-          fail-mode: fail
+          name: cf-1654563-ports-20261228-first-attempt
+          path: submission-attempt.json
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 90
+  submit-curseforge:
+    needs: pre-submit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify inputs again and submit twelve immutable JARs once, in order
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_UPLOAD_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CF_PROJECT: ${{ vars.CURSEFORGE_PROJECT_ID }}
+        run: python3 -B .github/release/fixed-publisher.py submit
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && hashFiles('submission-receipts.json') != ''
+        with:
+          name: receipt-1654563-${{ github.run_id }}
+          path: submission-receipts.json
+          if-no-files-found: error
+          retention-days: 90
