@@ -361,28 +361,28 @@ public class TabEditDialog extends QShopScreen {
                 tx(ShopLayoutDebug.TabWidget.PANEL, left),
                 ty(ShopLayoutDebug.TabWidget.PANEL, top));
 
-        g.drawString(this.font, Component.translatable("qshop.gui.edit_tab"),
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.edit_tab"),
                 tx(ShopLayoutDebug.TabWidget.TITLE, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.TITLE, top + 8), 0xFFFFFF);
+                ty(ShopLayoutDebug.TabWidget.TITLE, top + 8), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"heading");
 
-        g.drawString(this.font, Component.translatable("qshop.gui.tab_name"),
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_name"),
                 tx(ShopLayoutDebug.TabWidget.NAME_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.NAME_ROW, top + 29), 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.tab_icon"),
+                ty(ShopLayoutDebug.TabWidget.NAME_ROW, top + 29), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_icon"),
                 tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 51), 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.req_quests"),
+                ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 51), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.req_quests"),
                 tx(ShopLayoutDebug.TabWidget.QUESTS_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.QUESTS_ROW, top + 69), 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.req_stages"),
+                ty(ShopLayoutDebug.TabWidget.QUESTS_ROW, top + 69), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.req_stages"),
                 tx(ShopLayoutDebug.TabWidget.STAGES_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.STAGES_ROW, top + 87), 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.stage_descriptions"),
+                ty(ShopLayoutDebug.TabWidget.STAGES_ROW, top + 87), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.stage_descriptions"),
                 tx(ShopLayoutDebug.TabWidget.STAGE_DESCRIPTIONS_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.STAGE_DESCRIPTIONS_ROW, top + 105), 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.tab_desc"),
+                ty(ShopLayoutDebug.TabWidget.STAGE_DESCRIPTIONS_ROW, top + 105), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_desc"),
                 tx(ShopLayoutDebug.TabWidget.DESCRIPTION_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.DESCRIPTION_ROW, top + 123), 0xFFFFFF);
+                ty(ShopLayoutDebug.TabWidget.DESCRIPTION_ROW, top + 123), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
 
         // 图标(不画 slot 背景)
         int iconX = tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + CONTROL_X + 2);

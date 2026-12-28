@@ -48,6 +48,19 @@ public final class RequesterShopListScreen extends QShopScreen {
         clearWidgets();
         int x = left();
         int y = top();
+        if(ShopSurface.active()) {
+            var r=rosterLayout();
+            for(int i=0; i<ROWS && page*ROWS+i<shops.size(); i++) {
+                RequesterShop shop=shops.get(page*ROWS+i);
+                addRenderableWidget(new QButton(r.buttonX(),r.rowY(i),r.buttonW(),r.rowH(),
+                        Component.literal(shop.displayName()),b->select(shop)));
+            }
+            var previous=addRenderableWidget(new QButton(r.start(),r.footer(),22,20,Component.literal("<"),b->turn(-1)));
+            var next=addRenderableWidget(new QButton(r.next(),r.footer(),22,20,Component.literal(">"),b->turn(1)));
+            previous.active=page>0; next.active=page+1<pages();
+            addRenderableWidget(new QButton(r.end()-70,r.footer(),70,20,Component.translatable("gui.cancel"),b->onClose()));
+            return;
+        }
         for (int i = 0; i < ROWS && page * ROWS + i < shops.size(); i++) {
             RequesterShop shop = shops.get(page * ROWS + i);
             Component label = Component.literal(font.plainSubstrByWidth(shop.displayName(), WIDTH - 57));
@@ -62,6 +75,32 @@ public final class RequesterShopListScreen extends QShopScreen {
         next.active = page + 1 < pages();
         addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
                 .bounds(x + WIDTH - 91, y + HEIGHT - 32, 81, 20).build());
+    }
+
+    /** One layout drives both rows (native picker callbacks) and item/page ink. */
+    private record Roster(int start,int end,int first,int step,int rowH,int gap,int footer) {
+        int buttonX(){return start+16+gap;} int buttonW(){return end-buttonX();}
+        int rowY(int i){return first+i*step;} int next(){return start+22+gap+28+gap;}
+    }
+    private Roster rosterLayout() {
+        int p=ShopSurface.metric("contentPadding",8),gap=ShopSurface.metric("peerGap",3);
+        int footer=top()+HEIGHT-p-20, first=top()+p+16+gap;
+        int available=footer-gap-first, step=available/ROWS;
+        return new Roster(left()+p,left()+WIDTH-p,first,step,Math.max(12,step-gap),gap,footer);
+    }
+    private void renderRoster(GuiGraphics g) {
+        var r=rosterLayout();
+        ShopSurface.surface(g,"panel",left(),top(),WIDTH,HEIGHT,0);
+        ShopSurface.text(g,title,r.start(),top()+ShopSurface.metric("contentPadding",8),r.end()-r.start(),16,
+                "heading",false,ShopSurface.ink("text",0xffffffff));
+        if(shops.isEmpty())ShopSurface.text(g,Component.translatable("qshop.requester.picker.empty"),
+                r.start(),top()+HEIGHT/2-9,r.end()-r.start(),18,"description",true,ShopSurface.ink("muted",0xffdddddd));
+        for(int i=0;i<ROWS && page*ROWS+i<shops.size();i++){
+            var icon=shops.get(page*ROWS+i).icon();
+            if(!icon.isEmpty())g.renderItem(icon,r.start(),r.rowY(i)+(r.rowH()-16)/2);
+        }
+        ShopSurface.text(g,Component.literal((page+1)+"/"+pages()),r.start()+22+r.gap(),r.footer(),28,20,
+                "body",true,ShopSurface.ink("text",0xffffffff));
     }
 
     private void turn(int change) {
@@ -80,6 +119,7 @@ public final class RequesterShopListScreen extends QShopScreen {
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         int x = left();
         int y = top();
+        if(ShopSurface.active()){ renderRoster(g); super.renderContent(g,mouseX,mouseY,partialTick);return; }
         g.fill(x, y, x + WIDTH, y + HEIGHT, 0xf0242127);
         g.drawCenteredString(font, title, width / 2, y + 8, 0xffffff);
         if (shops.isEmpty()) {

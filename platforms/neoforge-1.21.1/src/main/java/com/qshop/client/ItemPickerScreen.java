@@ -595,6 +595,12 @@ public class ItemPickerScreen extends QShopScreen {
         ShopTextures.panelPicker(g,
                 px(ShopLayoutDebug.PickerWidget.PANEL, left),
                 py(ShopLayoutDebug.PickerWidget.PANEL, top));
+        if(ShopSurface.active()){
+            int x=px(ShopLayoutDebug.PickerWidget.PANEL,left)+ShopSurface.metric("contentPadding",8);
+            int right=px(ShopLayoutDebug.PickerWidget.MODE_BUTTON,left+81)-ShopSurface.metric("peerGap",3);
+            ShopSurface.text(g,title,x,py(ShopLayoutDebug.PickerWidget.MODE_BUTTON,top+6),Math.max(0,right-x),14,
+                    "heading",false,ShopSurface.ink("text",0xffffffff));
+        }
 
         // 像素平滑滚动动画(基于真实帧间隔指数缓动,帧率无关)
         int maxPx = maxScroll();

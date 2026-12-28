@@ -36,6 +36,11 @@ public class QButton extends Button {
     @Override
     public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         boolean highlight = isHovered() || (confirmation && isFocused());
+        int flags = ShopSurface.state(highlight,confirmation,!active)
+                | (isFocused()?com.qshop.client.presentation.ShopUi.FOCUSED:0);
+        if (ShopSurface.surface(g,"button",getX(),getY(),width,height,flags)
+                && ShopSurface.text(g,getMessage(),getX()+2,getY(),width-4,height,"body",true,
+                    ShopSurface.ink(active?"text":"muted",active?0xffffffff:0xff999999))) return;
         if (active && useConfirmationSprites) {
             ShopTextures.tradeConfirmation(g, getX(), getY(), width, height, highlight);
         } else {

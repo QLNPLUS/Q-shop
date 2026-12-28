@@ -44,6 +44,8 @@ public class QCheckbox extends AbstractButton {
     @Override
     public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         ShopTextures.checkbox(g, getX(), getY() + (height - 12) / 2, selected, isHovered());
+        if (ShopSurface.text(g,getMessage(),getX()+16,getY(),Math.max(1,width-16),height,
+                "body",false,ShopSurface.ink(active?"text":"muted",0xffffffff))) return;
         var font = Minecraft.getInstance().font;
         // 与 QButton 同理：12px 的勾选框图标 + 9px 行盒，文字需 +1 才与图标垂直对齐
         g.drawString(font, getMessage(), getX() + 16,

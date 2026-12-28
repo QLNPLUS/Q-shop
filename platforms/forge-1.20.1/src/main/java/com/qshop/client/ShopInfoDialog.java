@@ -157,10 +157,10 @@ public class ShopInfoDialog extends QShopScreen {
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         ShopTextures.panelTab(g, left, top);
 
-        g.drawString(this.font, Component.translatable("qshop.gui.edit_shop"), left + LABEL_X, top + 8, 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.shop_name"), left + LABEL_X, top + 29, 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.tab_icon"), left + LABEL_X, top + 51, 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.gui.shop_currency"), left + LABEL_X, top + 73, 0xFFFFFF);
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.edit_shop"), left + LABEL_X, top + 8, 0xFFFFFF,left+GUI_W-6,"heading");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.shop_name"), left + LABEL_X, top + 29, 0xFFFFFF,left+GUI_W-6,"body");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_icon"), left + LABEL_X, top + 51, 0xFFFFFF,left+GUI_W-6,"body");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.shop_currency"), left + LABEL_X, top + 73, 0xFFFFFF,left+GUI_W-6,"body");
 
         // 图标(不画 slot 背景)
         if (!icon.isEmpty()) {
@@ -175,8 +175,8 @@ public class ShopInfoDialog extends QShopScreen {
             String hint = data.currencies.stream()
                     .map(c -> c.id)
                     .collect(java.util.stream.Collectors.joining(", "));
-            g.drawString(this.font, Component.literal(Component.translatable("qshop.gui.available").getString() + ": " + hint),
-                    left + LABEL_X, top + 89, 0xFFFFFF);
+            ShopSurface.form(this,g,this.font,Component.literal(Component.translatable("qshop.gui.available").getString() + ": " + hint),
+                    left + LABEL_X, top + 89, 0xFFFFFF,left+GUI_W-6,"description");
         }
 
         super.renderContent(g, mouseX, mouseY, partialTick);

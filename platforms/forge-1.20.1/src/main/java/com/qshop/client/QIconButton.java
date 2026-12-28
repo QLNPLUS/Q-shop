@@ -37,12 +37,15 @@ public class QIconButton extends AbstractButton {
 
     @Override
     public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        ShopSurface.surface(g,"button",getX(),getY(),width,height,
+                ShopSurface.state(isHovered(),active,false) | (isFocused()?com.qshop.client.presentation.ShopUi.FOCUSED:0));
         ShopTextures.icon(g, getX() + 2, getY() + 2, icon, active, isHovered());
     }
 
     /** 交互区域 = 图标材质非透明像素 */
     @Override
     public boolean isMouseOver(double mouseX, double mouseY) {
+        if(ShopSurface.active()) return mouseX>=getX() && mouseX<getX()+width && mouseY>=getY() && mouseY<getY()+height;
         return ShopTextures.iconHit(icon, getX() + 2, getY() + 2, mouseX, mouseY);
     }
 }

@@ -1034,11 +1034,13 @@ public class ItemNbtScreen extends QShopScreen {
 
             int bg = allowed ? (hovered ? 0xFF343B4A : 0xFF222630) : 0xFF1A1C22;
             int border = allowed ? (hovered ? (0xFF000000 | t.color()) : 0xFF3E4554) : 0xFF2A2D36;
-            g.fill(cx, barY, cx + TYPE_CHIP_W, barY + TYPE_CHIP_H, border);
-            g.fill(cx + 1, barY + 1, cx + TYPE_CHIP_W - 1, barY + TYPE_CHIP_H - 1, bg);
-            // 顶部 1px 类型特征色条
-            g.fill(cx + 1, barY + 1, cx + TYPE_CHIP_W - 1, barY + 2,
-                    allowed ? (0xFF000000 | t.color()) : 0xFF3B3F4A);
+            if (!ShopSurface.surface(g,"button",cx,barY,TYPE_CHIP_W,TYPE_CHIP_H,ShopSurface.state(hovered,false,!allowed))) {
+                g.fill(cx, barY, cx + TYPE_CHIP_W, barY + TYPE_CHIP_H, border);
+                g.fill(cx + 1, barY + 1, cx + TYPE_CHIP_W - 1, barY + TYPE_CHIP_H - 1, bg);
+                // 顶部 1px 类型特征色条
+                g.fill(cx + 1, barY + 1, cx + TYPE_CHIP_W - 1, barY + 2,
+                        allowed ? (0xFF000000 | t.color()) : 0xFF3B3F4A);
+            }
 
             float scale = 0.72f;
             int tw = Math.round(this.font.width(t.badge()) * scale);
@@ -1064,10 +1066,12 @@ public class ItemNbtScreen extends QShopScreen {
         int treeX = left + TREE_REL_X;
         int treeY = top + TREE_REL_Y;
         // 深色凹槽外框
-        g.fill(treeX, treeY, treeX + TREE_W, treeY + TREE_H, 0xFF000000);
-        g.fill(treeX + 1, treeY + 1, treeX + TREE_W - 1, treeY + TREE_H - 1, 0xFF161920);
-        g.fill(treeX + 1, treeY + TREE_H - 1, treeX + TREE_W, treeY + TREE_H, 0xFF3E4452);
-        g.fill(treeX + TREE_W - 1, treeY + 1, treeX + TREE_W, treeY + TREE_H, 0xFF3E4452);
+        if (!ShopSurface.active()) {
+            g.fill(treeX, treeY, treeX + TREE_W, treeY + TREE_H, 0xFF000000);
+            g.fill(treeX + 1, treeY + 1, treeX + TREE_W - 1, treeY + TREE_H - 1, 0xFF161920);
+            g.fill(treeX + 1, treeY + TREE_H - 1, treeX + TREE_W, treeY + TREE_H, 0xFF3E4452);
+            g.fill(treeX + TREE_W - 1, treeY + 1, treeX + TREE_W, treeY + TREE_H, 0xFF3E4452);
+        }
 
         clampScroll();
         treeScrollAnim = smoothApproach(treeScrollAnim, treeScroll, frameDeltaSeconds(), 18.0f, 0.1f);
@@ -1089,7 +1093,9 @@ public class ItemNbtScreen extends QShopScreen {
                     && mouseX >= treeX + 1 && mouseX < treeX + 1 + innerW
                     && mouseY >= Math.max(treeY + 1, rowY) && mouseY < Math.min(treeY + TREE_H - 1, rowY + ROW_H);
 
-            if (isSel) {
+            if (ShopSurface.active() && isSel) {
+                ShopSurface.surface(g,"selection",treeX+1,rowY,innerW,ROW_H,0);
+            } else if (isSel) {
                 g.fill(treeX + 1, rowY, treeX + 1 + innerW, rowY + ROW_H, 0x663A6EA5);
                 g.fill(treeX + 1, rowY, treeX + 3, rowY + ROW_H, 0xFFFFD54F);
             } else if (isHover) {
@@ -1100,12 +1106,14 @@ public class ItemNbtScreen extends QShopScreen {
             int depth = node.depth();
             for (int d = 1; d <= depth; d++) {
                 int gx = treeX + 4 + (d - 1) * INDENT_PX + 4;
-                g.fill(gx, rowY, gx + 1, rowY + ROW_H, 0xFF2B3140);
+                if (!ShopSurface.surface(g,"divider_v",gx,rowY,1,ROW_H,0))
+                    g.fill(gx, rowY, gx + 1, rowY + ROW_H, 0xFF2B3140);
             }
             int cursorX = treeX + 4 + depth * INDENT_PX;
             if (depth > 0) {
                 int px = treeX + 4 + (depth - 1) * INDENT_PX + 4;
-                g.fill(px, rowY + ROW_H / 2, cursorX, rowY + ROW_H / 2 + 1, 0xFF2B3140);
+                if (!ShopSurface.surface(g,"divider_h",px,rowY+ROW_H/2,Math.max(1,cursorX-px),1,0))
+                    g.fill(px, rowY + ROW_H / 2, cursorX, rowY + ROW_H / 2 + 1, 0xFF2B3140);
             }
 
             // 容器展开/收起按钮 [-] / [+]
@@ -1113,14 +1121,18 @@ public class ItemNbtScreen extends QShopScreen {
                 int bx = cursorX;
                 int by = rowY + 2;
                 boolean toggleHover = isHover && mouseX >= bx - 1 && mouseX <= bx + 10;
-                g.fill(bx, by, bx + 9, by + 9, toggleHover ? 0xFFFFD54F : 0xFF566074);
-                g.fill(bx + 1, by + 1, bx + 8, by + 8, 0xFF1F2430);
-                // 横杠 '-'
-                g.fill(bx + 2, by + 4, bx + 7, by + 5, 0xFFE6ECF5);
-                if (!node.expanded) {
-                    // 竖杠 '+'
-                    g.fill(bx + 4, by + 2, bx + 5, by + 7, 0xFFE6ECF5);
+                if (!ShopSurface.surface(g,"button",bx,by,9,9,ShopSurface.state(toggleHover,false,false))) {
+                    g.fill(bx, by, bx + 9, by + 9, toggleHover ? 0xFFFFD54F : 0xFF566074);
+                    g.fill(bx + 1, by + 1, bx + 8, by + 8, 0xFF1F2430);
+                    // 横杠 '-'
+                    g.fill(bx + 2, by + 4, bx + 7, by + 5, 0xFFE6ECF5);
+                    if (!node.expanded) {
+                        // 竖杠 '+'
+                        g.fill(bx + 4, by + 2, bx + 5, by + 7, 0xFFE6ECF5);
+                    }
                 }
+                if(ShopSurface.active())ShopSurface.text(g,Component.literal(node.expanded?"−":"+"),bx,by,9,9,
+                        "body",true,ShopSurface.ink("text",0xffffffff));
             }
             cursorX += 11;
 
@@ -1128,8 +1140,10 @@ public class ItemNbtScreen extends QShopScreen {
             int pillW = 18;
             int pillY = rowY + 2;
             int tColor = node.type.color();
-            g.fill(cursorX, pillY, cursorX + pillW, pillY + 10, 0xAA000000 | tColor);
-            g.fill(cursorX + 1, pillY + 1, cursorX + pillW - 1, pillY + 9, 0xFF1C202B);
+            if (!ShopSurface.active()) {
+                g.fill(cursorX, pillY, cursorX + pillW, pillY + 10, 0xAA000000 | tColor);
+                g.fill(cursorX + 1, pillY + 1, cursorX + pillW - 1, pillY + 9, 0xFF1C202B);
+            }
             float bScale = 0.68f;
             int bw = Math.round(this.font.width(node.type.badge()) * bScale);
             drawScaledText(g, node.type.badge(), cursorX + (pillW - bw) / 2, pillY + 2, bScale, tColor);
@@ -1181,12 +1195,12 @@ public class ItemNbtScreen extends QShopScreen {
             int sbX = scrollbarX();
             int sbY = scrollbarY();
             int sbH = scrollbarH();
-            g.fill(sbX, sbY, sbX + 4, sbY + sbH, 0xFF232733);
+            if(!ShopSurface.surface(g,"track",sbX,sbY,4,sbH,0)) g.fill(sbX, sbY, sbX + 4, sbY + sbH, 0xFF232733);
             int max = maxTreeScroll();
             int totalH = vis.size() * ROW_H + 4;
             int knobH = Math.max(16, Math.round(sbH * ((float) (TREE_H - 2) / Math.max(1, totalH))));
             int knobY = sbY + Math.round((sbH - knobH) * (treeScrollAnim / Math.max(1, max)));
-            g.fill(sbX, knobY, sbX + 4, knobY + knobH, draggingScrollbar ? 0xFFFFD54F : 0xFF6B768C);
+            if(!ShopSurface.surface(g,"thumb",sbX,knobY,4,knobH,draggingScrollbar?com.qshop.client.presentation.ShopUi.PRESSED:0)) g.fill(sbX, knobY, sbX + 4, knobY + knobH, draggingScrollbar ? 0xFFFFD54F : 0xFF6B768C);
         }
 
         // 空树引导提示
@@ -1218,6 +1232,10 @@ public class ItemNbtScreen extends QShopScreen {
 
     private void renderStatusBar(GuiGraphics g) {
         int y = top + 212;
+        if(ShopSurface.active() && snbtMode && !(statusFeedback != null && System.currentTimeMillis()<statusFeedbackExpireMs)) {
+            if(ShopSurface.text(g,Component.translatable("qshop.nbt.snbt_hint"),left+10,y,GUI_W-20,11,
+                    "description",false,ShopSurface.ink("description",0xffcccccc)))return;
+        }
         if (statusFeedback != null && System.currentTimeMillis() < statusFeedbackExpireMs) {
             drawScaledText(g, QText.clip(statusFeedback, this.font, (int) (314 / 0.78f)).getString(),
                     left + 10, y, 0.78f, statusFeedbackColor);
@@ -1250,7 +1268,8 @@ public class ItemNbtScreen extends QShopScreen {
                 ? Component.translatable("qshop.nbt.modal_edit_title")
                 : Component.translatable("qshop.nbt.modal_add_title",
                         modalTargetContainer == null ? "root" : modalTargetContainer.pathString());
-        g.drawString(this.font, QText.clip(title, this.font, MODAL_W - 18), mx + 9, my + 6, 0xFFFFFF);
+        if(!ShopSurface.text(g,title,mx+9,my+3,MODAL_W-18,14,"heading",false,ShopSurface.ink("text",0xffffffff)))
+            g.drawString(this.font, QText.clip(title, this.font, MODAL_W - 18), mx + 9, my + 6, 0xFFFFFF);
 
         // 数据类型选择网格 (2 行 × 6 列)
         NbtType[] types = NbtType.values();
@@ -1273,9 +1292,11 @@ public class ItemNbtScreen extends QShopScreen {
 
             int border = selected ? 0xFFFFD54F : (allowed ? (hover ? (0xFF000000 | t.color()) : 0xFF424A5C) : 0xFF282C35);
             int bg = selected ? (0xFF2D3648) : (allowed ? (hover ? 0xFF2B3140 : 0xFF1D212B) : 0xFF16181F);
-            g.fill(cx, cy, cx + cellW, cy + cellH, border);
-            g.fill(cx + 1, cy + 1, cx + cellW - 1, cy + cellH - 1, bg);
-            g.fill(cx + 1, cy + 1, cx + 3, cy + cellH - 1, allowed ? (0xFF000000 | t.color()) : 0xFF3A3E48);
+            if (!ShopSurface.surface(g,"tab",cx,cy,cellW,cellH,ShopSurface.state(hover,selected,!allowed))) {
+                g.fill(cx, cy, cx + cellW, cy + cellH, border);
+                g.fill(cx + 1, cy + 1, cx + cellW - 1, cy + cellH - 1, bg);
+                g.fill(cx + 1, cy + 1, cx + 3, cy + cellH - 1, allowed ? (0xFF000000 | t.color()) : 0xFF3A3E48);
+            }
 
             String label = Component.translatable("qshop.nbt.short." + t.name().toLowerCase(java.util.Locale.ROOT)).getString();
             float scale = 0.72f;

@@ -453,42 +453,42 @@ public class ShopAddDialog extends QShopScreen {
         ShopEntryType type = derivedType();
 
         // drawString 的 Y 是字形顶部；按 14px 行高垂直居中。
-        g.drawString(this.font, Component.translatable("qshop.gui.player_give"),
-                tx(ShopLayoutDebug.TradeWidget.PLAYER_GIVE_ROW, left + LABEL_X), rowPlayerGive + 2, 0xFFFFFF);
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.player_give"),
+                tx(ShopLayoutDebug.TradeWidget.PLAYER_GIVE_ROW, left + LABEL_X), rowPlayerGive + 2, 0xFFFFFF,tx(ShopLayoutDebug.TradeWidget.PANEL,left)+GUI_W-6,"heading");
         if (giveItemMode) {
-            g.drawString(this.font, Component.translatable("qshop.gui.player_item"),
-                    tx(ShopLayoutDebug.TradeWidget.PLAYER_ITEM_ROW, left + LABEL_X), rowPlayerItem + 2, 0xFFFFFF);
+            ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.player_item"),
+                    tx(ShopLayoutDebug.TradeWidget.PLAYER_ITEM_ROW, left + LABEL_X), rowPlayerItem + 2, 0xFFFFFF,tx(ShopLayoutDebug.TradeWidget.PANEL,left)+GUI_W-6,"body");
             drawItemIcon(g, playerItem,
                     tx(ShopLayoutDebug.TradeWidget.PLAYER_ITEM_ROW, left + CONTROL_X), rowPlayerItem);
         }
-        g.drawString(this.font, Component.translatable("qshop.gui.shop_give"),
-                tx(ShopLayoutDebug.TradeWidget.SHOP_GIVE_ROW, left + LABEL_X), rowShopGive + 2, 0xFFFFFF);
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.shop_give"),
+                tx(ShopLayoutDebug.TradeWidget.SHOP_GIVE_ROW, left + LABEL_X), rowShopGive + 2, 0xFFFFFF,tx(ShopLayoutDebug.TradeWidget.PANEL,left)+GUI_W-6,"heading");
         if (shopMode == 1) {
-            g.drawString(this.font, Component.translatable("qshop.gui.shop_item"),
-                    tx(ShopLayoutDebug.TradeWidget.SHOP_ITEM_ROW, left + LABEL_X), rowShopItem + 2, 0xFFFFFF);
+            ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.shop_item"),
+                    tx(ShopLayoutDebug.TradeWidget.SHOP_ITEM_ROW, left + LABEL_X), rowShopItem + 2, 0xFFFFFF,tx(ShopLayoutDebug.TradeWidget.PANEL,left)+GUI_W-6,"body");
             drawItemIcon(g, shopItem,
                     tx(ShopLayoutDebug.TradeWidget.SHOP_ITEM_ROW, left + CONTROL_X), rowShopItem);
         }
         if (showPrice()) {
-            g.drawString(this.font, priceLabel(),
-                    tx(ShopLayoutDebug.TradeWidget.PRICE_ROW, left + LABEL_X), rowPrice + 2, 0xFFFFFF);
-            g.drawString(this.font, Component.translatable("qshop.gui.currency"),
-                    tx(ShopLayoutDebug.TradeWidget.PRICE_ROW, left + SECOND_LABEL_X), rowPrice + 2, 0xFFFFFF);
+            ShopSurface.form(this,g,this.font,Component.literal(priceLabel()),
+                    tx(ShopLayoutDebug.TradeWidget.PRICE_ROW, left + LABEL_X), rowPrice + 2, 0xFFFFFF,tx(ShopLayoutDebug.TradeWidget.PANEL,left)+GUI_W-6,"body");
+            ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.currency"),
+                    tx(ShopLayoutDebug.TradeWidget.PRICE_ROW, left + SECOND_LABEL_X), rowPrice + 2, 0xFFFFFF,tx(ShopLayoutDebug.TradeWidget.PANEL,left)+GUI_W-6,"body");
         }
         if (shopMode == 2) {
-            g.drawString(this.font, Component.translatable("qshop.gui.commands"),
-                    tx(ShopLayoutDebug.TradeWidget.COMMAND_ROWS, left + LABEL_X), rowReqCmd + 2, 0xFFFFFF);
+            ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.commands"),
+                    tx(ShopLayoutDebug.TradeWidget.COMMAND_ROWS, left + LABEL_X), rowReqCmd + 2, 0xFFFFFF,tx(ShopLayoutDebug.TradeWidget.PANEL,left)+GUI_W-6,"body");
         } else {
-            g.drawString(this.font, Component.translatable("qshop.gui.req_quests"),
-                    tx(ShopLayoutDebug.TradeWidget.REQUIREMENTS_ROW, left + LABEL_X), rowReqCmd + 2, 0xFFFFFF);
-            g.drawString(this.font, Component.translatable("qshop.gui.req_stages"),
-                    tx(ShopLayoutDebug.TradeWidget.REQUIREMENTS_ROW, left + SECOND_LABEL_X), rowReqCmd + 2, 0xFFFFFF);
+            ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.req_quests"),
+                    tx(ShopLayoutDebug.TradeWidget.REQUIREMENTS_ROW, left + LABEL_X), rowReqCmd + 2, 0xFFFFFF,tx(ShopLayoutDebug.TradeWidget.PANEL,left)+GUI_W-6,"body");
+            ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.req_stages"),
+                    tx(ShopLayoutDebug.TradeWidget.REQUIREMENTS_ROW, left + SECOND_LABEL_X), rowReqCmd + 2, 0xFFFFFF,tx(ShopLayoutDebug.TradeWidget.PANEL,left)+GUI_W-6,"body");
         }
         int typeY = ty(ShopLayoutDebug.TradeWidget.TYPE_ROW, rowReqCmdBaseY + ROW_PITCH);
-        g.drawString(this.font, Component.translatable("qshop.gui.type"),
-                tx(ShopLayoutDebug.TradeWidget.TYPE_ROW, left + LABEL_X), typeY + 9, 0xFFFFFF);
-        g.drawString(this.font, Component.translatable("qshop.type." + type.name()),
-                tx(ShopLayoutDebug.TradeWidget.TYPE_ROW, left + CONTROL_X), typeY + 9, 0xFFAA00);
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.type"),
+                tx(ShopLayoutDebug.TradeWidget.TYPE_ROW, left + LABEL_X), typeY + 9, 0xFFFFFF,tx(ShopLayoutDebug.TradeWidget.PANEL,left)+GUI_W-6,"body");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.type." + type.name()),
+                tx(ShopLayoutDebug.TradeWidget.TYPE_ROW, left + CONTROL_X), typeY + 9, 0xFFAA00,tx(ShopLayoutDebug.TradeWidget.PANEL,left)+GUI_W-6,"heading");
 
         for (EditBox b : collectBoxes()) {
             ShopTextures.input(g, b.getX() - 2, b.getY() - 1, b.getWidth() + 4, 12, b.isFocused());

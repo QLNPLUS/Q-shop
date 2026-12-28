@@ -34,7 +34,7 @@ public abstract class QShopScreen extends Screen {
     @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         // Keep Minecraft's dim/background layer at its normal size.
-        renderBackground(graphics);
+        if (!ShopSurface.surface(graphics,"backdrop",0,0,width,height,0)) renderBackground(graphics);
 
         tooltipMouseX = mouseX;
         tooltipMouseY = mouseY;
