@@ -25,7 +25,7 @@ final class SightplanePresentation {
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
         fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow,headMeasureBelowStyled,headPaintBelowStyled,styledRows,styledMeasure,styledDraw,styledLine,scrollTabs,expandSearch,searchProgress,quantityGroup,readoutMeasure,readoutDraw,
-        densityCandidates,densityCandidatesGui,controlHeight,headingCap,descriptionLineHeight,panelPlan,formRows,inspectorBase,inspectorFit,inspectorDescription,inspectorAsset,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH,equalPeers;
+        densityCandidates,densityCandidatesGui,controlHeight,headingCap,descriptionLineHeight,panelPlan,formRows,inspectorBase,inspectorFit,inspectorDescription,inspectorAsset,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH,equalPeers,anchoredRow;
     private final Object peerStart,peerCenter,peerEnd;
     private final Object theme,field,vertical,horizontal,pack,paneStyle,headStyle;
     private Object font,sceneGlass,heading;
@@ -111,6 +111,7 @@ final class SightplanePresentation {
         scrollModelCtor=ctor("UiScrollModel",i,i,i);
         scrollThumb=method("UiScrollModel","thumb",r,ax,type("UiScale"));
         scrollOffset=method("UiScrollModel","offsetAt",r,ax,type("UiScale"),double.class,double.class);
+        anchoredRow=method("UiAnchor","rowRects",i,i,i,i,i,int[].class,int[].class,int[].class,int[].class,int[].class);
         equalPeers=method("UiAnchor","equalPeers",r,i,i,i,i,type("UiAnchor$Align"));
         peerStart=constant("UiAnchor$Align","START");peerCenter=constant("UiAnchor$Align","CENTER");peerEnd=constant("UiAnchor$Align","END");
         rectX=method("UiGeometry$Rect","x");rectY=method("UiGeometry$Rect","y");
@@ -147,6 +148,9 @@ final class SightplanePresentation {
     int[] inspectorLines(int[] receipt,int y) throws Throwable{return (int[])inspectorLines.invoke(receipt,y);}
     private Object scrollScale(double local) throws Throwable{
         return scaleCtor.invoke(Math.max(1,Minecraft.getInstance().getWindow().getGuiScale()*local));
+    }
+    int[] anchoredRow(int x,int y,int w,int h,int gap,int[] min,int[] preferred,int[] max,int[] flags,int[] heights) throws Throwable{
+        return (int[])anchoredRow.invoke(x,y,w,h,gap,min,preferred,max,flags,heights);
     }
     int[] equalPeers(int x,int y,int w,int h,int count,int gap,int minimum,int preferred,String align) throws Throwable{
         Object side=switch(align==null?"START":align.toUpperCase(Locale.ROOT)){case "CENTER"->peerCenter;case "END"->peerEnd;default->peerStart;};
