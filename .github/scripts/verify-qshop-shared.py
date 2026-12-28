@@ -306,6 +306,23 @@ def check_protocol6(root, config, target, platform_name, log_text):
             tuple(line.split("=", 1)[0] for line in lines[1:]) == P2_WIRE_FIELDS and
             all(re.fullmatch(r"[^=]+=(?:[0-9a-f]{2})+", line) for line in lines[1:]),
             "Unexpected frozen protocol-6 fixture body set")
+    # Keep the original baseline immutable. The linked codec compares against protocol7.
+    if "linkedFixtureSha256Normalized" in wire:
+        linked_path = inside(root, Path("common/src/test/fixtures/protocol7") / (platform_name + ".hex"))
+        data = linked_path.read_bytes().replace(b"\r\n", b"\n")
+        linked_digest = sha256(data).hexdigest()
+        require(linked_digest == wire["linkedFixtureSha256Normalized"][target], "Linked fixture changed")
+        records = data.decode("ascii").splitlines()
+        require(records[0] == "# QShop linked market body with quote token and nonce target=" + platform_name
+                and tuple(line.split("=", 1)[0] for line in records[1:]) ==
+                ("trade", "linked-trade", *P2_WIRE_FIELDS[1:]), "Wrong linked fixture")
+        markers = re.findall(r"(?m)^QSHOP_LINKED_WIRE PASS target=" + re.escape(platform_name)
+                             + r" checks=([1-9][0-9]*)\r?$", log_text)
+        require(len(markers) == 1 and int(markers[0]) >= 43 and "BASELINE_CAPTURE" not in log_text,
+                "Missing linked packet comparison for " + platform_name)
+        return {"baselineSource": P2_WIRE_BASELINE, "normalizedFixtureSha256": digest,
+                "linkedFixtureSha256": linked_digest, "checks": int(markers[0]),
+                "scope": "Protocol 6 baseline integrity and linked protocol 7 codec comparison."}
     marker = re.findall(r"(?m)^QSHOP_PROTOCOL6 PASS target=" + re.escape(platform_name) +
                         r" checks=([1-9][0-9]*)\r?$", log_text)
     require(len(marker) == 1 and int(marker[0]) >= wire["minimumChecks"] and

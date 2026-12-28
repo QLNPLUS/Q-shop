@@ -14,6 +14,11 @@
       "forge120": "b0f41bb2c82ca0a619bdfecfe6c4050861af01da76a58cee1e3333390b849e2a",
       "neo121": "06a8cb15cf0322252bb3b21ac646339177f0d3b45bc73aa1f75e9783b27f8e01",
       "neo126": "552857ff36ed857572258d291a4667ddddbd8a2c32b4eb13273126c26ec2f81c"
+    },
+    "linkedFixtureSha256Normalized": {
+      "forge120": "16548952576d648baea984495149afeb9f09c45d92b56f1cfb3d4b01690d7fa9",
+      "neo121": "7e4a6e8d07316374ef7069a4cb72095a3bfc6ad910ba62234db3d818f67c22bc",
+      "neo126": "7b7f360463fe615d17c1a6656a4c9139ca5abbb8e6b43a983ed195d21c7c46ec"
     }
   },
   "shared": {

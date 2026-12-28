@@ -55,7 +55,7 @@
     "RandomMarketEngineTest: 170 checks passed",
     "PricingGoldenFixtures: 11 scenarios, 53 observations passed",
     "TradePlannerTest: 87 checks passed",
-    "QSHOP_PROTOCOL6 PASS target=forge-1.20.1 checks=37",
+    "QSHOP_LINKED_WIRE PASS target=forge-1.20.1 checks=43",
     "FabricWalletPersistenceChecks: 45 checks passed",
     "Fabric server acceptance passed: 30 checks",
     "LegacyPayloadChecks PASS (v2): typed SNBT load/save, and pending V2 bucket replay"
