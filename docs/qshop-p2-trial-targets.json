@@ -26,7 +26,7 @@
     "pureRequesterVisibilityTest": "common/src/test/java/com/qshop/api/RequesterVisibilityChecks.java",
     "pureMarketRuntimeTest": "common/src/test/java/com/qshop/market/EntryMarketRuntimeChecks.java",
     "pureJavaRelease": 17,
-    "pureJavaSourceCount": 19,
+    "pureJavaSourceCount": 25,
     "pureEntryGridLayoutTest": "common/src/test/java/com/qshop/client/layout/EntryGridLayoutChecks.java",
     "plannerMinimumChecks": 87,
     "tradeCurrencyMathMinimumChecks": 36350,
@@ -51,18 +51,26 @@
       "com/qshop/trade/core/TradeCurrencyMath.java",
       "com/qshop/trade/core/TradePlan.java",
       "com/qshop/trade/core/TradePlanner.java",
-      "com/qshop/trade/core/TradeRequest.java"
+      "com/qshop/trade/core/TradeRequest.java",
+      "com/qshop/client/layout/ShopPresentation.java",
+      "com/qshop/market/LinkedMarketLedger.java",
+      "com/qshop/market/LinkedMarketPolicies.java",
+      "com/qshop/market/LinkedMarketState.java",
+      "com/qshop/market/MarketLinkRules.java",
+      "com/qshop/trade/core/ShopCloseGate.java"
     ],
-    "platformCompatibilitySourceCount": 6,
+    "platformCompatibilitySourceCount": 8,
     "platformCompatibilityJavaSources": [
       "com/qshop/cmd/RequesterVisibilityCommands.java",
       "com/qshop/shop/EntryPricingRule.java",
       "com/qshop/shop/OfflineFtbQuestAccess.java",
       "com/qshop/shop/RequesterOfferAccess.java",
       "com/qshop/shop/RequesterVisibilityDocument.java",
-      "com/qshop/trade/TradePlannerShadow.java"
+      "com/qshop/trade/TradePlannerShadow.java",
+      "com/qshop/market/LinkedMarketWorld.java",
+      "com/qshop/shop/RequesterPreviewData.java"
     ],
-    "assetCount": 74,
+    "assetCount": 75,
     "goldenRunner": "common/src/platformCompatTest/java/com/qshop/api/PricingGoldenFixtures.java",
     "goldenFixture": "common/src/test/fixtures/pricing-v2.2.0.jsonl"
   },
