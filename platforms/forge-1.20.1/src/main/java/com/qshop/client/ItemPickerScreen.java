@@ -1,5 +1,6 @@
 package com.qshop.client;
 
+import com.qshop.client.presentation.ShopUi;
 import com.qshop.config.QShopCommonConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -44,9 +45,9 @@ public class ItemPickerScreen extends QShopScreen {
     private static final int GUI_H = 214;
     private int pickerHeight(){return ShopSurface.active()?290:GUI_H;}
     private static final int COLS = 8;
-    private int pickerCols(){return ShopSurface.active()?10:COLS;}
+    private int pickerCols(){return ShopSurface.active()&&formalGrid!=null?formalGrid[4]:ShopSurface.active()?10:COLS;}
     private static final int ROWS = 5;
-    private int pickerRows(){return ShopSurface.active()?7:ROWS;}
+    private int pickerRows(){return ShopSurface.active()&&formalGrid!=null?formalGrid[5]:ShopSurface.active()?7:ROWS;}
     private static final int CELL = 28;
     private int pickerCell(){return ShopSurface.active()?28:CELL;}
 
@@ -65,6 +66,30 @@ public class ItemPickerScreen extends QShopScreen {
     private EditBox searchBox;
     private QButton pickerModeButton;
     private QIconButton pickerCloseButton;
+    private QButton pickerBackButton;
+    private ShopAdminForm formal;
+    private int[] formalGrid,formalTools;
+    private int formalSignature,searchCap;
+    private double formalScale=Double.NaN;
+    private boolean librarySearch;
+    private static final int[] FORM_SPEC={310,290,160,16,1,80,1,100},ROW_MIN={16},ROW_GAPS={0};
+    private record PickerPlan(ShopAdminForm frame,int[] grid,int[] tools){}
+    private PickerPlan planPicker(double scale){
+        var plan=ShopAdminForm.fit(width,height,scale,FORM_SPEC,ROW_MIN,ROW_GAPS,0);if(plan==null)return null;
+        var body=plan.body();int y=plan.row(0).y1()+plan.section();
+        int[] grid=ShopUi.fixedGrid(new int[]{body.x0(),y,body.x1()-body.x0(),body.y1()-y},CELL,4,10,2,7);
+        if(grid==null||grid.length!=7)return null;
+        var band=plan.title();int control=plan.controlH();
+        int mode=Math.max(ShopUi.textWidth(Component.translatable("qshop.gui.all_items"),"body",scale),
+            ShopUi.textWidth(Component.translatable("qshop.gui.inventory_items"),"body",scale))+2*plan.gap();
+        mode=Math.max(mode,control);
+        var tools=ShopUi.anchoredRow(band.x0(),band.y0(),band.x1()-band.x0(),control,plan.gap(),
+            new int[]{32,mode,control},new int[]{32,mode,control},new int[]{band.x1()-band.x0(),mode,control},new int[]{1,0,0},new int[]{0,0,0});
+        return tools==null||tools.length!=12?null:new PickerPlan(plan,grid,tools);
+    }
+    private void commitPicker(PickerPlan p,double scale){
+        formal=p.frame();formalGrid=p.grid();formalTools=p.tools();formalScale=scale;formalSignature=ShopAdminForm.signature();
+    }
 
     public ItemPickerScreen(Screen previous, Picker picker) {
         super(Component.translatable("qshop.gui.pick_item"));
@@ -85,6 +110,15 @@ public class ItemPickerScreen extends QShopScreen {
 
     @Override
     protected void init() {
+        ShopUi.retryWorkspace(this);formal=null;formalGrid=null;formalScale=Double.NaN;
+        if(ShopSurface.active()){
+            double scale=QShopScreenInput.renderScale();var plan=planPicker(scale);
+            if(plan==null){
+                double fitted=ShopUi.nearestFittingScale(scale,QShopScreenInput.scaleBounds().maximum(),candidate->planPicker(candidate)!=null);
+                if(Double.isFinite(fitted)){QShopCommonConfig.setGuiScale(fitted);scale=QShopScreenInput.renderScale();plan=planPicker(scale);}
+            }
+            if(plan==null)ShopUi.rejectWorkspace(this);else commitPicker(plan,scale);
+        }
         ShopLayoutDebug.beginScreen(ShopLayoutDebug.DebugScreen.ITEM_PICKER);
         this.left = (this.width - pickerWidth()) / 2;
         this.top = (this.height - pickerHeight()) / 2;
@@ -363,28 +397,65 @@ public class ItemPickerScreen extends QShopScreen {
                 }));
         pickerCloseButton=addRenderableWidget(new QIconButton(px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, pickerCloseX()),
                 py(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, top + 6), ShopTextures.Icon.CLOSE, this::onClose));
-        addRenderableWidget(new QButton(px(ShopLayoutDebug.PickerWidget.BACK_BUTTON, left+(ShopSurface.active()?(pickerWidth()-110)/2:70)),
+        pickerBackButton=addRenderableWidget(new QButton(px(ShopLayoutDebug.PickerWidget.BACK_BUTTON, left+(ShopSurface.active()?(pickerWidth()-110)/2:70)),
                 py(ShopLayoutDebug.PickerWidget.BACK_BUTTON, top+(ShopSurface.active()?pickerHeight()-24:190)), 110, 16,
                 Component.translatable("qshop.gui.back"), b -> onClose()));
 
-        searchBox = new EditBox(this.font,
-                px(ShopLayoutDebug.PickerWidget.SEARCH_BOX, left + 14),
-                py(ShopLayoutDebug.PickerWidget.SEARCH_BOX, top + 28),
-                (ShopSurface.active()?pickerWidth()-28:222),14,Component.literal(""));
-        searchBox.setMaxLength(40);
-        searchBox.setBordered(false);
-        searchBox.setValue(search);
-        searchBox.setResponder(s -> {
-            search = s == null ? "" : s;
-            scroll = 0;
-            scrollAnim = 0;
-            refreshVisible();
-        });
+        searchBox=createPickerSearch(search);
         addRenderableWidget(searchBox);
+        if(formal!=null&&ShopSurface.active())bindPickerWidgets();
 
         refreshVisible();
     }
 
+    private EditBox createPickerSearch(String value){
+        EditBox field=null;librarySearch=false;
+        if(ShopSurface.active()&&formal!=null){
+            var r=formal.row(0);searchCap=formal.bodyCap();
+            field=ShopUi.inputField(font,r.x0(),r.y0(),ShopAdminForm.width(r),ShopAdminForm.height(r),Component.translatable("qshop.gui.search"),searchCap);
+            librarySearch=field!=null;
+        }
+        if(field==null){
+            field=new EditBox(font,px(ShopLayoutDebug.PickerWidget.SEARCH_BOX,left+14),py(ShopLayoutDebug.PickerWidget.SEARCH_BOX,top+28),
+                ShopSurface.active()?pickerWidth()-28:222,14,Component.literal(""));
+            field.setBordered(false);
+        }
+        field.setMaxLength(40);field.setValue(value);
+        field.setResponder(s->{search=s==null?"":s;scroll=0;scrollAnim=0;refreshVisible();});
+        return field;
+    }
+    private void bindPickerWidgets(){
+        ShopAdminForm.place(pickerModeButton,ShopViewport.rect(formalTools,4));ShopAdminForm.place(pickerCloseButton,ShopViewport.rect(formalTools,8));
+        ShopAdminForm.place(pickerBackButton,formal.action(0));ShopAdminForm.place(searchBox,formal.row(0));
+    }
+    @Override protected int[] qshopGlassRects(){return ShopSurface.active()&&formal!=null?ShopAdminForm.pack(formal.frame()):super.qshopGlassRects();}
+    @Override protected void resolveContentGeometry(double scale){
+        if(!ShopSurface.active()||formal==null||draggingScrollbar)return;
+        boolean changed=formalSignature!=ShopAdminForm.signature();if(scale==formalScale&&!changed)return;
+        PickerPlan plan=planPicker(scale);
+        if(plan==null&&changed){
+            double fitted=ShopUi.nearestFittingScale(scale,QShopScreenInput.scaleBounds().maximum(),candidate->planPicker(candidate)!=null);
+            if(Double.isFinite(fitted)){QShopCommonConfig.setGuiScale(fitted);scale=QShopScreenInput.renderScale();plan=planPicker(scale);}
+        }
+        if(plan==null){QShopCommonConfig.setGuiScale(formalScale);return;}
+        int first=scroll/pickerCell()*pickerCols(),oldCap=searchCap;
+        commitPicker(plan,scale);
+        scroll=Mth.clamp(first/pickerCols()*pickerCell(),0,maxScroll());scrollAnim=scroll;
+        if(formal.bodyCap()!=oldCap&&librarySearch){
+            var old=searchBox;boolean focus=old.isFocused();int cursor=old.getCursorPosition();String highlight=old.getHighlighted(),draft=old.getValue();
+            searchBox=createPickerSearch(draft);removeWidget(old);addRenderableWidget(searchBox);
+            searchBox.setCursorPosition(cursor);
+            int anchor=cursor;if(!highlight.isEmpty()&&cursor>=highlight.length()&&draft.regionMatches(cursor-highlight.length(),highlight,0,highlight.length()))anchor=cursor-highlight.length();
+            else if(!highlight.isEmpty()&&cursor+highlight.length()<=draft.length()&&draft.regionMatches(cursor,highlight,0,highlight.length()))anchor=cursor+highlight.length();
+            searchBox.setHighlightPos(anchor);if(focus){setFocused(searchBox);searchBox.setFocused(true);}
+        }
+        bindPickerWidgets();
+    }
+    private int gridX(){return ShopSurface.active()&&formalGrid!=null?formalGrid[0]:px(ShopLayoutDebug.PickerWidget.GRID,left+13);}
+    private int gridY(){return ShopSurface.active()&&formalGrid!=null?formalGrid[1]:py(ShopLayoutDebug.PickerWidget.GRID,top+46);}
+    private ShopSurfaceLayout.Clip pickerScrollLane(){
+        var lane=formal.scrollLane();return ShopSurfaceLayout.Clip.box(lane.x0(),gridY(),lane.x1()-lane.x0(),scrollbarHeight());
+    }
     private void refreshVisible() {
         visible.clear();
         List<ItemStack> source;
@@ -448,8 +519,8 @@ public class ItemPickerScreen extends QShopScreen {
 
     /** 由鼠标坐标计算悬浮/点击的条目序号,-1 表示不在网格视口内 */
     private int indexAt(double mouseX, double mouseY) {
-        int gx = px(ShopLayoutDebug.PickerWidget.GRID, left + 13);
-        int gy = py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
+        int gx = gridX();
+        int gy = gridY();
         int viewW = pickerCols() * pickerCell();
         int viewH = pickerRows() * pickerCell();
         if (mouseX < gx || mouseX >= gx + viewW || mouseY < gy || mouseY >= gy + viewH) {
@@ -509,11 +580,12 @@ public class ItemPickerScreen extends QShopScreen {
     }
 
     private int scrollbarX() {
-        return px(ShopLayoutDebug.PickerWidget.GRID, left + 13) + pickerCols() * pickerCell() + 2;
+        if(ShopSurface.active()&&formal!=null){var lane=pickerScrollLane();return lane.x0()+ShopAdminForm.width(lane)/2;}
+        return gridX()+pickerCols()*pickerCell()+2;
     }
 
     private int scrollbarY() {
-        return py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
+        return gridY();
     }
 
     private int scrollbarHeight() {
@@ -521,6 +593,7 @@ public class ItemPickerScreen extends QShopScreen {
     }
 
     private boolean isOverScrollbar(double mouseX, double mouseY) {
+        if(ShopSurface.active()&&formal!=null)return ShopSurfaceLayout.contains(pickerScrollLane(),mouseX,mouseY);
         int sbX = scrollbarX();
         int sbY = scrollbarY();
         return mouseX >= sbX - 2 && mouseX <= sbX + 5 && mouseY >= sbY && mouseY <= sbY + scrollbarHeight();
@@ -535,6 +608,11 @@ public class ItemPickerScreen extends QShopScreen {
         int zoneY = scrollbarY();
         int zoneH = scrollbarHeight();
         int total = maxPx + zoneH;
+        if(ShopSurface.active()&&formal!=null){
+            var r=pickerScrollLane();int[] thumb=ShopUi.scrollThumb(r.x0(),r.y0(),ShopAdminForm.width(r),zoneH,zoneH,total,scroll,QShopScreenInput.renderScale());
+            if(thumb!=null&&thumb.length==4)scroll=ShopUi.scrollOffset(r.x0(),r.y0(),ShopAdminForm.width(r),zoneH,zoneH,total,scroll,mouseY,thumb[3]/2.0,QShopScreenInput.renderScale());
+            return;
+        }
         int knobH = Math.max(8, zoneH * zoneH / total);
         int travel = Math.max(1, zoneH - knobH);
         double ratio = Mth.clamp((mouseY - zoneY - knobH / 2.0D) / travel, 0.0D, 1.0D);
@@ -596,29 +674,27 @@ public class ItemPickerScreen extends QShopScreen {
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        if(ShopSurface.active()){if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,pickerWidth(),pickerHeight(),0);}
+        if(ShopSurface.active()&&formal!=null){formal.header(this,g,font,title,ShopSurface.widgetRects(pickerModeButton,pickerCloseButton));}
+        else if(ShopSurface.active()){if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,pickerWidth(),pickerHeight(),0);}
         else ShopTextures.panelPicker(g,
                 px(ShopLayoutDebug.PickerWidget.PANEL, left),
                 py(ShopLayoutDebug.PickerWidget.PANEL, top));
-        if(ShopSurface.active()){
-            int[] controls=ShopSurface.widgetRects(pickerModeButton,pickerCloseButton);
-            var band=ShopSurface.adminMasthead(g,left,top,pickerWidth(),12,searchBox.getY()-1,controls);
-            ShopSurface.paintAdminMasthead(g,font,title,band,controls);
-        }
+
 
         // 像素平滑滚动动画(基于真实帧间隔指数缓动,帧率无关)
         int maxPx = maxScroll();
         scroll = Mth.clamp(scroll, 0, maxPx);
         scrollAnim = smoothApproach(scrollAnim, scroll, frameDeltaSeconds(), 16.0f, 0.05f);
 
-        ShopTextures.input(g,
+        if(ShopSurface.active()&&formal!=null){if(!librarySearch)ShopAdminForm.face(g,searchBox);}
+        else ShopTextures.input(g,
                 px(ShopLayoutDebug.PickerWidget.SEARCH_BOX, left + 12),
                 py(ShopLayoutDebug.PickerWidget.SEARCH_BOX, top + 27),
                 (ShopSurface.active()?pickerWidth()-24:226),12,searchBox.isFocused());
 
         // 网格(手动渲染,像素平滑滚动;裁剪到网格视口)
-        int gx = px(ShopLayoutDebug.PickerWidget.GRID, left + 13);
-        int gy = py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
+        int gx = gridX();
+        int gy = gridY();
         int viewH = pickerRows() * pickerCell();
         int totalRows = totalRows();
         int firstRow = Math.max(0, (int) Math.floor(scrollAnim / pickerCell()));
@@ -645,7 +721,14 @@ public class ItemPickerScreen extends QShopScreen {
         ShopTextures.disableScissor(g);
 
         // 物品网格滚动条(可滚动时才显示,滑块随 scrollAnim 同步平滑移动)
-        if (maxPx > 0) {
+        if (maxPx>0&&ShopSurface.active()&&formal!=null){
+            var lane=pickerScrollLane();int h=scrollbarHeight(),w=ShopAdminForm.width(lane);
+            int[] thumb=ShopUi.scrollThumb(lane.x0(),lane.y0(),w,h,h,h+maxPx,Math.round(scrollAnim),QShopScreenInput.renderScale());
+            if(thumb!=null&&thumb.length==4){
+                ShopSurface.surface(g,"track",lane.x0(),lane.y0(),w,h,0);
+                ShopSurface.surface(g,"thumb",thumb[0],thumb[1],thumb[2],thumb[3],draggingScrollbar?ShopUi.PRESSED:0);
+            }
+        } else if (maxPx > 0) {
             int zoneY = scrollbarY();
             int zoneH = scrollbarHeight();
             int total = maxPx + zoneH;
@@ -709,8 +792,8 @@ public class ItemPickerScreen extends QShopScreen {
                 h = 14;
             }
             case GRID -> {
-                x = px(ShopLayoutDebug.PickerWidget.GRID, left + 13);
-                y = py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
+                x = gridX();
+                y = gridY();
                 w = pickerCols() * pickerCell();
                 h = pickerRows() * pickerCell();
             }

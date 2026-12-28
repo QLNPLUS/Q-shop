@@ -55,6 +55,7 @@ public class QCheckbox extends AbstractButton {
     /** 交互区域 = 勾选框材质非透明像素(+ 文字标签) */
     @Override
     public boolean isMouseOver(double mouseX, double mouseY) {
+        if(ShopSurface.active())return mouseX>=getX()&&mouseX<getX()+width&&mouseY>=getY()&&mouseY<getY()+height;
         if (mouseX >= getX() + 16 && mouseX <= getX() + 16 + Minecraft.getInstance().font.width(getMessage())
                 && mouseY >= getY() && mouseY <= getY() + height) {
             return true;

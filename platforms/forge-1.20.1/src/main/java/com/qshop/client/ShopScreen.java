@@ -438,8 +438,12 @@ public class ShopScreen extends QShopScreen {
         if(ShopSurface.active()){
             double scale=QShopScreenInput.renderScale();
             store=resolveStore(scale);
+            if(store==null){
+                double fitted=ShopUi.nearestFittingScale(scale,QShopScreenInput.scaleBounds().maximum(),candidate->resolveStore(candidate)!=null);
+                if(Double.isFinite(fitted)){QShopCommonConfig.setGuiScale(fitted);scale=QShopScreenInput.renderScale();store=resolveStore(scale);}
+            }
             if(store==null){ShopUi.rejectWorkspace(this);configureLayout();return;}
-            lastValidWorkspaceScale=scale;
+            lastValidWorkspaceScale=scale;committedFontRoles=ShopUi.fontRoleTokensPx();
             var w=store;
             this.left=w.x();this.top=w.y();
             cols=1;rows=w.rowCount();
@@ -588,7 +592,7 @@ public class ShopScreen extends QShopScreen {
         }
         return coords;
     }
-    private void fallbackFrame(GuiGraphics g,ShopSurfaceLayout.Occlusion mask,ShopSurfaceLayout.Clip frame){
+    private void fallbackFrame(GuiGraphics g,ShopViewport.Occlusion mask,ShopSurfaceLayout.Clip frame){
         if(!qshopGlassPainted())drawBehind(g,mask,frame,false,()->ShopSurface.surface(g,"panel",
                 frame.x0(),frame.y0(),frame.x1()-frame.x0(),frame.y1()-frame.y0(),0));
     }
@@ -596,16 +600,15 @@ public class ShopScreen extends QShopScreen {
     private double lastValidWorkspaceScale=1.0;
     private double plannedScale=Double.NaN;
     private int plannedW=-1,plannedH=-1;
-    private int[] plannedProfile;
+    private int[] plannedProfile,plannedFontRoles,committedFontRoles;
     private ShopSurfaceLayout.Store plannedStore;
     private ShopSurfaceLayout.Store resolveStore(double scale){
         var projected=ShopUi.densityCandidates(scale,true);
         if(projected==null||projected.length==0)return null;
-        int[] profile=projected[0];
-        if(plannedW==width&&plannedH==height&&scale==plannedScale&&java.util.Arrays.equals(profile,plannedProfile))return plannedStore;
-        double gui=Minecraft.getInstance().getWindow().getGuiScale();
-        int minimumBand=Math.max(1,(int)Math.ceil((27.0+gui)/Math.max(.25,gui*scale)));
-        plannedW=width;plannedH=height;plannedScale=scale;plannedProfile=profile.clone();
+        int[] profile=projected[0],font=ShopUi.fontRoleTokensPx();if(font==null)return null;
+        if(plannedW==width&&plannedH==height&&scale==plannedScale&&java.util.Arrays.equals(profile,plannedProfile)&&java.util.Arrays.equals(font,plannedFontRoles))return plannedStore;
+        int minimumBand=Math.max(1,ShopUi.formalHeaderHeight(scale,0));
+        plannedW=width;plannedH=height;plannedScale=scale;plannedProfile=profile.clone();plannedFontRoles=font;
         return plannedStore=ShopSurfaceLayout.Store.fromReceipt(ShopUi.inspectorWorkspace(width,height,scale,minimumBand,ShopSurfaceLayout.INSPECTOR_SPEC));
     }
     private ShopSurfaceLayout.Store workspace(){
@@ -625,13 +628,22 @@ public class ShopScreen extends QShopScreen {
      * the authoritative quote or pending confirmation gate. */
     @Override protected void resolveContentGeometry(double scale){
         if(!ShopSurface.active())return;
+        int[] font=ShopUi.fontRoleTokensPx();
+        boolean fontChanged=!java.util.Arrays.equals(font,committedFontRoles);
+        // No native target moves while a real pointer owns a drag.
+        if(fontChanged&&(dragActive||draggingGridScrollbar||draggingTabScrollbar||detailScrollDrag>=0||workspaceTradePointer))return;
         var next=resolveStore(scale);var previous=store;
+        if(next==null&&fontChanged){
+            double fitted=ShopUi.nearestFittingScale(scale,QShopScreenInput.scaleBounds().maximum(),candidate->resolveStore(candidate)!=null);
+            if(Double.isFinite(fitted)){QShopCommonConfig.setGuiScale(fitted);scale=QShopScreenInput.renderScale();next=resolveStore(scale);}
+        }
         if(next==null){
             if(previous!=null&&scale!=lastValidWorkspaceScale)QShopCommonConfig.setGuiScale(lastValidWorkspaceScale);
             return;
         }
-        lastValidWorkspaceScale=scale;
-        if(next.equals(previous))return;
+        lastValidWorkspaceScale=scale;committedFontRoles=font;
+        if(next.equals(previous)&&!fontChanged)return;
+
         store=next;
         if(previous==null)return;
         // Cancel any old drag before moving hit regions.
@@ -1112,7 +1124,7 @@ public class ShopScreen extends QShopScreen {
         }
     }
 
-    private ShopSurfaceLayout.Occlusion tradeOcclusion() {
+    private ShopViewport.Occlusion tradeOcclusion() {
         if(!ShopSurface.active() || tradeIndex<0)return null;
         var window=Minecraft.getInstance().getWindow();
         double zoom=QShopScreenInput.renderScale(),nativeScale=window.getGuiScale();
@@ -1120,14 +1132,14 @@ public class ShopScreen extends QShopScreen {
         var covers=hasTradePriceChart()
                 ? new ShopSurfaceLayout.Clip[]{trade,ShopSurfaceLayout.Clip.box(tradeChartX(),tradeChartY(),CHART_W,tradePanelH())}
                 : new ShopSurfaceLayout.Clip[]{trade};
-        return new ShopSurfaceLayout.Occlusion(width,height,window.getWidth(),window.getHeight(),zoom,nativeScale,covers);
+        return new ShopViewport.Occlusion(width,height,window.getWidth(),window.getHeight(),zoom,nativeScale,covers);
     }
 
     /** Paint one node of the background draw-list against the committed modal
      * exclusion and, where required, its native child view rectangle. No nested
      * scissor enables: every pass owns one mutually exclusive intersection.
      * Input/scroll bookkeeping belongs outside the paint Runnable. */
-    private void drawBehind(GuiGraphics g,ShopSurfaceLayout.Occlusion behind,ShopSurfaceLayout.Clip region,
+    private void drawBehind(GuiGraphics g,ShopViewport.Occlusion behind,ShopSurfaceLayout.Clip region,
                             boolean legacyChildClip,Runnable paint){
         if(behind==null){
             if(!legacyChildClip){paint.run();return;}
@@ -1379,7 +1391,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private void renderWidgets(GuiGraphics g,int mouseX,int mouseY,float partialTick,boolean tradeLayer,
-                               ShopSurfaceLayout.Occlusion behind) {
+                               ShopViewport.Occlusion behind) {
         for(var child:this.children()){
             if(child instanceof AbstractWidget widget && tradeWidgets.contains(widget)==tradeLayer){
                 if(behind==null){widget.render(g,mouseX,mouseY,partialTick);continue;}
@@ -1473,11 +1485,11 @@ public class ShopScreen extends QShopScreen {
         if(tradeIndex>=0&&!selectionValid())closeTrade();
         refreshScaledInputFields();
         var w=workspace();var list=w.list();var detail=w.detail();
-        ShopSurfaceLayout.Occlusion behind=null;
+        ShopViewport.Occlusion behind=null;
         if(menuIndex>=0||tabMenuIndex>=0){
             var win=Minecraft.getInstance().getWindow();
             var cut=ShopSurfaceLayout.Clip.box(menuIndex>=0?menuX:tabMenuX,menuIndex>=0?menuY:tabMenuY,MENU_W,MENU_H);
-            behind=new ShopSurfaceLayout.Occlusion(width,height,win.getWidth(),win.getHeight(),
+            behind=new ShopViewport.Occlusion(width,height,win.getWidth(),win.getHeight(),
                     QShopScreenInput.renderScale(),win.getGuiScale(),cut);
         }
         final var mask=behind;
@@ -1500,7 +1512,7 @@ public class ShopScreen extends QShopScreen {
             if(tradeIndex<0){
                 Component empty=Component.translatable("qshop.gui.select").append(" ").append(Component.translatable("qshop.gui.trade_item"));
                 if(tradeAwaitingRefresh)empty=Component.translatable("qshop.msg.market_syncing");
-                ShopSurface.text(g,empty,w.detailInnerX(),w.detailTabY(),w.detailInnerW(),28,"body",false,ShopSurface.ink("muted",0xffcccccc));
+                ShopSurface.text(g,empty,w.detailInnerX(),w.detailTabY(),w.detailInnerW(),Math.max(w.controlH(),w.bodyCap()),"body",false,ShopSurface.ink("muted",0xffcccccc));
             }else if(tradeHistoryVisible&&hasTradePriceChart()){
                 drawTradePriceChart(g,data.entries.get(tradeIndex),tradeChartX(),tradeChartY(),mouseX,mouseY);
             }else drawTradePanel(g,mouseX,mouseY);
@@ -1519,7 +1531,7 @@ public class ShopScreen extends QShopScreen {
         drawBehind(g,mask,ShopSurfaceLayout.Clip.box(gx,gy,cols*stepX,viewH),true,
                 ()->drawGridCells(g,gx,gy,viewH,hover,mouseX,mouseY));
         if(data.entries.isEmpty())drawBehind(g,mask,list,false,()->ShopSurface.text(g,
-                Component.translatable("qshop.gui.empty"),gx,gy,w.gridW(),26,"body",true,ShopSurface.ink("muted",0xffcccccc)));
+                Component.translatable("qshop.gui.empty"),gx,gy,w.gridW(),Math.max(w.bodyCap(),w.controlH()),"body",true,ShopSurface.ink("muted",0xffcccccc)));
         if(maximum>0)drawBehind(g,mask,w.gridScrollLane(),false,
             ()->drawSharedScroll(g,w.gridScrollLane(),viewH,viewH+maximum,Math.round(scrollAnim),false,draggingGridScrollbar));
         if(searchBox!=null&&searchBox.visible&&!searchFieldSkinned)
@@ -1574,7 +1586,7 @@ public class ShopScreen extends QShopScreen {
         ShopSurface.surface(g,"divider_h",x,band.y1()-workspace().hairline(),w,workspace().hairline(),0);
     }
 
-    private void drawWorkspaceHeader(GuiGraphics g,ShopSurfaceLayout.Occlusion behind,int mouseX,int mouseY){
+    private void drawWorkspaceHeader(GuiGraphics g,ShopViewport.Occlusion behind,int mouseX,int mouseY){
         var w=workspace();
         fallbackFrame(g,behind,workspaceHeaderFrame());
         fallbackFrame(g,behind,workspaceLedgerFrame());
@@ -1671,7 +1683,7 @@ public class ShopScreen extends QShopScreen {
         int title=label.getString().isEmpty()?0:measureWallet(label,max,"description")+gap;
         return title+measureWallet(v.full(),max,"body");
     }
-    private void drawWorkspaceWallet(GuiGraphics g,ShopSurfaceLayout.Occlusion mask,ShopSurfaceLayout.Clip ledger,int mid,int mx,int my){
+    private void drawWorkspaceWallet(GuiGraphics g,ShopViewport.Occlusion mask,ShopSurfaceLayout.Clip ledger,int mid,int mx,int my){
         Currency primary=isRequesterPicker()?null:displayCurrency();
         if(primary==null)return;
         List<WalletValue> values=new ArrayList<>();
@@ -1718,7 +1730,7 @@ public class ShopScreen extends QShopScreen {
             renderQShopTooltip(g,values.stream().map(WalletValue::full).toList());
     }
 
-    private void paintTabArrow(GuiGraphics g,ShopSurfaceLayout.Occlusion mask,ShopSurfaceLayout.Clip rect,boolean right,int mouseX,int mouseY){
+    private void paintTabArrow(GuiGraphics g,ShopViewport.Occlusion mask,ShopSurfaceLayout.Clip rect,boolean right,int mouseX,int mouseY){
         boolean disabled=right?tabScroll>=maxTabScroll():tabScroll<=0;
         boolean hover=mask==null&&ShopSurfaceLayout.contains(rect,mouseX,mouseY);
         int st=ShopSurface.state(hover,false,disabled),w=rect.x1()-rect.x0(),h=rect.y1()-rect.y0();
@@ -1758,7 +1770,7 @@ public class ShopScreen extends QShopScreen {
         return true;
     }
 
-    private void renderTabBar(GuiGraphics g,int mouseX,int mouseY,ShopSurfaceLayout.Occlusion behind) {
+    private void renderTabBar(GuiGraphics g,int mouseX,int mouseY,ShopViewport.Occlusion behind) {
         int x = tabBarX();
         int y = tabBarY();
         drawBehind(g,behind,ShopSurfaceLayout.Clip.box(x,y,TAB_BAR_W,GUI_H),false,()->ShopTextures.tabBar(g,x,y));
@@ -2396,7 +2408,7 @@ public class ShopScreen extends QShopScreen {
         var rect=descriptionRect();
         return Math.max(0,actualDescriptionLines().size()*descriptionLineH()-(rect.y1()-rect.y0()));
     }
-    private void drawTradeDescription(GuiGraphics g,ShopSurfaceLayout.Occlusion mask,int mx,int my){
+    private void drawTradeDescription(GuiGraphics g,ShopViewport.Occlusion mask,int mx,int my){
         var rect=descriptionRect();if(rect.empty())return;
         var lines=actualDescriptionLines();int lineH=descriptionLineH(),max=descriptionMaxScroll();
         descriptionScroll=Mth.clamp(descriptionScroll,0,max);
@@ -2472,7 +2484,7 @@ public class ShopScreen extends QShopScreen {
     private ShopSurfaceLayout.Clip assetScrollLane(boolean pay){
         return fromRect(ShopUi.inspectorAssetScrollLane(workspace().receipt(),pay,descriptionHeight()));
     }
-    private void renderWorkspaceTradeSides(GuiGraphics g,ShopSurfaceLayout.Occlusion mask,ClientShopEntry e,int mouseX,int mouseY){
+    private void renderWorkspaceTradeSides(GuiGraphics g,ShopViewport.Occlusion mask,ClientShopEntry e,int mouseX,int mouseY){
         if(!e.dynamicQuoteReady)return;
         for(boolean pay:new boolean[]{true,false}){
             var side=detailSide(pay);int width=side.x1()-side.x0();
@@ -4430,7 +4442,7 @@ public class ShopScreen extends QShopScreen {
      * (顶部图标+标题+类型、中部上得下付垂直居中、原生 1.0x 清晰字体、白字限购/数量/滑块)。
      */
     // Cover only the two shop surfaces, using their live F8 origins, not the world behind them.
-    private void drawTradeScrim(GuiGraphics g,ShopSurfaceLayout.Occlusion behind) {
+    private void drawTradeScrim(GuiGraphics g,ShopViewport.Occlusion behind) {
         int px = panelX(), py = panelY();
         int tx = tabBarX(), ty = tabBarY();
         drawBehind(g,behind,ShopSurfaceLayout.Clip.box(px,py,panelWidth(),panelHeight()),false,
@@ -4453,7 +4465,7 @@ public class ShopScreen extends QShopScreen {
         if(!ShopSurface.active())ShopTextures.tradePanelComplex(g,px,py);
         // Active workspace already owns its independent detail pane.
         if (!e.dynamicQuoteReady) {
-            if(ShopSurface.active())ShopSurface.text(g,Component.translatable("qshop.msg.market_syncing"),workspace().detailInnerX(),workspace().detailTabY(),workspace().detailInnerW(),28,"body",false,ShopSurface.ink("muted",0xffcccccc));
+            if(ShopSurface.active())ShopSurface.text(g,Component.translatable("qshop.msg.market_syncing"),workspace().detailInnerX(),workspace().detailTabY(),workspace().detailInnerW(),workspace().controlH(),"body",false,ShopSurface.ink("muted",0xffcccccc));
             else drawCenteredClipped(g, Component.translatable("qshop.msg.market_syncing"), px + pw / 2, py + 62, pw - 12, 0xFFFFD54F);
             return;
         }

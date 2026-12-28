@@ -25,9 +25,12 @@ final class SightplanePresentation {
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
         fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow,headMeasureBelowStyled,headPaintBelowStyled,styledRows,styledMeasure,styledDraw,styledLine,scrollTabs,expandSearch,searchProgress,quantityGroup,readoutMeasure,readoutDraw,
-        densityCandidates,densityCandidatesGui,controlHeight,headingCap,descriptionLineHeight,panelPlan,formRows,inspectorBase,inspectorFit,inspectorDescription,inspectorAsset,inspectorAssetScroll,inspectorDescriptionScroll,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH,equalPeers,anchoredRow,fillPeers;
+        densityCandidates,densityCandidatesGui,controlHeight,headingCap,descriptionLineHeight,panelPlan,formRows,inspectorBase,inspectorFit,inspectorDescription,inspectorAsset,inspectorAssetScroll,inspectorDescriptionScroll,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH,equalPeers,anchoredRow,fillPeers,projectRect,screenRects,subtractRects,inverse,formWorkspace,captionRow,fixedGrid,fontRequested,fontTokens,fontProjected,headerBandProjected,nearestFit,headStyleFactory;
     private final Object peerStart,peerCenter,peerEnd;
-    private final Object theme,field,vertical,horizontal,pack,paneStyle,headStyle;
+    private final Object theme,field,vertical,horizontal,pack,paneStyle;
+    private Object headStyle,fontPreference;
+    private int[] cachedFontPx;
+    private final Map<Double,int[]> projectedFonts=new HashMap<>();
     private Object font,sceneGlass,heading;
     private final Map<String,Object> glyphs=new HashMap<>();
     private final Map<String,Integer> inks=new HashMap<>(), pixels=new HashMap<>();
@@ -64,7 +67,7 @@ final class SightplanePresentation {
         headMeasureBelowStyled=method("UiSectionHeaderPainter","measureBelowStyled",r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"));
         headPaintBelowStyled=method("UiSectionHeaderPainter","paintBelowStyled",g,type("UiSectionHeader$BelowPlan"),Component.class,t);
         headClose=method("UiSectionHeaderPainter","close");
-        headStyle=type("UiSectionHeader$Style").getMethod("section").invoke(null);
+        headStyleFactory=method("UiSectionHeader$Style","section");
         rect=ctor("UiGeometry$Rect",i,i,i,i);
         theme=type("HoloTheme").getMethod("defaults").invoke(null);
         button=method("UiButton","buttonFace",g,r,t,b,b,b,b);
@@ -104,7 +107,7 @@ final class SightplanePresentation {
         inspectorBase=method("UiInspectorWorkspace","baseSize",i,i,int[].class);
         panelPlan=method("UiPanelContent","planRects",i,i,i,i,i,i,i,i,i,i);
         formRows=method("UiFormViewport","planRects",i,i,i,i,i,int[].class,int[].class);
-        inspectorFit=method("UiInspectorWorkspace","fit",i,i,double.class,i,int[].class,int[][].class);
+        inspectorFit=method("UiInspectorWorkspace","fit",i,i,double.class,i,int[].class,int[][].class,int[].class,double.class);
         inspectorDescription=method("UiInspectorWorkspace","description",int[].class,i,i);
         inspectorAsset=method("UiInspectorWorkspace","assetViewport",int[].class,b,i);
         inspectorAssetScroll=method("UiInspectorWorkspace","assetScrollLane",int[].class,boolean.class,int.class);
@@ -115,6 +118,18 @@ final class SightplanePresentation {
         scrollOffset=method("UiScrollModel","offsetAt",r,ax,type("UiScale"),double.class,double.class);
         anchoredRow=method("UiAnchor","rowRects",i,i,i,i,i,int[].class,int[].class,int[].class,int[].class,int[].class);
         fillPeers=method("UiAnchor","fillEqualPeers",type("UiGeometry$Rect"),i,i,i);
+        fontRequested=method("UiFontScale","requested");
+        fontTokens=method("UiFontScale","tokensPx");
+        fontProjected=method("UiFontScale","projected",double.class);
+        headerBandProjected=method("UiSectionHeader","formalBandForTransform",double.class,double.class,i,int[].class);
+        nearestFit=method("UiViewportProjection","nearestFittingScale",double.class,double.class,java.util.function.DoublePredicate.class);
+        formWorkspace=method("UiFormWorkspace","fit",i,i,double.class,i,int[].class,int[].class,int[].class,i,int[][].class,int[].class,double.class);
+        captionRow=method("UiFormWorkspace","captionRow",int[].class,i,i,i);
+        fixedGrid=method("UiFormWorkspace","fixedGrid",int[].class,i,i,i,i,i);
+        projectRect=method("UiViewportProjection","projectRect",i,i,double.class,double.class,i,i,int[].class);
+        screenRects=method("UiViewportProjection","screenRects",i,i,double.class,int[].class);
+        subtractRects=method("UiViewportProjection","subtractRects",int[].class,int[].class);
+        inverse=method("UiViewportProjection","inverse",double.class,i,double.class);
         equalPeers=method("UiAnchor","equalPeers",r,i,i,i,i,type("UiAnchor$Align"));
         peerStart=constant("UiAnchor$Align","START");peerCenter=constant("UiAnchor$Align","CENTER");peerEnd=constant("UiAnchor$Align","END");
         rectX=method("UiGeometry$Rect","x");rectY=method("UiGeometry$Rect","y");
@@ -132,9 +147,9 @@ final class SightplanePresentation {
     int[][] densityCandidates(double local,boolean reserve) throws Throwable{
         return (int[][])densityCandidatesGui.invoke(Minecraft.getInstance().getWindow().getGuiScale()*local,reserve);
     }
-    int controlHeight(double local) throws Throwable{return (int)controlHeight.invoke(scrollScale(local));}
-    int headingCap(double local) throws Throwable{return (int)headingCap.invoke(scrollScale(local));}
-    int descriptionLineHeight(double local) throws Throwable{return (int)descriptionLineHeight.invoke(scrollScale(local));}
+    int controlHeight(double local) throws Throwable{return projectedFont(local)[7];}
+    int headingCap(double local) throws Throwable{return projectedFont(local)[0];}
+    int descriptionLineHeight(double local) throws Throwable{return projectedFont(local)[6];}
     int[] inspectorBaseSize(int w,int h,int[] spec) throws Throwable{return (int[])inspectorBase.invoke(w,h,spec);}
     int[] panelPlan(int x,int y,int w,int h,int inset,int hit,int headerH,int afterGap,int footerH,int beforeGap) throws Throwable{
         return (int[])panelPlan.invoke(x,y,w,h,inset,hit,headerH,afterGap,footerH,beforeGap);
@@ -144,7 +159,7 @@ final class SightplanePresentation {
     }
     int[] inspectorWorkspace(int w,int h,double local,int minimum,int[] spec) throws Throwable{
         double effective=Minecraft.getInstance().getWindow().getGuiScale()*local;
-        return (int[])inspectorFit.invoke(w,h,effective,minimum,spec,densityCandidates());
+        return (int[])inspectorFit.invoke(w,h,effective,minimum,spec,densityCandidates(),fontPx(),Minecraft.getInstance().getWindow().getGuiScale());
     }
     int[] inspectorDescription(int[] receipt,int lineH,int count) throws Throwable{return (int[])inspectorDescription.invoke(receipt,lineH,count);}
     int[] inspectorAsset(int[] receipt,boolean leading,int descriptionH) throws Throwable{return (int[])inspectorAsset.invoke(receipt,leading,descriptionH);}
@@ -157,6 +172,42 @@ final class SightplanePresentation {
     int[] anchoredRow(int x,int y,int w,int h,int gap,int[] min,int[] preferred,int[] max,int[] flags,int[] heights) throws Throwable{
         return (int[])anchoredRow.invoke(x,y,w,h,gap,min,preferred,max,flags,heights);
     }
+    private int[] fontPx() throws Throwable{
+        Object current=fontRequested.invoke();
+        if(!java.util.Objects.equals(current,fontPreference)||cachedFontPx==null){
+            fontPreference=current;cachedFontPx=(int[])fontTokens.invoke(current);
+            projectedFonts.clear();headStyle=headStyleFactory.invoke();
+        }
+        return cachedFontPx;
+    }
+    private int[] projectedFont(double local) throws Throwable{
+        fontPx();double effective=Minecraft.getInstance().getWindow().getGuiScale()*local;
+        var p=projectedFonts.get(effective);
+        if(p==null){
+            p=(int[])fontProjected.invoke(fontPreference,effective);
+            if(projectedFonts.size()>=8)projectedFonts.clear();
+            projectedFonts.put(effective,p);
+        }
+        return p;
+    }
+    int[] fontRoleTokensPx() throws Throwable{return fontPx().clone();}
+    int[] fontRoleTokens(double local) throws Throwable{return projectedFont(local).clone();}
+    int formalHeaderHeight(double local,int trailing) throws Throwable{
+        return (int)headerBandProjected.invoke(Minecraft.getInstance().getWindow().getGuiScale(),local,trailing,fontPx());
+    }
+    double nearestFittingScale(double requested,double maximum,java.util.function.DoublePredicate fits) throws Throwable{
+        return (double)nearestFit.invoke(requested,maximum,fits);
+    }
+    int[] formWorkspace(int vw,int vh,double local,int minimumBand,int[] spec,int[] rows,int[] gaps,int scroll) throws Throwable{
+        double effective=net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale()*local;
+        return (int[])formWorkspace.invoke(vw,vh,effective,minimumBand,spec,rows,gaps,scroll,densityCandidates(),fontPx(),Minecraft.getInstance().getWindow().getGuiScale());
+    }
+    int[] captionRow(int[] row,int captionWidth,int gap,int minControlW) throws Throwable{return (int[])captionRow.invoke(row,captionWidth,gap,minControlW);}
+    int[] fixedGrid(int[] body,int pitch,int minCols,int maxCols,int minRows,int maxRows) throws Throwable{return (int[])fixedGrid.invoke(body,pitch,minCols,maxCols,minRows,maxRows);}
+    int[] projectRect(int vw,int vh,double local,double pixel,int fw,int fh,int[] logical) throws Throwable{return (int[])projectRect.invoke(vw,vh,local,pixel,fw,fh,logical);}
+    int[] screenRects(int vw,int vh,double local,int[] logical) throws Throwable{return (int[])screenRects.invoke(vw,vh,local,logical);}
+    int[] subtractRects(int[] source,int[] covers) throws Throwable{return (int[])subtractRects.invoke(source,covers);}
+    double inverse(double coordinate,int viewport,double local) throws Throwable{return (double)inverse.invoke(coordinate,viewport,local);}
     int[] fillPeers(int x,int y,int w,int h,int count,int gap,int minimum) throws Throwable{
         Optional<?> plan=(Optional<?>)fillPeers.invoke(rect.invoke(x,y,w,h),count,gap,minimum);
         if(plan.isEmpty())return new int[0];
@@ -212,14 +263,14 @@ final class SightplanePresentation {
     boolean sectionHeader(GuiGraphics g,Component label,int x,int y,int w,int h,double localScale,int[] controls) throws Throwable {
         double effective=Minecraft.getInstance().getWindow().getGuiScale()*localScale;
         if(w<1||h<1||!Double.isFinite(effective)||effective<1||controls.length%4!=0)return false;
-        if(heading==null)heading=headCtor.invoke();
+        fontPx();if(heading==null)heading=headCtor.invoke();
         Optional<?> plan=(Optional<?>)headMeasure.invoke(heading,rect.invoke(x,y,w,h),rects(controls),label,scaleCtor.invoke(effective),headStyle);
         return plan.isPresent()&&(boolean)headPaint.invoke(heading,g,plan.get(),theme);
     }
     boolean panelHeader(GuiGraphics g,Component label,int x,int y,int w,int h,double localScale,int[] controls) throws Throwable {
         double effective=Minecraft.getInstance().getWindow().getGuiScale()*localScale;
         if(w<1||h<1||!Double.isFinite(effective)||effective<1||controls.length%4!=0)return false;
-        if(heading==null)heading=headCtor.invoke();
+        fontPx();if(heading==null)heading=headCtor.invoke();
         boolean authored=styled(label);
         Optional<?> plan=(Optional<?>)(authored?headMeasureBelowStyled:headMeasureBelow).invoke(heading,rect.invoke(x,y,w,h),rects(controls),label,scaleCtor.invoke(effective),headStyle);
         return plan.isPresent()&&(authored?(boolean)headPaintBelowStyled.invoke(heading,g,plan.get(),label,theme):(boolean)headPaintBelow.invoke(heading,g,plan.get(),theme));
@@ -229,8 +280,13 @@ final class SightplanePresentation {
         for(Component child:label.getSiblings())if(styled(child))return true;
         return false;
     }
-    int metric(String role,int fallback){return metric(role,fallback,1);}
-    int metric(String role,int fallback,double localScale){Integer px=pixels.get(role);return px==null?fallback:ShopUi.space(px,localScale,1);}
+    int metric(String role,int fallback) throws Throwable{return metric(role,fallback,1);}
+    int metric(String role,int fallback,double localScale) throws Throwable{
+        int index=switch(role){case "heading"->0;case "body"->1;case "description"->2;case "button"->3;case "small"->4;
+            case "readout"->5;case "lineHeight"->6;case "controlHeight"->7;case "controlMinHeight"->8;default->-1;};
+        if(index>=0){int[] p=projectedFont(localScale);return p.length==9?p[index]:fallback;}
+        Integer px=pixels.get(role);return px==null?fallback:ShopUi.space(px,localScale,1);
+    }
     int ink(String role,int fallback){return inks.getOrDefault(role,fallback);}
     private Object typography() throws Throwable {if(font==null)font=fontCtor.invoke();return font;}
     void closeScreen() throws Throwable {
@@ -257,9 +313,9 @@ final class SightplanePresentation {
         }else styledDraw.invoke(typography(),g,label,x,y+(h-cap)/2,cap,w,color,center,right);
         return true;
     }
-    int roleCap(String role,double localScale){
+    int roleCap(String role,double localScale) throws Throwable{
         if(role.endsWith("_right"))role=role.substring(0,role.length()-6);
-        String resolved=switch(role){case "heading","description","readout"->role;default->"body";};
+        String resolved=switch(role){case "heading","description","readout","small","button"->role;default->"body";};
         return metric(resolved,8,localScale);
     }
     int measureText(Component label,int maxWidth,String role,double localScale) throws Throwable {

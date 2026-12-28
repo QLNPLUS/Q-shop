@@ -41,14 +41,6 @@ final class ShopSurface {
     /** Formal administrative windows retain existing actual body/control geometry.
      * Vertical title tokens resolve exactly once against local and native GUI
      * scales; the common lower-rule painter owns its physical hairline. */
-    static ShopSurfaceLayout.Clip adminMasthead(GuiGraphics g,int left,int frameTop,int width,int inset,int firstBodyY,int[] controls){
-        double local=localScale(g);
-        double nativeScale=net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale();
-        int pad=ShopUi.metric("contentPadding",4,local);
-        int peer=ShopUi.metric("peerGap",3,local);
-        int minimum=(int)Math.ceil((27.0+nativeScale)/Math.max(.25,local*nativeScale));
-        return ShopSurfaceLayout.adminMasthead(left,frameTop,width,inset,firstBodyY,pad,peer,minimum,controls);
-    }
     static void paintAdminMasthead(GuiGraphics g,Font font,Component label,ShopSurfaceLayout.Clip band,int[] trailing){
         int x=band.x0(),y=band.y0(),w=band.x1()-x,h=band.y1()-y;
         if(panelHeader(g,label,x,y,w,h,trailing))return;
@@ -115,16 +107,17 @@ final class ShopSurface {
     static void form(Screen screen, GuiGraphics g, Font font, Component caption,
                      int x,int y,int color,int right,String role) {
         if (active()) {
-            int gap=metric("peerGap",3), room=Math.max(1,right-x);
+            double local=localScale(g);int cap=ShopUi.metric(role.equals("heading")?"heading":role.equals("description")?"description":"body",8,local);
+            int gap=ShopUi.metric("peerGap",3,local),room=Math.max(1,right-x),band=Math.max(11,cap);
             for(var child:screen.children()) {
                 if(child instanceof AbstractWidget widget && widget.visible && widget.getX()>x
-                        && widget.getY()<y+8 && widget.getY()+widget.getHeight()>y) {
+                        && widget.getY()<y+band && widget.getY()+widget.getHeight()>y) {
                     room=Math.min(room,Math.max(1,widget.getX()-x-gap));
                 }
             }
             int fg=ink("text",color);
-            if(role.equals("heading")&&header(g,caption,x,y-3,room,16,new int[0]))return;
-            if(text(g,caption,x,y-1,room,11,role,false,fg))return;
+            if(role.equals("heading")&&header(g,caption,x,y-3,room,Math.max(16,cap),new int[0]))return;
+            if(text(g,caption,x,y-1,room,band,role,false,fg))return;
         }
         g.drawString(font,caption,x,y,color);
     }

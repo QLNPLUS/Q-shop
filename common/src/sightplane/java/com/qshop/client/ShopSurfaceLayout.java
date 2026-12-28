@@ -34,57 +34,6 @@ final class ShopSurfaceLayout {
         }
     }
 
-    /** Subtract the UNION of zero, one or several real modal bounds. No overlapping
-     * fragments: top/bottom span the whole source width, side strips only the middle. */
-    static java.util.List<Clip> visibleFragments(Clip source,Clip... covered){
-        if(source.empty())return java.util.List.of();
-        java.util.List<Clip> result=java.util.List.of(source);
-        for(Clip cover:covered){
-            var next=new java.util.ArrayList<Clip>();
-            for(Clip r:result){
-                Clip o=r.intersection(cover);
-                if(o.empty()){next.add(r);continue;}
-                add(next,new Clip(r.x0,r.y0,r.x1,o.y0));
-                add(next,new Clip(r.x0,o.y1,r.x1,r.y1));
-                add(next,new Clip(r.x0,o.y0,o.x0,o.y1));
-                add(next,new Clip(o.x1,o.y0,r.x1,o.y1));
-            }
-            result=next;
-        }
-        return java.util.List.copyOf(result);
-    }
-    private static void add(java.util.List<Clip> into,Clip r){if(!r.empty())into.add(r);}
-
-    /** Shared framebuffer edge rounding; do not floor the left and independently
-     * ceil a width, since fractional local zoom would double-own boundary pixels. */
-    static Clip rasterize(Clip r,int viewportW,int viewportH,double localScale,double guiScale){
-        return new Clip(edge(r.x0,viewportW,localScale,guiScale),edge(r.y0,viewportH,localScale,guiScale),
-                        edge(r.x1,viewportW,localScale,guiScale),edge(r.y1,viewportH,localScale,guiScale));
-    }
-    private static int edge(int coordinate,int viewport,double localScale,double guiScale){
-        double center=viewport/2.0;
-        return (int)Math.round((center+(coordinate-center)*localScale)*guiScale);
-    }
-
-    /** One committed transform and occluder set for the entire behind-modal
-     * layer. Each independent draw node shares these physical boundaries.
-     * Local child clips cannot overwrite the outer modal exclusion. */
-    static final class Occlusion {
-        private final int width,height;
-        private final double localScale,guiScale;
-        private final Clip framebuffer;
-        private final Clip[] covers;
-        Occlusion(int width,int height,int frameWidth,int frameHeight,double localScale,double guiScale,Clip... logicalCovers){
-            this.width=width;this.height=height;this.localScale=localScale;this.guiScale=guiScale;
-            this.framebuffer=Clip.box(0,0,frameWidth,frameHeight);
-            this.covers=new Clip[logicalCovers.length];
-            for(int i=0;i<covers.length;i++)covers[i]=pixels(logicalCovers[i]);
-        }
-        Clip pixels(Clip logical){return rasterize(logical,width,height,localScale,guiScale).intersection(framebuffer);}
-        java.util.List<Clip> exposed(Clip logical){return visibleFragments(pixels(logical),covers);}
-    }
-
-
     /** The owner declares native minimum/control preferences only. All active
      * geometry, density negotiation and aspect handling are in UiInspectorWorkspace. */
     static final int[] INSPECTOR_SPEC={500,420,318,640,220,300,16,22,84,4,27,12,20,16,15,18,14,25,12,44,22,32,12,10};
@@ -147,27 +96,6 @@ final class ShopSurfaceLayout {
         Clip ledgerFrame(){return r(33);}Clip ledger(){return r(34);}
         int bodyY(){return listFrame().y0();}int bodyBottom(){return detailFrame().y1();}
     }
-    /** Formal masthead anchored to the EXISTING owner's content lanes.
-     * Reserve a lower rule and peer spacing above the real first body row;
-     * actual header controls remain in their native hit rectangles. */
-    static Clip adminMasthead(int left,int frameTop,int width,int inset,int firstBodyY,
-                              int topPadding,int peerGap,int minimumBand,int[] trailing){
-        int x=left+inset,right=left+width-inset,top=frameTop+Math.max(1,topPadding);
-        int lastControl=frameTop;
-        for(int i=0;i+3<trailing.length;i+=4){
-            if(trailing[i+2]<1||trailing[i+3]<1)continue;
-            // A real title-row control can start above the preferred ink origin.
-            // Keep it within the same formal band; never move its real hit target.
-            if(trailing[i+1]>=frameTop+1&&trailing[i+1]<firstBodyY)top=Math.min(top,trailing[i+1]);
-            lastControl=Math.max(lastControl,trailing[i+1]+trailing[i+3]);
-        }
-        int latest=firstBodyY-1;
-        int preferred=Math.max(lastControl+1,firstBodyY-Math.max(1,peerGap));
-        int bottom=Math.min(latest,Math.min(preferred,Math.max(top+minimumBand,lastControl+1)));
-        top=Math.max(frameTop+1,Math.min(top,bottom-minimumBand));
-        return new Clip(x,top,right,Math.max(top+1,bottom));
-    }
-
     static boolean contains(Clip r,double mx,double my){return mx>=r.x0&&mx<r.x1&&my>=r.y0&&my<r.y1;}
 
     static int boundedUnits(long value,int maximum){return maximum<=0?0:(int)Math.max(1L,Math.min(value,maximum));}
@@ -179,22 +107,4 @@ final class ShopSurfaceLayout {
         return boundedUnits(1L+Math.round(Math.max(0.0,Math.min(1.0,fraction))*(maximum-1.0)),maximum);
     }
 
-    /** Transform all logical panel edges identically to QShopScreen's centered
-     * render transform, then map to real unscaled GUI rectangles. Covers both
-     * negative base coordinates on small windows and fractional zoom. */
-    static int[] screenRects(int vw,int vh,double scale,int[] logical){
-        if(logical.length%4!=0||!Double.isFinite(scale)||scale<=0)return new int[0];
-        var out=new java.util.ArrayList<Integer>();
-        for(int i=0;i<logical.length;i+=4){
-            int l=guiEdge(logical[i],vw,scale),t=guiEdge(logical[i+1],vh,scale);
-            int r=guiEdge(logical[i]+logical[i+2],vw,scale),b=guiEdge(logical[i+1]+logical[i+3],vh,scale);
-            if(l>=r||t>=b)continue;
-            out.add(l);out.add(t);out.add(r-l);out.add(b-t);
-        }
-        return out.stream().mapToInt(Integer::intValue).toArray();
-    }
-    private static int guiEdge(int p,int viewport,double scale){
-        double center=viewport/2.0;
-        return Math.max(0,Math.min(viewport,(int)Math.round(center+(p-center)*scale)));
-    }
 }

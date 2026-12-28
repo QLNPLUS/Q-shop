@@ -47,7 +47,7 @@ public abstract class QShopScreen extends Screen {
     protected void resolveContentGeometry(double scale) {}
 
     private int[] actualGlassRects(double scale){
-        return ShopSurfaceLayout.screenRects(width,height,scale,qshopGlassRects());
+        return ShopUi.projectScreenRects(width,height,scale,qshopGlassRects());
     }
 
     @Override
@@ -66,9 +66,10 @@ public abstract class QShopScreen extends Screen {
 
         double scale = QShopScreenInput.renderScale();
         resolveContentGeometry(scale);
+        scale=QShopScreenInput.renderScale(); // Rejected zoom may restore last committed coefficient.
         screenGlassPainted=ShopSurface.active()&&ShopUi.panelGlass(graphics,width,height,actualGlassRects(scale));
-        int logicalMouseX = QShopScreenInput.toLogicalCoordinate(mouseX, width);
-        int logicalMouseY = QShopScreenInput.toLogicalCoordinate(mouseY, height);
+        int logicalMouseX=(int)Math.floor(toLogicalCoordinate(mouseX,width));
+        int logicalMouseY=(int)Math.floor(toLogicalCoordinate(mouseY,height));
         graphics.pose().pushPose();
         graphics.pose().translate(width / 2.0D, height / 2.0D, 0.0D);
         graphics.pose().scale((float) scale, (float) scale, 1.0F);
@@ -164,6 +165,7 @@ public abstract class QShopScreen extends Screen {
                                       double dragX, double dragY) {
         double scale = QShopScreenInput.renderScale();
         resolveContentGeometry(scale);
+        scale=QShopScreenInput.renderScale();
         return mouseDraggedContent(toLogicalCoordinate(mouseX, width),
                 toLogicalCoordinate(mouseY, height), button, dragX / scale, dragY / scale);
     }
@@ -206,6 +208,10 @@ public abstract class QShopScreen extends Screen {
     }
 
     private static double toLogicalCoordinate(double coordinate, int viewportSize) {
-        return QShopScreenInput.toLogicalCoordinate(coordinate, viewportSize);
+        if(ShopSurface.active()){
+            double logical=ShopUi.logicalCoordinate(coordinate,viewportSize,QShopScreenInput.renderScale());
+            if(Double.isFinite(logical))return logical;
+        }
+        return QShopScreenInput.toLogicalCoordinate(coordinate,viewportSize);
     }
 }

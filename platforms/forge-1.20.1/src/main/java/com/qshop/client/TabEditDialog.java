@@ -1,5 +1,6 @@
 package com.qshop.client;
 
+import com.qshop.client.presentation.ShopUi;
 import com.qshop.net.EditTabPacket;
 import com.qshop.net.OpenShopPacket;
 import com.qshop.net.QShopNetwork;
@@ -41,7 +42,17 @@ public class TabEditDialog extends QShopScreen {
     private EditBox questsBox;
     private EditBox stagesBox;
     private EditBox stageDescriptionsBox;
-    private QButton iconEditButton;
+    private QButton iconEditButton,iconSelectButton,iconClearButton,deleteButton,saveButton,cancelButton;
+    private QCheckbox visibilityBox,emptyBox;
+    private ShopAdminForm formal;
+    private double formalScale=Double.NaN;
+    private int formalCaption,formalSignature;
+    private ShopSurfaceLayout.Clip[] formalIcon;
+    private static final int[] FORM_SPEC={312,248,200,16,3,40,0,112};
+    private static final int[] ROW_MIN={16,18,16,16,16,16,14,14},ROW_GAPS={0,1,1,1,1,1,2,1};
+    private static Component[] formLabels(){return new Component[]{
+        Component.translatable("qshop.gui.tab_name"),Component.translatable("qshop.gui.tab_icon"),Component.translatable("qshop.gui.req_quests"),
+        Component.translatable("qshop.gui.req_stages"),Component.translatable("qshop.gui.stage_descriptions"),Component.translatable("qshop.gui.tab_desc")};}
     private ItemStack icon = ItemStack.EMPTY;
     // 状态字段:从选择器/详情子窗口返回时 init() 会重建控件,必须用字段恢复输入,避免丢失
     /** 原始名称（可能是 lang: 键或空）；编辑框显示本地化文本，未改动时存回原值 */
@@ -91,6 +102,22 @@ public class TabEditDialog extends QShopScreen {
 
     @Override
     protected void init() {
+        ShopUi.retryWorkspace(this);formal=null;formalScale=Double.NaN;
+        if(ShopSurface.active()){
+            formalScale=QShopScreenInput.renderScale();formal=ShopAdminForm.fit(width,height,formalScale,FORM_SPEC,ROW_MIN,ROW_GAPS,0);
+            if(formal==null||!measureFormal(formal,formalScale)){
+                double fitted=ShopUi.nearestFittingScale(formalScale,QShopScreenInput.scaleBounds().maximum(),candidate->{
+                    var trial=ShopAdminForm.fit(width,height,candidate,FORM_SPEC,ROW_MIN,ROW_GAPS,0);
+                    return trial!=null&&measureFormal(trial,candidate);
+                });
+                if(Double.isFinite(fitted)){
+                    com.qshop.config.QShopCommonConfig.setGuiScale(fitted);formalScale=QShopScreenInput.renderScale();
+                    formal=ShopAdminForm.fit(width,height,formalScale,FORM_SPEC,ROW_MIN,ROW_GAPS,0);
+                }
+            }
+            if(formal==null||!measureFormal(formal,formalScale)){formal=null;ShopUi.rejectWorkspace(this);}
+            else formalSignature=ShopAdminForm.signature();
+        }
         ShopLayoutDebug.beginScreen(ShopLayoutDebug.DebugScreen.TAB_SETTINGS);
         this.left = (this.width - formWidth()) / 2;
         this.top = (this.height - formHeight()) / 2;
@@ -156,7 +183,7 @@ public class TabEditDialog extends QShopScreen {
         descBox.setResponder(s -> descStr = s == null ? "" : s);
         addRenderableWidget(descBox);
 
-        addRenderableWidget(new QButton(
+        iconSelectButton=addRenderableWidget(new QButton(
                 tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + itemActionX()),
                 ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 48), 46, 14,
                 Component.translatable("qshop.gui.select"), b -> openPicker(s -> icon = s)));
@@ -165,7 +192,7 @@ public class TabEditDialog extends QShopScreen {
                 ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 48), 46, 14,
                 Component.translatable("qshop.gui.edit_item"), b -> openNbtEditor()));
         iconEditButton.active = !icon.isEmpty();
-        addRenderableWidget(new QButton(
+        iconClearButton=addRenderableWidget(new QButton(
                 tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + itemActionX() + 100),
                 ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 48), ShopSurface.active()?46:44,14,
                 Component.translatable("qshop.gui.clear"), b -> {
@@ -173,19 +200,19 @@ public class TabEditDialog extends QShopScreen {
                     iconEditButton.active = false;
                 }));
 
-        addRenderableWidget(new QCheckbox(
+        visibilityBox=addRenderableWidget(new QCheckbox(
                 tx(ShopLayoutDebug.TabWidget.VISIBILITY_ROW, left + LABEL_X),
                 ty(ShopLayoutDebug.TabWidget.VISIBILITY_ROW, top + 140),
                 Component.translatable("qshop.gui.show_tab_when_unmet"), showWhenRequirementsNotMet,
                 v -> showWhenRequirementsNotMet = v));
 
-        addRenderableWidget(new QCheckbox(
+        emptyBox=addRenderableWidget(new QCheckbox(
                 tx(ShopLayoutDebug.TabWidget.EMPTY_CONTENT_ROW, left + LABEL_X),
                 ty(ShopLayoutDebug.TabWidget.EMPTY_CONTENT_ROW, top + 157),
                 Component.translatable("qshop.gui.hide_tab_when_empty"), hideWhenEmpty,
                 v -> hideWhenEmpty = v));
 
-        addRenderableWidget(new QButton(
+        deleteButton=addRenderableWidget(new QButton(
                 tx(ShopLayoutDebug.TabWidget.DELETE_BUTTON, left + 12),
                 ty(ShopLayoutDebug.TabWidget.DELETE_BUTTON, top+(ShopSurface.active()?formHeight()-48:176)), ShopSurface.active()?(formWidth()-30)/2:110,16,
                 Component.translatable("qshop.gui.delete_tab"), b -> {
@@ -193,14 +220,58 @@ public class TabEditDialog extends QShopScreen {
                     QShopNetwork.sendToServer(new RemoveTabPacket(data.shopId, tab.serverIndex));
                     back();
                 }));
-        addRenderableWidget(new QButton(
+        saveButton=addRenderableWidget(new QButton(
                 tx(ShopLayoutDebug.TabWidget.SAVE_BUTTON, left+(ShopSurface.active()?18+(formWidth()-30)/2:128)),
                 ty(ShopLayoutDebug.TabWidget.SAVE_BUTTON, top+(ShopSurface.active()?formHeight()-48:176)), ShopSurface.active()?(formWidth()-30)/2:110,16,
                 Component.translatable("qshop.gui.save"), b -> save()));
-        addRenderableWidget(new QButton(
+        cancelButton=addRenderableWidget(new QButton(
                 tx(ShopLayoutDebug.TabWidget.CANCEL_BUTTON, left + 12),
                 ty(ShopLayoutDebug.TabWidget.CANCEL_BUTTON, top+(ShopSurface.active()?formHeight()-26:198)), ShopSurface.active()?formWidth()-24:226,16,
                 Component.translatable("qshop.gui.cancel"), b -> back()));
+        if(formal!=null)bindFormal();
+    }
+
+    private boolean measureFormal(ShopAdminForm plan,double scale){
+        int caption=plan.captionWidth(formLabels(),scale);
+        for(int row=0;row<6;row++)if(plan.caption(row,caption,row==1?120:60)==null)return false;
+        int action=1;for(String key:new String[]{"qshop.gui.select","qshop.gui.edit_item","qshop.gui.clear"})
+            action=Math.max(action,ShopUi.textWidth(Component.translatable(key),"body",scale)+2*plan.gap());
+        var icons=plan.iconActions(plan.caption(1,caption,120)[1],3,action);
+        if(icons==null)return false;
+        formalCaption=caption;formalIcon=icons;return true;
+    }
+    private void bindFormal(){
+        EditBox[] fields={nameBox,questsBox,stagesBox,stageDescriptionsBox,descBox};
+        int[] rows={0,2,3,4,5};
+        for(int i=0;i<fields.length;i++)ShopAdminForm.place(fields[i],formal.caption(rows[i],formalCaption,60)[1]);
+        ShopAdminForm.place(iconSelectButton,formalIcon[1]);ShopAdminForm.place(iconEditButton,formalIcon[2]);ShopAdminForm.place(iconClearButton,formalIcon[3]);
+        ShopAdminForm.place(visibilityBox,formal.row(6));ShopAdminForm.place(emptyBox,formal.row(7));
+        ShopAdminForm.place(deleteButton,formal.action(0));ShopAdminForm.place(saveButton,formal.action(1));ShopAdminForm.place(cancelButton,formal.action(2));
+    }
+    @Override protected void resolveContentGeometry(double scale){
+        if(!ShopSurface.active()||formal==null)return;
+        int signature=ShopAdminForm.signature();boolean changed=signature!=formalSignature;
+        if(!changed&&scale==formalScale)return;
+        var next=ShopAdminForm.fit(width,height,scale,FORM_SPEC,ROW_MIN,ROW_GAPS,0);
+        if((next==null||!measureFormal(next,scale))&&changed){
+            double fitted=ShopUi.nearestFittingScale(scale,QShopScreenInput.scaleBounds().maximum(),candidate->{
+                var trial=ShopAdminForm.fit(width,height,candidate,FORM_SPEC,ROW_MIN,ROW_GAPS,0);
+                return trial!=null&&measureFormal(trial,candidate);
+            });
+            if(Double.isFinite(fitted)){com.qshop.config.QShopCommonConfig.setGuiScale(fitted);scale=QShopScreenInput.renderScale();next=ShopAdminForm.fit(width,height,scale,FORM_SPEC,ROW_MIN,ROW_GAPS,0);}
+        }
+        if(next==null||!measureFormal(next,scale)){com.qshop.config.QShopCommonConfig.setGuiScale(formalScale);return;}
+        formal=next;formalScale=scale;formalSignature=signature;bindFormal();
+    }
+    @Override protected int[] qshopGlassRects(){return ShopSurface.active()&&formal!=null?ShopAdminForm.pack(formal.frame()):super.qshopGlassRects();}
+    private void renderFormal(GuiGraphics g,int mx,int my,float tick){
+        formal.header(this,g,font,title,new int[0]);
+        Component[] labels=formLabels();int ink=ShopSurface.ink("text",0xffffffff);
+        for(int row=0;row<6;row++)ShopAdminForm.label(g,labels[row],formal.caption(row,formalCaption,row==1?120:60)[0],"body",ink);
+        for(EditBox field:editBoxes())ShopAdminForm.face(g,field);
+        var r=formalIcon[0];if(!icon.isEmpty())g.renderItem(icon,r.x0(),r.y0());
+        super.renderContent(g,mx,my,tick);
+        if(!icon.isEmpty()&&ShopSurfaceLayout.contains(r,mx,my))renderQShopTooltip(g,icon);
     }
 
     private int tx(ShopLayoutDebug.TabWidget widget, int normalX) {
@@ -361,20 +432,14 @@ public class TabEditDialog extends QShopScreen {
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if(ShopSurface.active()&&formal!=null){renderFormal(g,mouseX,mouseY,partialTick);return;}
         if(!qshopGlassPainted()&&!ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0))
             ShopTextures.panelTab(g,
                 tx(ShopLayoutDebug.TabWidget.PANEL, left),
                 ty(ShopLayoutDebug.TabWidget.PANEL, top));
 
-        if(ShopSurface.active()){
-            var band=ShopSurface.adminMasthead(g,left,top,formWidth(),LABEL_X,nameBox.getY()-1,new int[0]);
-            ShopSurface.paintAdminMasthead(g,font,Component.translatable("qshop.gui.edit_tab"),band,new int[0]);
-        }else{
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.edit_tab"),
-                tx(ShopLayoutDebug.TabWidget.TITLE, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.TITLE, top + 8), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+formWidth()-6,"heading");
-
-        }
+                tx(ShopLayoutDebug.TabWidget.TITLE,left+LABEL_X),ty(ShopLayoutDebug.TabWidget.TITLE,top+8),0xFFFFFF,left+formWidth()-6,"heading");
 
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_name"),
                 tx(ShopLayoutDebug.TabWidget.NAME_ROW, left + LABEL_X),

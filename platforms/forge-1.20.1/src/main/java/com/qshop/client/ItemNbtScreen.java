@@ -1,5 +1,6 @@
 package com.qshop.client;
 
+import com.qshop.config.QShopCommonConfig;
 import com.qshop.client.presentation.ShopUi;
 
 import com.qshop.client.NbtTreeModel.NbtType;
@@ -44,9 +45,9 @@ public class ItemNbtScreen extends QShopScreen {
     private static final int TREE_REL_X = 8;
     private static final int TREE_REL_Y = 56;
     private static final int TREE_W = 316;
-    private int treeWidth(){return ShopSurface.active()?350:TREE_W;}
+    private int treeWidth(){return ShopSurface.active()&&formalTree!=null?ShopAdminForm.width(formalTree):ShopSurface.active()?350:TREE_W;}
     private static final int TREE_H = 152;
-    private int treeHeight(){return ShopSurface.active()?190:TREE_H;}
+    private int treeHeight(){return ShopSurface.active()&&formalTree!=null?ShopAdminForm.height(formalTree):ShopSurface.active()?190:TREE_H;}
     private static final int ROW_H = 14;
     private static final int INDENT_PX = 12;
 
@@ -89,7 +90,117 @@ public class ItemNbtScreen extends QShopScreen {
     // ---- 主界面控件 ----
     private EditBox countBox;
     private String countValue;
-    private QButton modeToggleBtn;
+    private QButton modeToggleBtn,clearButton,saveButton,cancelButton;
+    private ShopAdminForm formal;
+    private ShopSurfaceLayout.Clip formalTree,formalStatus;
+    private int[] formalTools,formalToolbar,formalTypes;
+    private double formalScale=Double.NaN;
+    private int formalSignature;
+    private boolean libraryCount;
+    private int countCap;
+    private static final int[] FORM_SPEC={366,286,200,16,3,44,1,100};
+    private record NbtPlan(ShopAdminForm frame,ShopSurfaceLayout.Clip tree,ShopSurfaceLayout.Clip status,int[] tools,int[] toolbar,int[] types){}
+    private NbtPlan planNbt(double scale){
+        int[] rows=snbtMode?new int[0]:new int[]{16,16,16,16},gaps=snbtMode?new int[0]:new int[]{0,1,2,1};
+        var f=ShopAdminForm.fit(width,height,scale,FORM_SPEC,rows,gaps,0);if(f==null)return null;
+        var band=f.title();int control=f.controlH(),peer=f.gap();
+        int count=Math.max(1,ShopUi.textWidth(Component.translatable("qshop.gui.count_field"),"body",scale));
+        int countField=Math.max(44,ShopUi.textWidth(Component.literal("9999999"),"body",scale)+2*peer+8);
+        int mode=Math.max(ShopUi.textWidth(Component.translatable("qshop.nbt.mode_tree"),"body",scale),ShopUi.textWidth(Component.translatable("qshop.nbt.mode_snbt"),"body",scale))+2*peer;
+        int[] tools=ShopUi.anchoredRow(band.x0(),band.y0(),ShopAdminForm.width(band),control,peer,
+            new int[]{28,16,count,countField,mode},new int[]{28,16,count,countField,mode},
+            new int[]{ShopAdminForm.width(band),16,count,countField,mode},new int[]{1,0,0,0,0},new int[]{0,16,0,0,0});
+        if(tools==null||tools.length!=20)return null;
+        int[] tb=new int[0],types=new int[0];
+        if(!snbtMode){
+            String[] keys={"edit","add","copy","cut","paste","delete","expand","collapse"};
+            tb=new int[32];
+            for(int line=0;line<2;line++){
+                int min=1;for(int i=0;i<4;i++)min=Math.max(min,ShopUi.textWidth(Component.translatable("qshop.nbt.btn_"+keys[line*4+i]),"body",scale)+2*peer);
+                var r=f.row(line);int[] group=ShopUi.fillPeers(r.x0(),r.y0(),ShopAdminForm.width(r),ShopAdminForm.height(r),4,peer,min);
+                if(group==null||group.length!=16)return null;System.arraycopy(group,0,tb,line*16,16);
+            }
+            var values=NbtType.values();types=new int[values.length*4];int min=1;
+            for(var type:values)min=Math.max(min,ShopUi.textWidth(Component.literal(type.badge()),"body",scale)+2*peer);
+            int first=(values.length+1)/2;
+            for(int line=0;line<2;line++){
+                int n=line==0?first:values.length-first;if(n==0)continue;
+                var r=f.row(line+2);int[] group=ShopUi.fillPeers(r.x0(),r.y0(),ShopAdminForm.width(r),ShopAdminForm.height(r),n,peer,min);
+                if(group==null||group.length!=n*4)return null;System.arraycopy(group,0,types,line*first*4,n*4);
+            }
+        }
+        var body=f.body();int top=snbtMode?body.y0():f.row(3).y1()+f.section();
+        int statusH=Math.max(f.bodyCap(),ShopUi.descriptionLineHeight(scale));
+        var status=ShopSurfaceLayout.Clip.box(body.x0(),body.y1()-statusH,ShopAdminForm.width(body),statusH);
+        int h=status.y0()-peer-top;if(h<Math.max(56,3*(f.bodyCap()+peer)))return null;
+        var tree=ShopSurfaceLayout.Clip.box(body.x0(),top,ShopAdminForm.width(body),h);
+        return new NbtPlan(f,tree,status,tools,tb,types);
+    }
+    private void commitNbt(NbtPlan p,double scale){
+        formal=p.frame();formalTree=p.tree();formalStatus=p.status();formalTools=p.tools();formalToolbar=p.toolbar();formalTypes=p.types();
+        formalScale=scale;formalSignature=ShopAdminForm.signature();
+    }
+    private void prepareNbt(){
+        if(!ShopSurface.active())return;
+        double scale=QShopScreenInput.renderScale();var plan=planNbt(scale);
+        if(plan==null){
+            double fitted=ShopUi.nearestFittingScale(scale,QShopScreenInput.scaleBounds().maximum(),candidate->planNbt(candidate)!=null);
+            if(Double.isFinite(fitted)){QShopCommonConfig.setGuiScale(fitted);scale=QShopScreenInput.renderScale();plan=planNbt(scale);}
+        }
+        if(plan==null){formal=null;formalTree=null;ShopUi.rejectWorkspace(this);}
+        else commitNbt(plan,scale);
+    }
+    private int treeX(){return ShopSurface.active()&&formalTree!=null?formalTree.x0():left+TREE_REL_X;}
+    private int treeY(){return ShopSurface.active()&&formalTree!=null?formalTree.y0():top+TREE_REL_Y;}
+    private int rowH(){return ShopSurface.active()&&formal!=null?Math.max(ROW_H,formal.bodyCap()+formal.gap()):ROW_H;}
+    private int indent(){return ShopSurface.active()&&formal!=null?Math.max(INDENT_PX,formal.bodyCap()+2*formal.gap()):INDENT_PX;}
+    private int disclose(){return ShopSurface.active()&&formal!=null?Math.max(9,formal.bodyCap()+formal.gap()):9;}
+    private ShopSurfaceLayout.Clip typeRect(int i){
+        if(ShopSurface.active()&&formalTypes!=null&&formalTypes.length>=4*(i+1))return ShopViewport.rect(formalTypes,4*i);
+        int x=left+TYPE_BAR_REL_X+i*(typeChipWidth()+typeChipGap());
+        return ShopSurfaceLayout.Clip.box(x,top+TYPE_BAR_REL_Y,typeChipWidth(),TYPE_CHIP_H);
+    }
+    private ShopSurfaceLayout.Clip nbtRail(){
+        var lane=formal.scrollLane();return ShopSurfaceLayout.Clip.box(lane.x0(),treeY(),ShopAdminForm.width(lane),treeHeight());
+    }
+    private void bindNbt(){
+        ShopAdminForm.place(countBox,ShopViewport.rect(formalTools,12));ShopAdminForm.place(modeToggleBtn,ShopViewport.rect(formalTools,16));
+        if(snbtMode&&snbtBox!=null)ShopAdminForm.place(snbtBox,formalTree);
+        else if(editBtn!=null){QButton[] controls={editBtn,addBtn,copyBtn,cutBtn,pasteBtn,deleteBtn,expandAllBtn,collapseAllBtn};
+            for(int i=0;i<controls.length;i++)ShopAdminForm.place(controls[i],ShopViewport.rect(formalToolbar,4*i));}
+        ShopAdminForm.place(clearButton,formal.action(0));ShopAdminForm.place(saveButton,formal.action(1));ShopAdminForm.place(cancelButton,formal.action(2));clampScroll();
+    }
+    @Override protected int[] qshopGlassRects(){return ShopSurface.active()&&formal!=null?ShopAdminForm.pack(formal.frame()):super.qshopGlassRects();}
+    @Override protected void resolveContentGeometry(double scale){
+        if(!ShopSurface.active()||formal==null||modalOpen||draggingScrollbar)return;
+        boolean changed=formalSignature!=ShopAdminForm.signature();if(scale==formalScale&&!changed)return;
+        var plan=planNbt(scale);
+        if(plan==null&&changed){double fitted=ShopUi.nearestFittingScale(scale,QShopScreenInput.scaleBounds().maximum(),candidate->planNbt(candidate)!=null);
+            if(Double.isFinite(fitted)){QShopCommonConfig.setGuiScale(fitted);scale=QShopScreenInput.renderScale();plan=planNbt(scale);}}
+        if(plan==null){QShopCommonConfig.setGuiScale(formalScale);return;}
+        int oldCap=countCap;commitNbt(plan,scale);
+        if(libraryCount&&oldCap!=formal.bodyCap()){
+            var old=countBox;boolean focused=old.isFocused();String draft=old.getValue(),highlight=old.getHighlighted();int cursor=Math.min(old.getCursorPosition(),draft.length());
+            countBox=createCountBox(draft);removeWidget(old);addRenderableWidget(countBox);countBox.setCursorPosition(cursor);
+            int anchor=cursor;
+            if(!highlight.isEmpty()&&cursor>=highlight.length()&&draft.regionMatches(cursor-highlight.length(),highlight,0,highlight.length()))anchor=cursor-highlight.length();
+            else if(!highlight.isEmpty()&&cursor+highlight.length()<=draft.length()&&draft.regionMatches(cursor,highlight,0,highlight.length()))anchor=cursor+highlight.length();
+            countBox.setHighlightPos(anchor);
+            if(focused){setFocused(countBox);countBox.setFocused(true);}
+        }
+        bindNbt();
+    }
+    private EditBox createCountBox(String value){
+        EditBox field=null;libraryCount=false;
+        if(ShopSurface.active()&&formal!=null){
+            var r=ShopViewport.rect(formalTools,12);countCap=formal.bodyCap();
+            field=ShopUi.inputField(font,r.x0(),r.y0(),ShopAdminForm.width(r),ShopAdminForm.height(r),Component.translatable("qshop.gui.count_field"),countCap);
+            libraryCount=field!=null;
+        }
+        if(field==null){field=new EditBox(font,left+190,top+7,44,12,Component.literal(""));field.setBordered(false);}
+        field.setMaxLength(7);field.setFilter(v->v.matches("[0-9]{0,7}"));field.setValue(value==null?"1":value);field.setResponder(v->countValue=v);
+        return field;
+    }
     private QButton editBtn;
     private QButton addBtn;
     private QButton copyBtn;
@@ -138,6 +249,7 @@ public class ItemNbtScreen extends QShopScreen {
 
     @Override
     protected void init() {
+        ShopUi.retryWorkspace(this);formal=null;formalTree=null;formalScale=Double.NaN;
         ShopLayoutDebug.beginScreen(ShopLayoutDebug.DebugScreen.ITEM_NBT);
         this.left = (this.width - nbtWidth()) / 2;
         this.top = (this.height - nbtHeight()) / 2;
@@ -145,6 +257,8 @@ public class ItemNbtScreen extends QShopScreen {
     }
 
     private void rebuildLayout() {
+        prepareNbt();
+        left=(width-nbtWidth())/2;top=(height-nbtHeight())/2;
         if (countBox != null) {
             countValue = countBox.getValue();
         }
@@ -159,12 +273,7 @@ public class ItemNbtScreen extends QShopScreen {
         modalCancelBtn = null;
 
         // 顶部数量输入框 & 树形/SNBT 模式切换
-        countBox = new EditBox(this.font, left + 190, top + 7, 44, 12, Component.literal(""));
-        countBox.setMaxLength(7);
-        countBox.setFilter(s -> s.matches("\\d{0,7}"));
-        countBox.setValue(countValue == null ? "1" : countValue);
-        countBox.setResponder(s -> countValue = s);
-        countBox.setBordered(false);
+        countBox=createCountBox(countValue);
         addRenderableWidget(countBox);
 
         modeToggleBtn = new QButton(left+(ShopSurface.active()?nbtWidth()-8-82:242), top + 5, 82, 14,
@@ -211,13 +320,14 @@ public class ItemNbtScreen extends QShopScreen {
         }
 
         // 底部保存 / 取消 / 清空
-        addRenderableWidget(new QButton(left+8,top+(ShopSurface.active()?nbtHeight()-23:225),ShopSurface.active()?(nbtWidth()-28)/3:68,16,
+        clearButton=addRenderableWidget(new QButton(left+8,top+(ShopSurface.active()?nbtHeight()-23:225),ShopSurface.active()?(nbtWidth()-28)/3:68,16,
                 Component.translatable("qshop.nbt.btn_clear"), b -> clearAllNbt()));
-        addRenderableWidget(new QButton(left+(ShopSurface.active()?14+(nbtWidth()-28)/3:104),top+(ShopSurface.active()?nbtHeight()-23:225),ShopSurface.active()?(nbtWidth()-28)/3:108,16,
+        saveButton=addRenderableWidget(new QButton(left+(ShopSurface.active()?14+(nbtWidth()-28)/3:104),top+(ShopSurface.active()?nbtHeight()-23:225),ShopSurface.active()?(nbtWidth()-28)/3:108,16,
                 Component.translatable("qshop.gui.save"), b -> save()));
-        addRenderableWidget(new QButton(left+(ShopSurface.active()?20+2*((nbtWidth()-28)/3):216),top+(ShopSurface.active()?nbtHeight()-23:225),ShopSurface.active()?(nbtWidth()-28)/3:108,16,
+        cancelButton=addRenderableWidget(new QButton(left+(ShopSurface.active()?20+2*((nbtWidth()-28)/3):216),top+(ShopSurface.active()?nbtHeight()-23:225),ShopSurface.active()?(nbtWidth()-28)/3:108,16,
                 Component.translatable("qshop.gui.cancel"), b -> back()));
 
+        if(formal!=null&&ShopSurface.active())bindNbt();
         if (modalOpen) {
             buildModalWidgets();
         }
@@ -562,8 +672,8 @@ public class ItemNbtScreen extends QShopScreen {
     }
 
     private int maxTreeScroll() {
-        int contentH = model.visibleNodes().size() * ROW_H + 4;
-        return Math.max(0, contentH - (treeHeight() - 2));
+        int contentH=model.visibleNodes().size()*rowH()+(ShopSurface.active()?0:4);
+        return Math.max(0,contentH-(treeHeight()-(ShopSurface.active()?0:2)));
     }
 
     private void clampScroll() {
@@ -578,9 +688,9 @@ public class ItemNbtScreen extends QShopScreen {
         if (idx < 0) {
             return;
         }
-        int itemTop = idx * ROW_H;
-        int itemBottom = itemTop + ROW_H;
-        int viewH = treeHeight() - 4;
+        int itemTop = idx * rowH();
+        int itemBottom = itemTop + rowH();
+        int viewH=treeHeight()-(ShopSurface.active()?0:4);
         if (itemTop < treeScroll) {
             treeScroll = itemTop;
         } else if (itemBottom > treeScroll + viewH) {
@@ -638,15 +748,15 @@ public class ItemNbtScreen extends QShopScreen {
     }
 
     private int scrollbarX() {
-        return left + TREE_REL_X + treeWidth() - 6;
+        return ShopSurface.active()&&formal!=null?nbtRail().x0():treeX()+treeWidth()-6;
     }
 
     private int scrollbarY() {
-        return top + TREE_REL_Y + 2;
+        return ShopSurface.active()&&formal!=null?treeY():treeY()+2;
     }
 
     private int scrollbarH() {
-        return treeHeight() - 4;
+        return ShopSurface.active()&&formal!=null?treeHeight():treeHeight()-4;
     }
 
     @Override
@@ -671,45 +781,35 @@ public class ItemNbtScreen extends QShopScreen {
         if (!snbtMode && button == 0) {
             // 12 种 NBT 数据类型快捷栏点击
             NbtType[] types = NbtType.values();
-            int barX = left + TYPE_BAR_REL_X;
-            int barY = top + TYPE_BAR_REL_Y;
-            if (mouseY >= barY && mouseY < barY + TYPE_CHIP_H) {
-                for (int i = 0; i < types.length; i++) {
-                    int cx = barX + i * (typeChipWidth() + typeChipGap());
-                    if (mouseX >= cx && mouseX < cx + typeChipWidth()) {
-                        Node target = model.resolveAddTarget(selectedNode);
-                        if (target.canAcceptChildType(types[i])) {
-                            QShopSoundEffects.playButtonClick();
-                            openAddModal(types[i]);
-                        }
-                        return true;
-                    }
+            for(int i=0;i<types.length;i++){
+                if(ShopSurfaceLayout.contains(typeRect(i),mouseX,mouseY)){
+                    Node target=model.resolveAddTarget(selectedNode);
+                    if(target.canAcceptChildType(types[i])){QShopSoundEffects.playButtonClick();openAddModal(types[i]);}
+                    return true;
                 }
             }
 
             // 滚动条拖动/点击
-            int treeX = left + TREE_REL_X;
-            int treeY = top + TREE_REL_Y;
-            if (isTreeScrollbarVisible()
-                    && mouseX >= scrollbarX() - 2 && mouseX <= treeX + treeWidth()
-                    && mouseY >= scrollbarY() && mouseY <= scrollbarY() + scrollbarH()) {
+            int treeX=treeX();
+            int treeY=treeY();
+            if (isTreeScrollbarVisible()&&(ShopSurface.active()&&formal!=null?ShopSurfaceLayout.contains(nbtRail(),mouseX,mouseY):
+                    mouseX>=scrollbarX()-2&&mouseX<=treeX+treeWidth()&&mouseY>=scrollbarY()&&mouseY<=scrollbarY()+scrollbarH())) {
                 draggingScrollbar = true;
                 updateScrollFromMouse(mouseY);
                 return true;
             }
 
             // 树形节点区点击(展开/收起按钮 + 选中 + 双击编辑/折叠)
-            int contentRight = isTreeScrollbarVisible() ? scrollbarX() - 2 : treeX + treeWidth() - 2;
-            if (mouseX >= treeX + 1 && mouseX <= contentRight
-                    && mouseY >= treeY + 1 && mouseY <= treeY + treeHeight() - 1) {
+            int contentRight=ShopSurface.active()&&formal!=null?treeX+treeWidth():isTreeScrollbarVisible()?scrollbarX()-2:treeX+treeWidth()-2;
+            if (mouseX >= treeX+(ShopSurface.active()?0:1)&&mouseX<contentRight&&mouseY>=treeY+(ShopSurface.active()?0:1)&&mouseY<treeY+treeHeight()-(ShopSurface.active()?0:1)) {
                 List<Node> vis = model.visibleNodes();
-                int relY = (int) Math.floor(mouseY - (treeY + 2) + treeScrollAnim);
-                int rowIdx = relY / ROW_H;
+                int relY = (int) Math.floor(mouseY-(treeY+(ShopSurface.active()?0:2))+treeScrollAnim);
+                int rowIdx = relY / rowH();
                 if (rowIdx >= 0 && rowIdx < vis.size()) {
                     Node clicked = vis.get(rowIdx);
-                    int indentX = treeX + 4 + clicked.depth() * INDENT_PX;
+                    int indentX = treeX + 4 + clicked.depth() * indent();
                     // 点击展开/收起方块 [-] / [+]
-                    if (clicked.isContainer() && mouseX >= indentX - 1 && mouseX <= indentX + 10) {
+                    if (clicked.isContainer() && mouseX>=indentX-1&&mouseX<indentX+disclose()+1) {
                         clicked.expanded = !clicked.expanded;
                         selectedNode = clicked;
                         QShopSoundEffects.playButtonClick();
@@ -820,6 +920,11 @@ public class ItemNbtScreen extends QShopScreen {
             treeScroll = 0;
             return;
         }
+        if(ShopSurface.active()&&formal!=null){
+            var r=nbtRail();int h=scrollbarH(),w=ShopAdminForm.width(r);var knob=ShopUi.scrollThumb(r.x0(),r.y0(),w,h,h,h+max,treeScroll,QShopScreenInput.renderScale());
+            if(knob!=null&&knob.length==4)treeScroll=ShopUi.scrollOffset(r.x0(),r.y0(),w,h,h,h+max,treeScroll,mouseY,knob[3]/2.0,QShopScreenInput.renderScale());
+            treeScrollAnim=treeScroll;return;
+        }
         float ratio = (float) ((mouseY - scrollbarY()) / Math.max(1, scrollbarH()));
         treeScroll = Mth.clamp(Math.round(ratio * max), 0, max);
         treeScrollAnim = treeScroll;
@@ -831,11 +936,11 @@ public class ItemNbtScreen extends QShopScreen {
             return true;
         }
         if (!snbtMode && delta != 0.0D) {
-            int treeX = left + TREE_REL_X;
-            int treeY = top + TREE_REL_Y;
+            int treeX=treeX();
+            int treeY=treeY();
             if (mouseX >= treeX && mouseX <= treeX + treeWidth()
                     && mouseY >= treeY && mouseY <= treeY + treeHeight()) {
-                int step = scrollDeltaPixels(delta, ROW_H * 2);
+                int step = scrollDeltaPixels(delta, rowH() * 2);
                 treeScroll = Mth.clamp(treeScroll - step, 0, maxTreeScroll());
                 return true;
             }
@@ -977,26 +1082,16 @@ public class ItemNbtScreen extends QShopScreen {
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         if(!ShopSurface.active())ShopTextures.panelNbt(g,left,top);
-        else{
-            if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,nbtWidth(),nbtHeight(),0);
-        }
+        else if(formal==null){if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,nbtWidth(),nbtHeight(),0);}
 
         // 顶部物品图标、名称、数量
-        if(ShopSurface.active()){
-            int countLabelX=left+158,countLabelY=top+6,countLabelW=28;
-            int[] nativeControls=ShopSurface.widgetRects(countBox,modeToggleBtn);
-            int[] controls=java.util.Arrays.copyOf(nativeControls,nativeControls.length+(stack.isEmpty()?4:8));
-            int i=nativeControls.length;
-            controls[i++]=countLabelX;controls[i++]=countLabelY;controls[i++]=countLabelW;controls[i++]=12;
-            int iconX=countLabelX-ShopUi.metric("peerGap",3,ShopSurface.localScale(g))-16,iconY=top+4;
-            if(!stack.isEmpty()){controls[i++]=iconX;controls[i++]=iconY;controls[i++]=16;controls[i]=16;}
-            var band=ShopSurface.adminMasthead(g,left,top,nbtWidth(),8,top+24,controls);
-            Component heading=Component.literal("NBT");
-            if(!stack.isEmpty())heading=heading.copy().append(" · ").append(stack.getHoverName());
-            ShopSurface.paintAdminMasthead(g,font,heading,band,controls);
-            if(!stack.isEmpty())g.renderItem(stack,iconX,iconY);
-            ShopSurface.text(g,Component.translatable("qshop.gui.count_field"),countLabelX,countLabelY,countLabelW,12,"body",false,ShopSurface.ink("muted",0xffcccccc));
-            ShopTextures.input(g,countBox.getX()-2,countBox.getY()-1,countBox.getWidth()+4,12,countBox.isFocused());
+        if(ShopSurface.active()&&formal!=null){
+            int[] controls=java.util.Arrays.copyOfRange(formalTools,4,20);
+            Component heading=Component.literal("NBT");if(!stack.isEmpty())heading=heading.copy().append(" · ").append(stack.getHoverName());
+            formal.header(this,g,font,heading,controls);
+            var icon=ShopViewport.rect(formalTools,4);if(!stack.isEmpty())g.renderItem(stack,icon.x0(),icon.y0());
+            ShopAdminForm.label(g,Component.translatable("qshop.gui.count_field"),ShopViewport.rect(formalTools,8),"body",ShopSurface.ink("muted",0xffcccccc));
+            if(!libraryCount)ShopAdminForm.face(g,countBox);
         }else{
         if (!stack.isEmpty()) {
             g.renderItem(stack, left + 8, top + 4);
@@ -1010,7 +1105,8 @@ public class ItemNbtScreen extends QShopScreen {
 
         List<Component> hoverTip = null;
         if (snbtMode) {
-            ShopTextures.input(g, left+8,top+24,ShopSurface.active()?nbtWidth()-16:316,ShopSurface.active()?222:184, snbtBox != null && snbtBox.isFocused());
+            if(ShopSurface.active()&&formalTree!=null)ShopSurface.surface(g,"input",formalTree.x0(),formalTree.y0(),treeWidth(),treeHeight(),snbtBox!=null&&snbtBox.isFocused()?ShopUi.FOCUSED:0);
+            else ShopTextures.input(g,left+8,top+24,ShopSurface.active()?nbtWidth()-16:316,ShopSurface.active()?222:184,snbtBox!=null&&snbtBox.isFocused());
         } else {
             hoverTip = renderTypeQuickBar(g, mouseX, mouseY);
             List<Component> treeTip = renderNbtTree(g, mouseX, mouseY);
@@ -1056,14 +1152,13 @@ public class ItemNbtScreen extends QShopScreen {
 
         for (int i = 0; i < types.length; i++) {
             NbtType t = types[i];
-            int cx = barX + i * (typeChipWidth() + typeChipGap());
+            var chip=typeRect(i);int cx=chip.x0(),cy=chip.y0(),cw=ShopAdminForm.width(chip),ch=ShopAdminForm.height(chip);
             boolean allowed = locked == null || t == locked;
-            boolean hovered = !modalOpen && mouseX >= cx && mouseX < cx + typeChipWidth()
-                    && mouseY >= barY && mouseY < barY + TYPE_CHIP_H;
+            boolean hovered=!modalOpen&&ShopSurfaceLayout.contains(chip,mouseX,mouseY);
 
             int bg = allowed ? (hovered ? 0xFF343B4A : 0xFF222630) : 0xFF1A1C22;
             int border = allowed ? (hovered ? (0xFF000000 | t.color()) : 0xFF3E4554) : 0xFF2A2D36;
-            if (!ShopSurface.surface(g,"button",cx,barY,typeChipWidth(),TYPE_CHIP_H,ShopSurface.state(hovered,false,!allowed))) {
+            if (!ShopSurface.surface(g,"button",cx,cy,cw,ch,ShopSurface.state(hovered,false,!allowed))) {
                 g.fill(cx, barY, cx + typeChipWidth(), barY + TYPE_CHIP_H, border);
                 g.fill(cx + 1, barY + 1, cx + typeChipWidth() - 1, barY + TYPE_CHIP_H - 1, bg);
                 // 顶部 1px 类型特征色条
@@ -1073,8 +1168,8 @@ public class ItemNbtScreen extends QShopScreen {
 
             float scale = 0.72f;
             int tw = Math.round(this.font.width(t.badge()) * scale);
-            drawScaledText(g, t.badge(), cx + (typeChipWidth() - tw) / 2, barY + 4, scale,
-                    allowed ? t.color() : 0x666B75);
+            if(!ShopSurface.active()||!ShopSurface.text(g,Component.literal(t.badge()),cx,cy,cw,ch,"body",true,allowed?0xff000000|t.color():ShopSurface.ink("muted",0xffcccccc)))
+                drawScaledText(g,t.badge(),cx+(typeChipWidth()-tw)/2,barY+4,scale,allowed?t.color():0x666B75);
 
             if (hovered) {
                 tip = new ArrayList<>();
@@ -1092,8 +1187,8 @@ public class ItemNbtScreen extends QShopScreen {
     }
 
     private List<Component> renderNbtTree(GuiGraphics g, int mouseX, int mouseY) {
-        int treeX = left + TREE_REL_X;
-        int treeY = top + TREE_REL_Y;
+        int treeX=treeX();
+        int treeY=treeY();
         // 深色凹槽外框
         if (!ShopSurface.active()) {
             g.fill(treeX, treeY, treeX + treeWidth(), treeY + treeHeight(), 0xFF000000);
@@ -1107,50 +1202,52 @@ public class ItemNbtScreen extends QShopScreen {
 
         List<Node> vis = model.visibleNodes();
         boolean hasBar = isTreeScrollbarVisible();
-        int innerW = hasBar ? treeWidth() - 8 : treeWidth() - 2;
+        int innerW=ShopSurface.active()&&formal!=null?treeWidth():hasBar?treeWidth()-8:treeWidth()-2;
+        int rowX=treeX+(ShopSurface.active()&&formal!=null?0:1),originY=treeY+(ShopSurface.active()&&formal!=null?0:2);
+        int clipY=treeY+(ShopSurface.active()&&formal!=null?0:1),clipH=treeHeight()-(ShopSurface.active()&&formal!=null?0:2);
         List<Component> hoverTip = null;
 
-        ShopTextures.enableScissor(g, treeX + 1, treeY + 1, innerW, treeHeight() - 2);
+        ShopTextures.enableScissor(g,rowX,clipY,innerW,clipH);
         for (int i = 0; i < vis.size(); i++) {
             Node node = vis.get(i);
-            int rowY = Math.round(treeY + 2 + i * ROW_H - treeScrollAnim);
-            if (rowY + ROW_H <= treeY + 1 || rowY >= treeY + treeHeight() - 1) {
+            int rowY = Math.round(originY+i*rowH()-treeScrollAnim);
+            if (rowY+rowH()<=clipY||rowY>=clipY+clipH) {
                 continue;
             }
             boolean isSel = node == selectedNode;
             boolean isHover = !modalOpen
-                    && mouseX >= treeX + 1 && mouseX < treeX + 1 + innerW
-                    && mouseY >= Math.max(treeY + 1, rowY) && mouseY < Math.min(treeY + treeHeight() - 1, rowY + ROW_H);
+                    && mouseX>=rowX&&mouseX<rowX+innerW
+                    && mouseY >= Math.max(clipY,rowY) && mouseY < Math.min(clipY+clipH,rowY+rowH());
 
-            if (ShopSurface.active() && isSel) {
-                ShopSurface.surface(g,"selection",treeX+1,rowY,innerW,ROW_H,0);
+            if(ShopSurface.active()){
+                ShopSurface.surface(g,"listRow",rowX,rowY,innerW,rowH(),ShopSurface.state(isHover,isSel,false)|(i%2==1?ShopUi.ROW_ALTERNATE:0));
             } else if (isSel) {
-                g.fill(treeX + 1, rowY, treeX + 1 + innerW, rowY + ROW_H, 0x663A6EA5);
-                g.fill(treeX + 1, rowY, treeX + 3, rowY + ROW_H, 0xFFFFD54F);
+                g.fill(treeX + 1, rowY, treeX + 1 + innerW, rowY + rowH(), 0x663A6EA5);
+                g.fill(treeX + 1, rowY, treeX + 3, rowY + rowH(), 0xFFFFD54F);
             } else if (isHover) {
-                g.fill(treeX + 1, rowY, treeX + 1 + innerW, rowY + ROW_H, 0x24FFFFFF);
+                g.fill(treeX + 1, rowY, treeX + 1 + innerW, rowY + rowH(), 0x24FFFFFF);
             }
 
             // 层级缩进参考线
             int depth = node.depth();
             for (int d = 1; d <= depth; d++) {
-                int gx = treeX + 4 + (d - 1) * INDENT_PX + 4;
-                if (!ShopSurface.surface(g,"divider_v",gx,rowY,1,ROW_H,0))
-                    g.fill(gx, rowY, gx + 1, rowY + ROW_H, 0xFF2B3140);
+                int gx = treeX + 4 + (d - 1) * indent() + 4;
+                if (!ShopSurface.surface(g,"divider_v",gx,rowY,1,rowH(),0))
+                    g.fill(gx, rowY, gx + 1, rowY + rowH(), 0xFF2B3140);
             }
-            int cursorX = treeX + 4 + depth * INDENT_PX;
+            int cursorX = treeX + 4 + depth * indent();
             if (depth > 0) {
-                int px = treeX + 4 + (depth - 1) * INDENT_PX + 4;
-                if (!ShopSurface.surface(g,"divider_h",px,rowY+ROW_H/2,Math.max(1,cursorX-px),1,0))
-                    g.fill(px, rowY + ROW_H / 2, cursorX, rowY + ROW_H / 2 + 1, 0xFF2B3140);
+                int px = treeX + 4 + (depth - 1) * indent() + 4;
+                if (!ShopSurface.surface(g,"divider_h",px,rowY+rowH()/2,Math.max(1,cursorX-px),1,0))
+                    g.fill(px, rowY + rowH() / 2, cursorX, rowY + rowH() / 2 + 1, 0xFF2B3140);
             }
 
             // 容器展开/收起按钮 [-] / [+]
             if (node.isContainer()) {
                 int bx = cursorX;
-                int by = rowY + 2;
-                boolean toggleHover = isHover && mouseX >= bx - 1 && mouseX <= bx + 10;
-                if (!ShopSurface.surface(g,"button",bx,by,9,9,ShopSurface.state(toggleHover,false,false))) {
+                int by=rowY+Math.max(0,(rowH()-disclose())/2),d=disclose();
+                boolean toggleHover=isHover&&mouseX>=bx-1&&mouseX<bx+d+1;
+                if (!ShopSurface.surface(g,"button",bx,by,d,d,ShopSurface.state(toggleHover,false,false))) {
                     g.fill(bx, by, bx + 9, by + 9, toggleHover ? 0xFFFFD54F : 0xFF566074);
                     g.fill(bx + 1, by + 1, bx + 8, by + 8, 0xFF1F2430);
                     // 横杠 '-'
@@ -1160,13 +1257,13 @@ public class ItemNbtScreen extends QShopScreen {
                         g.fill(bx + 4, by + 2, bx + 5, by + 7, 0xFFE6ECF5);
                     }
                 }
-                if(ShopSurface.active())ShopSurface.text(g,Component.literal(node.expanded?"−":"+"),bx,by,9,9,
+                if(ShopSurface.active())ShopSurface.text(g,Component.literal(node.expanded?"-":"+"),bx,by,d,d,
                         "body",true,ShopSurface.ink("text",0xffffffff));
             }
-            cursorX += 11;
+            cursorX+=ShopSurface.active()?disclose()+formal.gap():11;
 
             // 类型彩色徽章 pill
-            int pillW = 18;
+            int pillW=ShopSurface.active()?Math.max(18,ShopUi.textWidth(Component.literal(node.type.badge()),"body",QShopScreenInput.renderScale())+formal.gap()):18;
             int pillY = rowY + 2;
             int tColor = node.type.color();
             if (!ShopSurface.active()) {
@@ -1175,11 +1272,19 @@ public class ItemNbtScreen extends QShopScreen {
             }
             float bScale = 0.68f;
             int bw = Math.round(this.font.width(node.type.badge()) * bScale);
-            drawScaledText(g, node.type.badge(), cursorX + (pillW - bw) / 2, pillY + 2, bScale, tColor);
+            if(!ShopSurface.active()||!ShopSurface.text(g,Component.literal(node.type.badge()),cursorX,rowY,pillW,rowH(),"body",true,0xff000000|tColor))
+                drawScaledText(g,node.type.badge(),cursorX+(pillW-bw)/2,pillY+2,bScale,tColor);
             cursorX += pillW + 4;
 
             // 节点名称与值文本
             int availW = Math.max(20, (treeX + innerW - 3) - cursorX);
+            if(ShopSurface.active()){
+                Component line;
+                if(node.isRoot())line=Component.translatable("qshop.nbt.root_label").withStyle(v->v.withColor(0xFFD54F)).append(Component.literal(" {"+node.children.size()+"}"));
+                else if(node.isContainer())line=Component.literal(node.isListElement()?"["+node.listIndex()+"]":node.key).append(node.type==NbtType.COMPOUND?" {"+node.children.size()+"}":" ["+node.children.size()+"]");
+                else line=Component.literal(node.isListElement()?"["+node.listIndex()+"]: ":node.key+": ").append(Component.literal(NbtType.formatDisplayValue(node.value)).withStyle(v->v.withColor(tColor)));
+                ShopSurface.text(g,line,cursorX,rowY,Math.max(1,treeX+treeWidth()-cursorX),rowH(),"body",false,ShopSurface.ink("text",0xffffffff));
+            }else
             if (node.isRoot()) {
                 String label = Component.translatable("qshop.nbt.root_label").getString();
                 String countTxt = " {" + node.children.size() + "}";
@@ -1220,13 +1325,16 @@ public class ItemNbtScreen extends QShopScreen {
         ShopTextures.disableScissor(g);
 
         // 右侧滚动条
-        if (hasBar) {
+        if(hasBar&&ShopSurface.active()&&formal!=null){
+            var r=nbtRail();int h=scrollbarH(),w=ShopAdminForm.width(r);var knob=ShopUi.scrollThumb(r.x0(),r.y0(),w,h,h,h+maxTreeScroll(),Math.round(treeScrollAnim),QShopScreenInput.renderScale());
+            if(knob!=null&&knob.length==4){ShopSurface.surface(g,"track",r.x0(),r.y0(),w,h,0);ShopSurface.surface(g,"thumb",knob[0],knob[1],knob[2],knob[3],draggingScrollbar?ShopUi.PRESSED:0);}
+        }else if (hasBar) {
             int sbX = scrollbarX();
             int sbY = scrollbarY();
             int sbH = scrollbarH();
             if(!ShopSurface.surface(g,"track",sbX,sbY,4,sbH,0)) g.fill(sbX, sbY, sbX + 4, sbY + sbH, 0xFF232733);
             int max = maxTreeScroll();
-            int totalH = vis.size() * ROW_H + 4;
+            int totalH = vis.size() * rowH() + 4;
             int knobH = Math.max(16, Math.round(sbH * ((float) (treeHeight() - 2) / Math.max(1, totalH))));
             int knobY = sbY + Math.round((sbH - knobH) * (treeScrollAnim / Math.max(1, max)));
             if(!ShopSurface.surface(g,"thumb",sbX,knobY,4,knobH,draggingScrollbar?com.qshop.client.presentation.ShopUi.PRESSED:0)) g.fill(sbX, knobY, sbX + 4, knobY + knobH, draggingScrollbar ? 0xFFFFD54F : 0xFF6B768C);
@@ -1260,6 +1368,13 @@ public class ItemNbtScreen extends QShopScreen {
     }
 
     private void renderStatusBar(GuiGraphics g) {
+        if(ShopSurface.active()&&formalStatus!=null){
+            Component line;
+            if(statusFeedback!=null&&System.currentTimeMillis()<statusFeedbackExpireMs){line=statusFeedback;ShopAdminForm.label(g,line,formalStatus,"description",0xff000000|statusFeedbackColor);return;}
+            if(snbtMode)line=Component.translatable("qshop.nbt.snbt_hint");
+            else line=Component.literal(selectedNode==null?"root":selectedNode.pathString()).append(" ("+(selectedNode==null?"":Component.translatable(selectedNode.type.langKey()).getString())+") · ").append(Component.translatable("qshop.nbt.shortcut_hint"));
+            ShopAdminForm.label(g,line,formalStatus,"description",ShopSurface.ink("description",0xffcccccc));return;
+        }
         int y=top+(ShopSurface.active()?nbtHeight()-36:212);
         if(ShopSurface.active() && snbtMode && !(statusFeedback != null && System.currentTimeMillis()<statusFeedbackExpireMs)) {
             if(ShopSurface.text(g,Component.translatable("qshop.nbt.snbt_hint"),left+10,y,nbtWidth()-20,11,

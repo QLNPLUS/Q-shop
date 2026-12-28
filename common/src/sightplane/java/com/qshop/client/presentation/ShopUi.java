@@ -48,7 +48,7 @@ public final class ShopUi {
         try{return driver.text(g,text,x,y,w,h,role,centered,argb);}catch(Throwable e){failed(e);return false;}
     }
     public static int color(String role,int fallback){return enabled()?driver.ink(role,fallback):fallback;}
-    public static int metric(String role,int fallback){return enabled()?driver.metric(role,fallback):fallback;}
+    public static int metric(String role,int fallback){return metric(role,fallback,1);}
     /** Local-only physical target for layout, also respecting a consumer's own zoom. */
     public static int space(int physicalPixels,double localScale,int minimum){
         double scale=net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale()*localScale;
@@ -85,7 +85,8 @@ public final class ShopUi {
         try{return driver.sectionHeader(g,label,x,y,w,h,localScale,trailingRectTuples);}catch(Throwable e){failed(e);return false;}
     }
     public static int metric(String role,int fallback,double localScale){
-        return enabled()?driver.metric(role,fallback,localScale):fallback;
+        if(!enabled())return fallback;
+        try{return driver.metric(role,fallback,localScale);}catch(Throwable e){failed(e);return fallback;}
     }
     public static boolean textScaled(GuiGraphics g,Component label,int x,int y,int w,int h,String role,boolean centered,int argb,double localScale){
         if(!enabled())return false;
@@ -162,6 +163,50 @@ public final class ShopUi {
     public static int[] inspectorBaseSize(int vw,int vh,int[] spec){
         if(!enabled())return null;
         try{return driver.inspectorBaseSize(vw,vh,spec);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] projectRect(int vw,int vh,double local,double pixel,int fw,int fh,int[] logical){
+        if(!enabled())return null;
+        try{return driver.projectRect(vw,vh,local,pixel,fw,fh,logical);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] projectScreenRects(int vw,int vh,double local,int[] logical){
+        if(!enabled())return null;
+        try{return driver.screenRects(vw,vh,local,logical);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] subtractRects(int[] source,int[] covers){
+        if(!enabled())return null;
+        try{return driver.subtractRects(source,covers);}catch(Throwable e){failed(e);return null;}
+    }
+    public static double logicalCoordinate(double actual,int viewport,double local){
+        if(!enabled())return Double.NaN;
+        try{return driver.inverse(actual,viewport,local);}catch(Throwable e){failed(e);return Double.NaN;}
+    }
+    public static int[] fontRoleTokensPx(){
+        if(!enabled())return null;
+        try{return driver.fontRoleTokensPx();}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] fontRoleTokens(double localScale){
+        if(!enabled())return null;
+        try{return driver.fontRoleTokens(localScale);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int formalHeaderHeight(double localScale,int trailingControlHeightGui){
+        if(!enabled())return 0;
+        try{return driver.formalHeaderHeight(localScale,trailingControlHeightGui);}catch(Throwable e){failed(e);return 0;}
+    }
+    public static double nearestFittingScale(double requested,double maximum,java.util.function.DoublePredicate fits){
+        if(!enabled())return Double.NaN;
+        try{return driver.nearestFittingScale(requested,maximum,fits);}catch(Throwable e){failed(e);return Double.NaN;}
+    }
+    public static int[] formWorkspace(int vw,int vh,double local,int minimumBand,int[] spec,int[] rows,int[] gaps,int scroll){
+        if(!enabled())return null;
+        try{return driver.formWorkspace(vw,vh,local,minimumBand,spec,rows,gaps,scroll);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] captionRow(int[] row,int captionWidth,int gap,int minControlW){
+        if(!enabled())return null;
+        try{return driver.captionRow(row,captionWidth,gap,minControlW);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] fixedGrid(int[] body,int pitch,int minCols,int maxCols,int minRows,int maxRows){
+        if(!enabled())return null;
+        try{return driver.fixedGrid(body,pitch,minCols,maxCols,minRows,maxRows);}catch(Throwable e){failed(e);return null;}
     }
     public static int[] panelPlan(int x,int y,int w,int h,int inset,int scrollHit,int headerH,int afterHeaderGap,int footerH,int beforeFooterGap){
         if(!enabled())return null;
