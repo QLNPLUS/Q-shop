@@ -25,7 +25,8 @@ final class SightplanePresentation {
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
         fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow,headMeasureBelowStyled,headPaintBelowStyled,styledRows,styledMeasure,styledDraw,styledLine,scrollTabs,expandSearch,searchProgress,quantityGroup,readoutMeasure,readoutDraw,
-        densityCandidates,densityCandidatesGui,controlHeight,headingCap,descriptionLineHeight,panelPlan,formRows,inspectorBase,inspectorFit,inspectorDescription,inspectorAsset,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH;
+        densityCandidates,densityCandidatesGui,controlHeight,headingCap,descriptionLineHeight,panelPlan,formRows,inspectorBase,inspectorFit,inspectorDescription,inspectorAsset,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH,equalPeers;
+    private final Object peerStart,peerCenter,peerEnd;
     private final Object theme,field,vertical,horizontal,pack,paneStyle,headStyle;
     private Object font,sceneGlass,heading;
     private final Map<String,Object> glyphs=new HashMap<>();
@@ -110,6 +111,8 @@ final class SightplanePresentation {
         scrollModelCtor=ctor("UiScrollModel",i,i,i);
         scrollThumb=method("UiScrollModel","thumb",r,ax,type("UiScale"));
         scrollOffset=method("UiScrollModel","offsetAt",r,ax,type("UiScale"),double.class,double.class);
+        equalPeers=method("UiAnchor","equalPeers",r,i,i,i,i,type("UiAnchor$Align"));
+        peerStart=constant("UiAnchor$Align","START");peerCenter=constant("UiAnchor$Align","CENTER");peerEnd=constant("UiAnchor$Align","END");
         rectX=method("UiGeometry$Rect","x");rectY=method("UiGeometry$Rect","y");
         rectW=method("UiGeometry$Rect","w");rectH=method("UiGeometry$Rect","h");
         for(String[] kv:new String[][]{{"text","TEXT"},{"body","TEXT"},{"muted","MUTED_TEXT"},{"description","DESCRIPTION_TEXT"},
@@ -144,6 +147,14 @@ final class SightplanePresentation {
     int[] inspectorLines(int[] receipt,int y) throws Throwable{return (int[])inspectorLines.invoke(receipt,y);}
     private Object scrollScale(double local) throws Throwable{
         return scaleCtor.invoke(Math.max(1,Minecraft.getInstance().getWindow().getGuiScale()*local));
+    }
+    int[] equalPeers(int x,int y,int w,int h,int count,int gap,int minimum,int preferred,String align) throws Throwable{
+        Object side=switch(align==null?"START":align.toUpperCase(Locale.ROOT)){case "CENTER"->peerCenter;case "END"->peerEnd;default->peerStart;};
+        Optional<?> plan=(Optional<?>)equalPeers.invoke(rect.invoke(x,y,w,h),count,gap,minimum,preferred,side);
+        if(plan.isEmpty())return new int[0];List<?> rs=(List<?>)plan.get();
+        int[] result=new int[rs.size()*4];int at=0;
+        for(Object box:rs){result[at++]=(int)rectX.invoke(box);result[at++]=(int)rectY.invoke(box);result[at++]=(int)rectW.invoke(box);result[at++]=(int)rectH.invoke(box);}
+        return result;
     }
     int[] scrollThumb(int x,int y,int w,int h,int visible,int total,int offset,double local,boolean horizontalAxis) throws Throwable{
         var model=scrollModelCtor.invoke(visible,Math.max(visible,total),offset);

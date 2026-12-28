@@ -187,6 +187,10 @@ public final class ShopUi {
         if(!enabled())return null;
         try{return driver.inspectorLines(receipt,rowY);}catch(Throwable e){failed(e);return null;}
     }
+    public static int[] equalPeers(int x,int y,int w,int h,int count,int gap,int minimum,int preferred,String align){
+        if(!enabled())return null;
+        try{return driver.equalPeers(x,y,w,h,count,gap,minimum,preferred,align);}catch(Throwable e){failed(e);return null;}
+    }
     public static int[] scrollThumb(int x,int y,int w,int h,int visible,int total,int offset){
         return scrollThumb(x,y,w,h,visible,total,offset,1,false);
     }
