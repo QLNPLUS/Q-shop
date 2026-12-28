@@ -2,17 +2,15 @@ package com.qshop.client.presentation;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.Slot;
 
 /** Native mapped Minecraft Slot smoke; not a mock of coordinate final fields. */
 public final class ShopNativeSlotsAcceptance {
     public static void main(String[] args) throws InterruptedException {
-        SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
-        var store=new SimpleContainer(3);
-        var a=new Slot(store,0,8,8);var b=new Slot(store,1,26,8);var c=new Slot(store,2,8,26);
+        // A null storage is deliberate: this is an actual mapped Minecraft
+        // Slot field check; the coordinate adapter must never access storage.
+        // Do not bootstrap a fake game or registry on a Gradle classpath.
+        var a=new Slot(null,0,8,8);var b=new Slot(null,1,26,8);var c=new Slot(null,2,8,26);
         var list=new ArrayList<Slot>(List.of(a,b,c));
         Object token=ShopNativeSlots.capture(list); check(token!=null);
         check(ShopNativeSlots.matches(token,list));
