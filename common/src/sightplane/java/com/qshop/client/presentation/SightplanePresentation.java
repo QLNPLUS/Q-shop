@@ -25,7 +25,7 @@ final class SightplanePresentation {
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
         fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow,headMeasureBelowStyled,headPaintBelowStyled,styledRows,styledMeasure,styledDraw,styledLine,scrollTabs,expandSearch,searchProgress,quantityGroup,readoutMeasure,readoutDraw,
-        densityCandidates,panelPlan,formRows,inspectorFit,inspectorDescription,inspectorAsset,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH;
+        densityCandidates,densityCandidatesGui,controlHeight,headingCap,descriptionLineHeight,panelPlan,formRows,inspectorBase,inspectorFit,inspectorDescription,inspectorAsset,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH;
     private final Object theme,field,vertical,horizontal,pack,paneStyle,headStyle;
     private Object font,sceneGlass,heading;
     private final Map<String,Object> glyphs=new HashMap<>();
@@ -97,6 +97,10 @@ final class SightplanePresentation {
         readoutMeasure=method("UiNumericReadout","measure",Component.class,Component.class,Component.class,b,i,type("UiScale"),type("UiTypography"),t);
         readoutDraw=method("UiNumericReadout","draw",g,r,Component.class,Component.class,Component.class,b,type("UiScale"),type("UiTypography"),t);
         densityCandidates=method("UiDensity","candidateTokens");
+        densityCandidatesGui=method("UiDensity","candidateTokensProjected",double.class,b);
+        controlHeight=method("UiScale","controlHeight");headingCap=method("UiScale","headingCap");
+        descriptionLineHeight=method("UiScale","descriptionLineHeight");
+        inspectorBase=method("UiInspectorWorkspace","baseSize",i,i,int[].class);
         panelPlan=method("UiPanelContent","planRects",i,i,i,i,i,i,i,i,i,i);
         formRows=method("UiFormViewport","planRects",i,i,i,i,i,int[].class,int[].class);
         inspectorFit=method("UiInspectorWorkspace","fit",i,i,double.class,i,int[].class,int[][].class);
@@ -118,6 +122,13 @@ final class SightplanePresentation {
             {"lineHeight","DESCRIPTION_LINE_HEIGHT_PX"},{"hairline","HAIRLINE_PX"},{"controlHeight","CONTROL_HEIGHT_PX"},{"controlMinHeight","CONTROL_MIN_HEIGHT_PX"}})pixels.put(kv[0],token(kv[1]));
     }
     int[][] densityCandidates() throws Throwable{return (int[][])densityCandidates.invoke();}
+    int[][] densityCandidates(double local,boolean reserve) throws Throwable{
+        return (int[][])densityCandidatesGui.invoke(Minecraft.getInstance().getWindow().getGuiScale()*local,reserve);
+    }
+    int controlHeight(double local) throws Throwable{return (int)controlHeight.invoke(scrollScale(local));}
+    int headingCap(double local) throws Throwable{return (int)headingCap.invoke(scrollScale(local));}
+    int descriptionLineHeight(double local) throws Throwable{return (int)descriptionLineHeight.invoke(scrollScale(local));}
+    int[] inspectorBaseSize(int w,int h,int[] spec) throws Throwable{return (int[])inspectorBase.invoke(w,h,spec);}
     int[] panelPlan(int x,int y,int w,int h,int inset,int hit,int headerH,int afterGap,int footerH,int beforeGap) throws Throwable{
         return (int[])panelPlan.invoke(x,y,w,h,inset,hit,headerH,afterGap,footerH,beforeGap);
     }

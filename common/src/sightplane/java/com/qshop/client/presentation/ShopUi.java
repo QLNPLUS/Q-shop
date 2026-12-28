@@ -143,6 +143,26 @@ public final class ShopUi {
         if(!enabled())return null;
         try{return driver.densityCandidates();}catch(Throwable e){failed(e);return null;}
     }
+    public static int[][] densityCandidates(double localScale,boolean reserveScroll){
+        if(!enabled())return null;
+        try{return driver.densityCandidates(localScale,reserveScroll);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int controlHeight(double localScale){
+        if(!enabled())return 16;
+        try{return driver.controlHeight(localScale);}catch(Throwable e){failed(e);return 16;}
+    }
+    public static int headingCap(double localScale){
+        if(!enabled())return 9;
+        try{return driver.headingCap(localScale);}catch(Throwable e){failed(e);return 9;}
+    }
+    public static int descriptionLineHeight(double localScale){
+        if(!enabled())return 9;
+        try{return driver.descriptionLineHeight(localScale);}catch(Throwable e){failed(e);return 9;}
+    }
+    public static int[] inspectorBaseSize(int vw,int vh,int[] spec){
+        if(!enabled())return null;
+        try{return driver.inspectorBaseSize(vw,vh,spec);}catch(Throwable e){failed(e);return null;}
+    }
     public static int[] panelPlan(int x,int y,int w,int h,int inset,int scrollHit,int headerH,int afterHeaderGap,int footerH,int beforeFooterGap){
         if(!enabled())return null;
         try{return driver.panelPlan(x,y,w,h,inset,scrollHit,headerH,afterHeaderGap,footerH,beforeFooterGap);}catch(Throwable e){failed(e);return null;}
