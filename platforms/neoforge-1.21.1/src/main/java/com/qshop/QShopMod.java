@@ -36,8 +36,6 @@ public class QShopMod {
         QShopNetwork.register(modEventBus);
         SOUND_EVENTS.register(modEventBus);
         modContainer.registerConfig(ModConfig.Type.COMMON, QShopCommonConfig.SPEC, "qshop-common.toml");
-        modContainer.registerConfig(ModConfig.Type.CLIENT, com.qshop.config.ShopClientUiConfig.SPEC, "qshop-client.toml");
-        if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT) com.qshop.client.presentation.UiPlatform.register(modContainer);
         // FTB Quests 可选集成:未安装时静默跳过(内部有 NoClassDefFoundError 保护)
         QShopFtb.register();
     }

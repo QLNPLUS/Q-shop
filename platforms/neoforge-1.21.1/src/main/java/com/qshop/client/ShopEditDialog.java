@@ -1119,11 +1119,9 @@ public class ShopEditDialog extends QShopScreen {
             String titleName = (type == ShopEntryType.COMMAND && displayItem.isEmpty() && rewardItems.isEmpty())
                     ? typeComp.getString()
                     : topIcon.getHoverName().getString();
-            if(!ShopSurface.plain(g,topIcon.getHoverName(),left+32,top+2,130,16,"heading",false,ShopSurface.ink("text",0xffffffff)))
-                g.drawString(this.font, QText.clip(titleName, this.font, 130), left + 32, top + 6, 0xFFFFFF);
+            g.drawString(this.font, QText.clip(titleName, this.font, 130), left + 32, top + 6, 0xFFFFFF);
         }
-        if(!ShopSurface.text(g,typeComp,left+GUI_W-12-this.font.width(typeComp),top+2,this.font.width(typeComp),16,"body",true,ShopSurface.ink("accent",0xffffaa00)))
-            g.drawString(this.font, typeComp, left + GUI_W - 12 - this.font.width(typeComp), top + 6, 0xFFAA00);
+        g.drawString(this.font, typeComp, left + GUI_W - 12 - this.font.width(typeComp), top + 6, 0xFFAA00);
 
         ItemStack hoveredSlotStack = ItemStack.EMPTY;
         switch (activeTab) {
@@ -1164,44 +1162,41 @@ public class ShopEditDialog extends QShopScreen {
         ShopTextures.enableScissor(g, left + 6, viewTop, GUI_W - 16, TRADE_VIEW_H);
 
         // ---- 玩家提供 ----
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.player_give"),
-                left + LABEL_X, viewTop + payHeaderRelY - tradeScroll, 0xFFFFD54F,left+GUI_W-6,"heading");
+        g.drawString(this.font, Component.translatable("qshop.gui.player_give"),
+                left + LABEL_X, viewTop + payHeaderRelY - tradeScroll, 0xFFFFD54F);
         int payRowY = viewTop + payItemsRelY - tradeScroll;
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.item"),
-                left + LABEL_X, payRowY + 6, 0xFFFFFF,left+GUI_W-6,"body");
+        g.drawString(this.font, Component.translatable("qshop.gui.item"),
+                left + LABEL_X, payRowY + 6, 0xFFFFFF);
         ItemStack hPay = renderItemSlotRow(g, payItems, payRowY, effMouseX, effMouseY);
         if (!hPay.isEmpty()) hovered = hPay;
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.currency"),
-                left + LABEL_X, viewTop + payCurRelY - tradeScroll + 2, 0xFFFFFF,left+GUI_W-6,"body");
+        g.drawString(this.font, Component.translatable("qshop.gui.currency"),
+                left + LABEL_X, viewTop + payCurRelY - tradeScroll + 2, 0xFFFFFF);
 
         ShopTextures.divider(g, left + 10, viewTop + div1RelY - tradeScroll, contentW);
 
         // ---- 商店提供(物品 + 货币 + 指令) ----
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.shop_give"),
-                left + LABEL_X, viewTop + shopHeaderRelY - tradeScroll, 0xFF55FF55,left+GUI_W-6,"heading");
+        g.drawString(this.font, Component.translatable("qshop.gui.shop_give"),
+                left + LABEL_X, viewTop + shopHeaderRelY - tradeScroll, 0xFF55FF55);
         int rewRowY = viewTop + rewItemsRelY - tradeScroll;
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.item"),
-                left + LABEL_X, rewRowY + 6, 0xFFFFFF,left+GUI_W-6,"body");
+        g.drawString(this.font, Component.translatable("qshop.gui.item"),
+                left + LABEL_X, rewRowY + 6, 0xFFFFFF);
         ItemStack hRew = renderItemSlotRow(g, rewardItems, rewRowY, effMouseX, effMouseY);
         if (!hRew.isEmpty()) hovered = hRew;
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.currency"),
-                left + LABEL_X, viewTop + rewCurRelY - tradeScroll + 2, 0xFFFFFF,left+GUI_W-6,"body");
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.commands"),
-                left + LABEL_X, viewTop + cmdHeaderRelY - tradeScroll + 2, 0xFFFFFF,left+GUI_W-6,"body");
+        g.drawString(this.font, Component.translatable("qshop.gui.currency"),
+                left + LABEL_X, viewTop + rewCurRelY - tradeScroll + 2, 0xFFFFFF);
+        g.drawString(this.font, Component.translatable("qshop.gui.commands"),
+                left + LABEL_X, viewTop + cmdHeaderRelY - tradeScroll + 2, 0xFFFFFF);
 
         ShopTextures.divider(g, left + 10, viewTop + div2RelY - tradeScroll, contentW);
 
         // ---- 格子宽度 & 操作提示 ----
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.cell_layout"),
-                left + LABEL_X, viewTop + layoutRelY - tradeScroll + 3, 0xFFFFFF,left+GUI_W-6,"body");
-        if(!ShopSurface.text(g,Component.translatable("qshop.gui.item_slot_hint"),left+LABEL_X,
-                viewTop+hintRelY-tradeScroll,contentW-4,11,"description",false,ShopSurface.ink("description",0xffcccccc))) {
+        g.drawString(this.font, Component.translatable("qshop.gui.cell_layout"),
+                left + LABEL_X, viewTop + layoutRelY - tradeScroll + 3, 0xFFFFFF);
         g.pose().pushPose();
         g.pose().translate(left + LABEL_X, viewTop + hintRelY - tradeScroll, 0);
         g.pose().scale(0.75f, 0.75f, 1.0f);
         g.drawString(this.font, Component.translatable("qshop.gui.item_slot_hint"), 0, 0, 0xFFCCCCCC);
         g.pose().popPose();
-        }
 
         // 滚动区内输入框背景与控件
         for (ScrolledWidget sw : tradeScrolledWidgets) {
@@ -1250,9 +1245,9 @@ public class ShopEditDialog extends QShopScreen {
     }
 
     private ItemStack renderDisplayTab(GuiGraphics g, int mouseX, int mouseY) {
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.title_field"), left + LABEL_X, top + 47, 0xFFFFFF,left+GUI_W-6,"body");
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.desc_field"), left + LABEL_X, top + 67, 0xFFFFFF,left+GUI_W-6,"body");
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.display_item"), left + LABEL_X, top + 89, 0xFFFFFF,left+GUI_W-6,"body");
+        g.drawString(this.font, Component.translatable("qshop.gui.title_field"), left + LABEL_X, top + 47, 0xFFFFFF);
+        g.drawString(this.font, Component.translatable("qshop.gui.desc_field"), left + LABEL_X, top + 67, 0xFFFFFF);
+        g.drawString(this.font, Component.translatable("qshop.gui.display_item"), left + LABEL_X, top + 89, 0xFFFFFF);
         if (!displayItem.isEmpty()) {
             g.renderItem(displayItem, left + CONTROL_X + 2, top + 86);
             g.renderItemDecorations(this.font, displayItem, left + CONTROL_X + 2, top + 86);
@@ -1276,9 +1271,9 @@ public class ShopEditDialog extends QShopScreen {
 
         ShopTextures.enableScissor(g, left + 6, viewTop, GUI_W - 16, TRADE_VIEW_H);
 
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.global_limit"), left + LABEL_X, baseY + 7, 0xFFFFFF,left+GUI_W-6,"body");
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.player_limit"), left + 132, baseY + 7, 0xFFFFFF,left+GUI_W-6,"body");
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.reset"), left + LABEL_X, baseY + 27, 0xFFFFFF,left+GUI_W-6,"body");
+        g.drawString(this.font, Component.translatable("qshop.gui.global_limit"), left + LABEL_X, baseY + 7, 0xFFFFFF);
+        g.drawString(this.font, Component.translatable("qshop.gui.player_limit"), left + 132, baseY + 7, 0xFFFFFF);
+        g.drawString(this.font, Component.translatable("qshop.gui.reset"), left + LABEL_X, baseY + 27, 0xFFFFFF);
         ShopTextures.divider(g, left + 10, baseY + 46, contentW);
 
         if (!dynEnabled && linkedMarketId.isBlank()) {
@@ -1286,22 +1281,22 @@ public class ShopEditDialog extends QShopScreen {
                     left + LABEL_X, baseY + 72, contentW - 4, 0.78f, 0xFFCCCCCC);
         } else {
             boolean randomMode = dynMode == DynamicPricing.CurveMode.RANDOM;
-            ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_mode"), left + LABEL_X, baseY + 75, 0xFFFFFF,left+GUI_W-6,"body");
-            ShopSurface.form(this,g,this.font,Component.translatable(randomMode ? "qshop.gui.dynamic_interval" : "qshop.gui.dynamic_scope"),
-                    left + 122, baseY + 75, 0xFFFFFF,left+GUI_W-6,"body");
-            ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_direction"), left + LABEL_X, baseY + 95, 0xFFFFFF,left+GUI_W-6,"body");
+            g.drawString(this.font, Component.translatable("qshop.gui.dynamic_mode"), left + LABEL_X, baseY + 75, 0xFFFFFF);
+            g.drawString(this.font, Component.translatable(randomMode ? "qshop.gui.dynamic_interval" : "qshop.gui.dynamic_scope"),
+                    left + 122, baseY + 75, 0xFFFFFF);
+            g.drawString(this.font, Component.translatable("qshop.gui.dynamic_direction"), left + LABEL_X, baseY + 95, 0xFFFFFF);
             if (randomMode) {
-                ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_max_swing"), left + LABEL_X, baseY + 116, 0xFFFFFF,left+GUI_W-6,"body");
-                ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_vol_unit"), left + LABEL_X, baseY + 138, 0xFFFFFF,left+GUI_W-6,"body");
-                ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_vol_impact"), left + 122, baseY + 138, 0xFFFFFF,left+GUI_W-6,"body");
-                ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_min"), left + LABEL_X, baseY + 160, 0xFFFFFF,left+GUI_W-6,"body");
-                ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_max"), left + 122, baseY + 160, 0xFFFFFF,left+GUI_W-6,"body");
+                g.drawString(this.font, Component.translatable("qshop.gui.dynamic_max_swing"), left + LABEL_X, baseY + 116, 0xFFFFFF);
+                g.drawString(this.font, Component.translatable("qshop.gui.dynamic_vol_unit"), left + LABEL_X, baseY + 138, 0xFFFFFF);
+                g.drawString(this.font, Component.translatable("qshop.gui.dynamic_vol_impact"), left + 122, baseY + 138, 0xFFFFFF);
+                g.drawString(this.font, Component.translatable("qshop.gui.dynamic_min"), left + LABEL_X, baseY + 160, 0xFFFFFF);
+                g.drawString(this.font, Component.translatable("qshop.gui.dynamic_max"), left + 122, baseY + 160, 0xFFFFFF);
             } else {
-                ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_step_vol"), left + LABEL_X, baseY + 116, 0xFFFFFF,left+GUI_W-6,"body");
-                ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_step_pct"), left + 122, baseY + 116, 0xFFFFFF,left+GUI_W-6,"body");
-                ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_min"), left + LABEL_X, baseY + 138, 0xFFFFFF,left+GUI_W-6,"body");
-                ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_max"), left + 122, baseY + 138, 0xFFFFFF,left+GUI_W-6,"body");
-                ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.dynamic_reset"), left + LABEL_X, baseY + 161, 0xFFFFFF,left+GUI_W-6,"body");
+                g.drawString(this.font, Component.translatable("qshop.gui.dynamic_step_vol"), left + LABEL_X, baseY + 116, 0xFFFFFF);
+                g.drawString(this.font, Component.translatable("qshop.gui.dynamic_step_pct"), left + 122, baseY + 116, 0xFFFFFF);
+                g.drawString(this.font, Component.translatable("qshop.gui.dynamic_min"), left + LABEL_X, baseY + 138, 0xFFFFFF);
+                g.drawString(this.font, Component.translatable("qshop.gui.dynamic_max"), left + 122, baseY + 138, 0xFFFFFF);
+                g.drawString(this.font, Component.translatable("qshop.gui.dynamic_reset"), left + LABEL_X, baseY + 161, 0xFFFFFF);
             }
 
             DynamicPricing preview = buildDynamicPricing();
@@ -1357,10 +1352,10 @@ public class ShopEditDialog extends QShopScreen {
         }
 
         // 视口内输入框背景与全部滚动控件
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.linked_market_id"), left + LABEL_X,
-                baseY + linkFieldsY + 2, 0xFFFFFF,left+GUI_W-6,"body");
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.linked_market_weight"), left + LABEL_X,
-                baseY + linkFieldsY + 22, 0xFFFFFF,left+GUI_W-6,"body");
+        g.drawString(this.font, Component.translatable("qshop.gui.linked_market_id"), left + LABEL_X,
+                baseY + linkFieldsY + 2, 0xFFFFFF);
+        g.drawString(this.font, Component.translatable("qshop.gui.linked_market_weight"), left + LABEL_X,
+                baseY + linkFieldsY + 22, 0xFFFFFF);
         for (ScrolledWidget sw : tradeScrolledWidgets) {
             AbstractWidget w = sw.widget();
             if (w instanceof EditBox b) {
@@ -1383,7 +1378,6 @@ public class ShopEditDialog extends QShopScreen {
     }
 
     private void drawScaledHint(GuiGraphics g, Component text, int x, int y, int maxPx, float scale, int color) {
-        if(ShopSurface.text(g,text,x,y,maxPx,12,"description",false,ShopSurface.ink("description",color))) return;
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
         g.pose().scale(scale, scale, 1.0f);
@@ -1459,9 +1453,9 @@ public class ShopEditDialog extends QShopScreen {
     }
 
     private void renderReqsTab(GuiGraphics g) {
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.req_quests"), left + LABEL_X, top + 47, 0xFFFFFF,left+GUI_W-6,"body");
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.req_stages"), left + LABEL_X, top + 69, 0xFFFFFF,left+GUI_W-6,"body");
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.stage_descriptions"), left + LABEL_X, top + 91, 0xFFFFFF,left+GUI_W-6,"body");
+        g.drawString(this.font, Component.translatable("qshop.gui.req_quests"), left + LABEL_X, top + 47, 0xFFFFFF);
+        g.drawString(this.font, Component.translatable("qshop.gui.req_stages"), left + LABEL_X, top + 69, 0xFFFFFF);
+        g.drawString(this.font, Component.translatable("qshop.gui.stage_descriptions"), left + LABEL_X, top + 91, 0xFFFFFF);
     }
 
     @Override
@@ -1496,7 +1490,6 @@ public class ShopEditDialog extends QShopScreen {
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             boolean hover = !selected && isHoveredOrFocused();
             ShopTextures.editTab(g, getX(), getY(), width, height, selected, hover);
-            if(ShopSurface.text(g,getMessage(),getX()+2,getY(),width-4,height,"body",true,ShopSurface.ink("text",0xffffffff)))return;
             var font = Minecraft.getInstance().font;
             Component label = QText.clip(getMessage(), font, width - 4);
             g.drawCenteredString(font, label, getX() + width / 2, getY() + (height - 8) / 2, 0xFFFFFF);

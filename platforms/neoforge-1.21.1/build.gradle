@@ -224,3 +224,27 @@ def requesterPickerCheck = addPricingCheck('qshopRequesterPickerChecks', 'com.qs
 tasks.named('check') {
     dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check, linkedMarketCheck, jeiPolicyCheck, jeiServerCheck, jeiJsonCheck, requesterPickerCheck
 }
+
+// 1.21.4/5/8 generate their ports from src/main/java. Keep that
+// stock input byte-equivalent; actual 1.21.1 alone selects these visual overrides.
+def qshopUiOriginal = file('src/main/java').toPath().toAbsolutePath().normalize()
+def qshopUiOverlay = file('src/sightplaneClient/java')
+sourceSets.main.java {
+    srcDir qshopUiOverlay
+    exclude { e ->
+        !e.directory && e.file.toPath().toAbsolutePath().normalize().startsWith(qshopUiOriginal) &&
+            new File(qshopUiOverlay, e.relativePath.pathString).isFile()
+    }
+}
+tasks.register('verifyQShopSurfaceOverlay') {
+    doLast {
+        def files = sourceSets.main.java.files.collect { it.toPath().toAbsolutePath().normalize() }.toSet()
+        fileTree(qshopUiOverlay).matching { include '**/*.java' }.files.each { enhanced ->
+            def ep=enhanced.toPath().toAbsolutePath().normalize()
+            def relative=qshopUiOverlay.toPath().toAbsolutePath().normalize().relativize(ep)
+            if (!files.contains(ep) || files.contains(qshopUiOriginal.resolve(relative)))
+                throw new GradleException("Incorrect Sightplane override selection: " + relative)
+        }
+    }
+}
+tasks.named('check') { dependsOn 'verifyQShopSurfaceOverlay' }

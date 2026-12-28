@@ -320,16 +320,14 @@ public final class ShopLayoutDebug {
     }
 
     public static boolean isEnabled() {
-        return !ShopSurface.active() && enabled && QShopCommonConfig.layoutDebugEnabled();
+        return enabled && QShopCommonConfig.layoutDebugEnabled();
     }
 
     public static boolean isConfiguredEnabled() {
-        if(ShopSurface.active())return false;
         return QShopCommonConfig.layoutDebugEnabled();
     }
 
     public static boolean toggle() {
-        if(ShopSurface.active())return false;
         if (!QShopCommonConfig.layoutDebugEnabled()) {
             return false;
         }
@@ -428,51 +426,51 @@ public final class ShopLayoutDebug {
     }
 
     public static int x(Widget widget, int normalX) {
-        return ShopSurface.active()?normalX:normalX + position(widget).x();
+        return normalX + position(widget).x();
     }
 
     public static int y(Widget widget, int normalY) {
-        return ShopSurface.active()?normalY:normalY + position(widget).y();
+        return normalY + position(widget).y();
     }
 
     public static int x(TradeWidget widget, int normalX) {
-        return ShopSurface.active()?normalX:normalX + position(widget).x();
+        return normalX + position(widget).x();
     }
 
     public static int y(TradeWidget widget, int normalY) {
-        return ShopSurface.active()?normalY:normalY + position(widget).y();
+        return normalY + position(widget).y();
     }
 
     public static int x(PickerWidget widget, int normalX) {
-        return ShopSurface.active()?normalX:normalX + position(widget).x();
+        return normalX + position(widget).x();
     }
 
     public static int y(PickerWidget widget, int normalY) {
-        return ShopSurface.active()?normalY:normalY + position(widget).y();
+        return normalY + position(widget).y();
     }
 
     public static int x(TabWidget widget, int normalX) {
-        return ShopSurface.active()?normalX:normalX + position(widget).x();
+        return normalX + position(widget).x();
     }
 
     public static int y(TabWidget widget, int normalY) {
-        return ShopSurface.active()?normalY:normalY + position(widget).y();
+        return normalY + position(widget).y();
     }
 
     public static int x(TradePopupWidget widget, int normalX) {
-        return ShopSurface.active()?normalX:normalX + position(widget).x();
+        return normalX + position(widget).x();
     }
 
     public static int y(TradePopupWidget widget, int normalY) {
-        return ShopSurface.active()?normalY:normalY + position(widget).y();
+        return normalY + position(widget).y();
     }
 
     public static int x(TradeChartPopupWidget widget, int normalX) {
-        return ShopSurface.active()?normalX:normalX + position(widget).x();
+        return normalX + position(widget).x();
     }
 
     public static int y(TradeChartPopupWidget widget, int normalY) {
-        return ShopSurface.active()?normalY:normalY + position(widget).y();
+        return normalY + position(widget).y();
     }
 
     public static int tradePopupX(boolean withChart, TradePopupWidget widget, int normalX) {

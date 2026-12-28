@@ -18,3 +18,7 @@ The default is automatic: a compatible library enables the enhanced screens. In 
 ## Build
 
 Run the Gradle wrapper in either supported platform directory, on the stated Java version: `gradlew build`. In a fully cached environment, use `--offline` and (for Neo) the pre-existing pinned JEI Maven mirror if required via `-PqshopJeiMaven=...`. Builds deliberately have no sources or files from a third-party installed library on their compile classpath. Distribution filenames identify this experiment but compatibility metadata retains the existing server/mod protocol versions.
+
+### Multi-version source isolation
+
+The shared port generator consumes the stock NeoForge 1.21.1 src/main/java tree to produce 1.21.4, 1.21.5 and 1.21.8. Keep that tree stock. The explicit 1.21.1 target substitutes only matching paths from src/sightplaneClient/java and validates each selection before check; other generated targets never see that overlay. Do not add direct imports to the generator input or turn an optional visual feature into a build dependency for unrelated targets.

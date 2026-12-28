@@ -114,7 +114,6 @@ public final class ShopTextures {
 
     /** Darken the world behind QShop without invoking Screen's post-processing blur. */
     public static void background(GuiGraphics g, int width, int height) {
-        if (ShopSurface.surface(g, "backdrop", 0, 0, width, height, 0)) return;
         g.fill(0, 0, width, height, 0x66000000);
     }
 
@@ -131,49 +130,41 @@ public final class ShopTextures {
     // ---------------- 面板 ----------------
 
     public static void panel(GuiGraphics g, int x, int y) {
-        if (ShopSurface.surface(g, "panel", x, y, 250, 200, 0)) return;
         g.blit(PANEL, x, y, 0, 0, 250, 200, 250, 200);
     }
 
     /** 8x4 布局主面板(280x200),独立材质以便单独换皮肤。 */
     public static void panelWide(GuiGraphics g, int x, int y) {
-        if (ShopSurface.surface(g, "panel", x, y, 280, 200, 0)) return;
         g.blit(PANEL_WIDE, x, y, 0, 0, 280, 200, 280, 200);
     }
 
     /** 编辑界面高面板(250x300),使用九宫格扩展底部空间。 */
     public static void panelEdit(GuiGraphics g, int x, int y) {
-        if (ShopSurface.surface(g, "panel", x, y, 250, 300, 0)) return;
         blit9(g, PANEL_EDIT, x, y, 250, 300, 250, 280, 4);
     }
 
     /** 树形 NBT 编辑主面板(332x248 独立 1:1 材质,无形变拉伸;材质包可单独替换 panel_nbt.png) */
     public static void panelNbt(GuiGraphics g, int x, int y) {
-        if (ShopSurface.surface(g, "panel", x, y, 332, 248, 0)) return;
         g.blit(PANEL_NBT, x, y, 0, 0, 332, 248, 332, 248);
     }
 
     /** 树形 NBT 新增/编辑弹窗面板(256x152 独立 1:1 材质,无形变拉伸;材质包可单独替换 panel_nbt_modal.png) */
     public static void panelNbtModal(GuiGraphics g, int x, int y) {
-        if (ShopSurface.surface(g, "modal", x, y, 256, 152, 0)) return;
         g.blit(PANEL_NBT_MODAL, x, y, 0, 0, 256, 152, 256, 152);
     }
 
     /** 添加条目窗口面板(250x200,绿色调描边) */
     public static void panelAdd(GuiGraphics g, int x, int y) {
-        if (ShopSurface.surface(g, "panel", x, y, 250, 200, 0)) return;
         g.blit(PANEL_ADD, x, y, 0, 0, 250, 200, 250, 200);
     }
 
     /** 编辑子商店窗口面板(250x200,蓝色调描边) */
     public static void panelTab(GuiGraphics g, int x, int y) {
-        if (ShopSurface.surface(g, "panel", x, y, 250, 200, 0)) return;
         g.blit(PANEL_TAB, x, y, 0, 0, 250, 200, 250, 200);
     }
 
     /** 物品选择器面板(250x214,琥珀色调描边;比标准面板高 14px,容纳 5 行物品网格) */
     public static void panelPicker(GuiGraphics g, int x, int y) {
-        if (ShopSurface.surface(g, "panel", x, y, 250, 214, 0)) return;
         g.blit(PANEL_PICKER, x, y, 0, 0, 250, 214, 250, 214);
     }
 
@@ -181,7 +172,6 @@ public final class ShopTextures {
 
     /** 左侧 tab 栏背景(46x200 固定尺寸,不拉伸;修改 tab_bar.png 即可换皮肤) */
     public static void tabBar(GuiGraphics g, int x, int y) {
-        if (ShopSurface.surface(g, "panel", x, y, 46, 200, 0)) return;
         g.blit(TAB_BAR, x, y, 0, 0, 46, 200, 46, 200);
     }
 
@@ -200,7 +190,6 @@ public final class ShopTextures {
 
     /** 子商店按钮(自定义宽度,例如出现滚动条时略微收缩避免遮挡)。 */
     public static void tabButton(GuiGraphics g, int x, int y, int width, boolean selected, boolean hover, boolean unmet) {
-        if (ShopSurface.surface(g,"tab", x,y,width,24,ShopSurface.state(hover,selected,unmet))) return;
         ResourceLocation tex = unmet ? TAB_BTN_UNMET : (selected ? TAB_BTN_SEL : (hover ? TAB_BTN_HOVER : TAB_BTN));
         blit9(g, tex, x, y, width, 24, 40, 24, TAB_BTN_BORDER);
     }
@@ -214,31 +203,26 @@ public final class ShopTextures {
 
     /** 右键菜单面板(96x80 九宫格,border 4) */
     public static void menuPanel(GuiGraphics g, int x, int y, int w, int h) {
-        if (ShopSurface.surface(g, "modal", x, y, w, h, 0)) return;
         blit9(g, MENU_PANEL, x, y, w, h, 96, 80, 4);
     }
 
     /** 交易窗面板(150x128 九宫格,border 6) */
     public static void tradePanel(GuiGraphics g, int x, int y, int w, int h) {
-        if (ShopSurface.surface(g, "modal", x, y, w, h, 0)) return;
         blit9(g, TRADE_PANEL, x, y, w, h, 150, 128, 6);
     }
 
     /** 组合交易悬浮窗面板(200x174 独立 1:1 材质,避免棋盘格拉伸;材质包可单独替换 trade_panel_complex.png) */
     public static void tradePanelComplex(GuiGraphics g, int x, int y) {
-        if (ShopSurface.surface(g, "modal", x, y, 200, 174, 0)) return;
         g.blit(TRADE_PANEL_COMPLEX, x, y, 0, 0, 200, 174, 200, 174);
     }
 
     /** 交易悬浮窗左侧价格走势图面板(124x174 独立 1:1 材质;材质包可单独替换 price_chart_panel.png) */
     public static void priceChartPanel(GuiGraphics g, int x, int y) {
-        if (ShopSurface.surface(g, "modal", x, y, 124, 174, 0)) return;
         g.blit(PRICE_CHART_PANEL, x, y, 0, 0, 124, 174, 124, 174);
     }
 
     /** 水平分隔线(32x2,左右 1px 保护边拉伸;材质包可替换 divider.png) */
     public static void divider(GuiGraphics g, int x, int y, int w) {
-        if (ShopSurface.surface(g, "divider_h", x,y,w,2,0)) return;
         if (w <= 2) {
             return;
         }
@@ -249,7 +233,6 @@ public final class ShopTextures {
 
     /** 交易条目设置页顶部标签按钮(56x14 九宫格;材质包可替换 edit_tab*.png) */
     public static void editTab(GuiGraphics g, int x, int y, int w, int h, boolean selected, boolean hover) {
-        if (ShopSurface.surface(g, "tab", x,y,w,h,ShopSurface.state(hover,selected,false))) return;
         ResourceLocation tex = selected ? EDIT_TAB_SEL : (hover ? EDIT_TAB_HOVER : EDIT_TAB);
         blit9(g, tex, x, y, w, h, 56, 14, 3);
     }
@@ -274,7 +257,6 @@ public final class ShopTextures {
 
     /** 顶部渐隐遮罩(实心 → 透明)，使用 GuiGraphics 以继承调用方的 Z 层。 */
     public static void tabFadeTop(GuiGraphics g, int x, int y, int w) {
-        if (ShopSurface.active()) return;
         if (!QShopCommonConfig.showFadeMasks()) {
             return;
         }
@@ -290,7 +272,6 @@ public final class ShopTextures {
 
     /** 底部渐隐遮罩(透明 → 实心) */
     public static void tabFadeBottom(GuiGraphics g, int x, int y, int w) {
-        if (ShopSurface.active()) return;
         if (!QShopCommonConfig.showFadeMasks()) {
             return;
         }
@@ -306,13 +287,11 @@ public final class ShopTextures {
 
     /** 滚动条轨道(3px,9 宫格拉伸,border 1) */
     public static void scrollTrack(GuiGraphics g, int x, int y, int h) {
-        if (ShopSurface.surface(g, "track", x,y,3,h,0)) return;
         blit9(g, SCROLL_TRACK, x, y, 3, h, 8, 16, 1);
     }
 
     /** 滚动条滑块(5px,9 宫格拉伸,border 2) */
     public static void scrollKnob(GuiGraphics g, int x, int y, int h) {
-        if (ShopSurface.surface(g, "thumb", x,y,5,h,0)) return;
         blit9(g, SCROLL_KNOB, x, y, 5, h, 16, 16, 2);
     }
 
@@ -384,7 +363,6 @@ public final class ShopTextures {
 
     /** 交易条目格子;未满足条件时使用独立暗色材质。 */
     public static void slot(GuiGraphics g, int x, int y, int w, int h, boolean hover, boolean edit, boolean unmet) {
-        if (ShopSurface.surface(g,"slot",x,y,w,h,ShopSurface.state(hover,edit,unmet))) return;
         ResourceLocation tex = unmet ? SLOT_UNMET : (hover ? (edit ? SLOT_EDIT_HOVER : SLOT_HOVER) : (edit ? SLOT_EDIT : SLOT));
         blit9(g, tex, x, y, w, h, 20, 20, SLOT_BORDER);
     }
@@ -404,12 +382,10 @@ public final class ShopTextures {
     }
 
     static void tradeConfirmation(GuiGraphics g, int x, int y, int w, int h, boolean hover) {
-        if (ShopSurface.surface(g, "button",x,y,w,h,ShopSurface.state(hover,true,false))) return;
         blit9(g, hover ? BTN_CONFIRM_HOVER : BTN_CONFIRM, x, y, w, h, 60, 16, BTN_BORDER);
     }
 
     public static void button(GuiGraphics g, int x, int y, int w, int h, boolean hover, boolean enabled) {
-        if (ShopSurface.surface(g, "button",x,y,w,h,ShopSurface.state(hover,false,!enabled))) return;
         ResourceLocation tex = enabled ? (hover ? BTN_HOVER : BTN) : BTN_DISABLED;
         blit9(g, tex, x, y, w, h, 60, 16, BTN_BORDER);
     }
@@ -459,7 +435,6 @@ public final class ShopTextures {
         if (mx < x || mx >= x + w || my < y || my >= y + h) {
             return false;
         }
-        if (ShopSurface.active()) return true; // The visible library control owns this whole rectangle.
         NativeImage img = pixels(tex);
         if (img == null) {
             return true;
@@ -576,7 +551,6 @@ public final class ShopTextures {
     }
 
     public static void icon(GuiGraphics g, int x, int y, Icon icon, boolean active, boolean hover) {
-        if (ShopSurface.icon(g,x,y,icon,active,hover)) return;
         ResourceLocation tex = switch (icon) {
             case CLOSE -> hover ? CLOSE_HOVER : CLOSE;
             case LAYOUT -> hover ? LAYOUT_HOVER : LAYOUT;
@@ -613,19 +587,16 @@ public final class ShopTextures {
 
     /** 价格文字后面的灰色背景条(宽度按文字自适应) */
     public static void priceBar(GuiGraphics g, int x, int y, int w) {
-        if (ShopSurface.active()) return;
         blit9(g, PRICE_BAR, x, y, w, 10, 32, 12, PRICE_BAR_BORDER);
     }
 
     // ---------------- 滑块 ----------------
 
     public static void track(GuiGraphics g, int x, int y, int w) {
-        if (ShopSurface.surface(g, "track_h",x,y,w,8,0)) return;
         blit9(g, TRACK, x, y, w, 8, 96, 8, 1);
     }
 
     public static void knob(GuiGraphics g, int x, int y, boolean hover) {
-        if (ShopSurface.surface(g, "thumb_h",x,y,8,14,ShopSurface.state(hover,false,false))) return;
         g.blit(hover ? KNOB_HOVER : KNOB, x, y, 0, 0, 8, 14, 8, 14);
     }
 
@@ -635,14 +606,12 @@ public final class ShopTextures {
     private static final int INPUT_BORDER = 2;
 
     public static void input(GuiGraphics g, int x, int y, int w, int h, boolean focused) {
-        if (ShopSurface.surface(g, "input",x,y,w,h,focused?com.qshop.client.presentation.ShopUi.FOCUSED:0)) return;
         blit9(g, focused ? INPUT_FOCUS : INPUT, x, y, w, h, 96, 12, INPUT_BORDER);
     }
 
     // ---------------- 勾选框 ----------------
 
     public static void checkbox(GuiGraphics g, int x, int y, boolean selected, boolean hover) {
-        if (ShopSurface.surface(g, "checkbox",x,y,12,12,ShopSurface.state(hover,selected,false))) return;
         ResourceLocation tex = selected ? (hover ? CHECK_ON_HOVER : CHECK_ON) : (hover ? CHECK_OFF_HOVER : CHECK_OFF);
         g.blit(tex, x, y, 0, 0, 12, 12, 12, 12);
     }
