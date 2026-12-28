@@ -5,6 +5,11 @@ import java.lang.invoke.MethodHandles;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Optional;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -16,9 +21,9 @@ final class SightplanePresentation {
     private static final MethodHandles.Lookup LOOKUP=MethodHandles.publicLookup();
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
-        fontCtor,measure,write,description,close,workspace,slider;
-    private final Object theme,field,vertical,horizontal,pack;
-    private Object font;
+        fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor;
+    private final Object theme,field,vertical,horizontal,pack,paneStyle,headStyle;
+    private Object font,sceneGlass,heading;
     private final Map<String,Object> glyphs=new HashMap<>();
     private final Map<String,Integer> inks=new HashMap<>(), pixels=new HashMap<>();
     private static Class<?> type(String name) throws ClassNotFoundException {
@@ -38,6 +43,17 @@ final class SightplanePresentation {
         method("UiFormRow","resolve",type("UiScale"),i,i);
         workspace=method("UiContainerWorkspace","fit",i,i,i,i,i,i,i,i,i,i,i,i);
         slider=method("UiNumberSlider","paintTrack",g,r,t,double.class,b,b,b,b,i);
+        paneCtor=ctor("UiPanelBackdrop");
+        paneDraw=method("UiPanelBackdrop","draw",g,Collection.class,i,i,type("UiPanelBackdrop$Style"));
+        paneClose=method("UiPanelBackdrop","close");
+        paneStyle=constant("UiPanelBackdrop$Style","DEFAULT");
+        tooltip=method("UiTooltip","draw",g,Font.class,List.class,i,i,i,i);
+        headCtor=ctor("UiSectionHeaderPainter");
+        scaleCtor=ctor("UiScale",double.class);
+        headMeasure=method("UiSectionHeaderPainter","measure",r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"));
+        headPaint=method("UiSectionHeaderPainter","paint",g,type("UiSectionHeader$Plan"),t);
+        headClose=method("UiSectionHeaderPainter","close");
+        headStyle=type("UiSectionHeader$Style").getMethod("section").invoke(null);
         rect=ctor("UiGeometry$Rect",i,i,i,i);
         theme=type("HoloTheme").getMethod("defaults").invoke(null);
         button=method("UiButton","buttonFace",g,r,t,b,b,b,b);
@@ -76,17 +92,48 @@ final class SightplanePresentation {
         slider.invoke(g,rect.invoke(x,y,w,h),theme,fraction,focused,hot,dragging,active,inset);
         return true;
     }
-    int metric(String role,int fallback){Integer px=pixels.get(role);return px==null?fallback:ShopUi.space(px,1,1);}
+    private List<Object> rects(int[] tuples) throws Throwable {
+        var result=new ArrayList<Object>();
+        for(int n=0;n<tuples.length;n+=4)if(tuples[n+2]>0&&tuples[n+3]>0)
+            result.add(rect.invoke(tuples[n],tuples[n+1],tuples[n+2],tuples[n+3]));
+        return result;
+    }
+    boolean panelGlass(GuiGraphics g,int width,int height,int[] screenRects) throws Throwable {
+        if(width<1||height<1||screenRects.length==0||screenRects.length%4!=0)return false;
+        var shapes=rects(screenRects);if(shapes.isEmpty())return false;
+        if(sceneGlass==null)sceneGlass=paneCtor.invoke();
+        paneDraw.invoke(sceneGlass,g,shapes,width,height,paneStyle);
+        return true;
+    }
+    boolean tooltip(GuiGraphics g,Font font,List<Component> values,int mx,int my,int w,int h) throws Throwable {
+        return (boolean)tooltip.invoke(g,font,values,mx,my,w,h);
+    }
+    boolean sectionHeader(GuiGraphics g,Component label,int x,int y,int w,int h,double localScale,int[] controls) throws Throwable {
+        double effective=Minecraft.getInstance().getWindow().getGuiScale()*localScale;
+        if(w<1||h<1||!Double.isFinite(effective)||effective<1||controls.length%4!=0)return false;
+        if(heading==null)heading=headCtor.invoke();
+        Optional<?> plan=(Optional<?>)headMeasure.invoke(heading,rect.invoke(x,y,w,h),rects(controls),label,scaleCtor.invoke(effective),headStyle);
+        return plan.isPresent()&&(boolean)headPaint.invoke(heading,g,plan.get(),theme);
+    }
+    int metric(String role,int fallback){return metric(role,fallback,1);}
+    int metric(String role,int fallback,double localScale){Integer px=pixels.get(role);return px==null?fallback:ShopUi.space(px,localScale,1);}
     int ink(String role,int fallback){return inks.getOrDefault(role,fallback);}
     private Object typography() throws Throwable {if(font==null)font=fontCtor.invoke();return font;}
-    void closeScreen() throws Throwable {Object f=font;font=null;if(f!=null)close.invoke(f);}
+    void closeScreen() throws Throwable {
+        Object f=font,p=sceneGlass,h=heading;font=null;sceneGlass=null;heading=null;
+        try {if(f!=null)close.invoke(f);}
+        finally {try{if(p!=null)paneClose.invoke(p);}finally{if(h!=null)headClose.invoke(h);}}
+    }
     boolean text(GuiGraphics g,Component label,int x,int y,int w,int h,String role,boolean center,int argb) throws Throwable {
+        return text(g,label,x,y,w,h,role,center,argb,1);
+    }
+    boolean text(GuiGraphics g,Component label,int x,int y,int w,int h,String role,boolean center,int argb,double localScale) throws Throwable {
         if(w<1||h<1||label==null||label.getString().isBlank())return true;
         boolean prose="description".equals(role);
-        int cap=Math.min(h,metric("heading".equals(role)?"heading":prose?"description":"body",8));
+        int cap=Math.min(h,metric("heading".equals(role)?"heading":prose?"description":"body",8,localScale));
         int color=(argb&0xff000000)==0?argb|0xff000000:argb;
         if(prose){
-            int line=Math.max(cap,metric("lineHeight",cap+1));
+            int line=Math.max(cap,metric("lineHeight",cap+1,localScale));
             int lines=Math.max(1,(h-cap)/line+1);
             int used=(int)description.invoke(typography(),g,label,x,y+(lines==1?(h-cap)/2:0),cap,line,w,lines,color);
         }else{

@@ -65,6 +65,27 @@ public final class ShopUi {
         try{return driver.slider(g,x,y,w,h,fraction,focused,hot,dragging,active,inset);}
         catch(Throwable e){failed(e);return false;}
     }
+    /** Shared screen root glass. Rectangles are unscaled actual GUI x/y/w/h; invoke before all foreground. */
+    public static boolean panelGlass(GuiGraphics g,int width,int height,int[] screenRects){
+        if(!enabled()||screenRects==null)return false;
+        try{return driver.panelGlass(g,width,height,screenRects);}catch(Throwable e){failed(e);return false;}
+    }
+    /** Use the shared library text tooltip without losing the caller's actual Components. */
+    public static boolean tooltip(GuiGraphics g,net.minecraft.client.gui.Font font,java.util.List<Component> values,int mx,int my,int w,int h){
+        if(!enabled())return false;
+        try{return driver.tooltip(g,font,values,mx,my,w,h);}catch(Throwable e){failed(e);return false;}
+    }
+    public static boolean sectionHeader(GuiGraphics g,Component label,int x,int y,int w,int h,double localScale,int[] trailingRectTuples){
+        if(!enabled()||trailingRectTuples==null)return false;
+        try{return driver.sectionHeader(g,label,x,y,w,h,localScale,trailingRectTuples);}catch(Throwable e){failed(e);return false;}
+    }
+    public static int metric(String role,int fallback,double localScale){
+        return enabled()?driver.metric(role,fallback,localScale):fallback;
+    }
+    public static boolean textScaled(GuiGraphics g,Component label,int x,int y,int w,int h,String role,boolean centered,int argb,double localScale){
+        if(!enabled())return false;
+        try{return driver.text(g,label,x,y,w,h,role,centered,argb,localScale);}catch(Throwable e){failed(e);return false;}
+    }
     public static void closeScreen(){
         if(driver!=null)try{driver.closeScreen();}catch(Throwable e){failed(e);}
     }
