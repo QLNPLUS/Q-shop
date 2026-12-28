@@ -39,7 +39,7 @@ public class QIconButton extends AbstractButton {
     public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         ShopSurface.surface(g,"button",getX(),getY(),width,height,
                 ShopSurface.state(isHovered(),active,false) | (isFocused()?com.qshop.client.presentation.ShopUi.FOCUSED:0));
-        ShopTextures.icon(g, getX() + 2, getY() + 2, icon, active, isHovered());
+        ShopTextures.icon(g, getX() + (ShopSurface.active()?(width-12)/2:2), getY() + (ShopSurface.active()?(height-12)/2:2), icon, active, isHovered());
     }
 
     /** 交互区域 = 图标材质非透明像素 */

@@ -85,137 +85,67 @@ final class ShopSurfaceLayout {
     }
 
 
-    static final int WIDE_WIDTH=500,WIDE_HEIGHT=420,COMPACT_WIDTH=318,COMPACT_HEIGHT=640;
-    static boolean compact(int vw,int vh){return (long)vw*10<(long)vh*12;}
-    static int baseWidth(int vw,int vh){return compact(vw,vh)?COMPACT_WIDTH:WIDE_WIDTH;}
-    static int baseHeight(int vw,int vh){return compact(vw,vh)?COMPACT_HEIGHT:WIDE_HEIGHT;}
+    /** The owner declares native minimum/control preferences only. All active
+     * geometry, density negotiation and aspect handling are in UiInspectorWorkspace. */
+    static final int[] INSPECTOR_SPEC={500,420,318,640,220,300,16,22,84,4,27,12,20,16,15,18,14,25,12,44,22,32,12,10};
 
-    /** Outer frames and their one resolved content rectangle. Spacing tokens
-     * have already been converted at the effective native*local scale. */
-    record Store(int x,int y,int width,int height,int pad,int verticalPad,int gap,int section,int gutter,int heading,int hairline,int minimumBand,boolean compact){
-        int right(){return x+width;} int bottom(){return y+height;}
-        int contentX(){return x+pad;} int contentRight(){return right()-pad;}
-        int contentW(){return contentRight()-contentX();}
-        Clip inside(Clip r){return new Clip(r.x0()+pad,r.y0()+verticalPad,r.x1()-pad,r.y1()-verticalPad);}
-        int titleHeight(){return Math.max(16,heading);}
-        int headingBandH(){return Math.max(minimumBand,titleHeight()+gap+hairline);}
-        int headerY(){return y+verticalPad;}
-        Clip headerBand(){return Clip.box(contentX(),headerY(),contentW(),headingBandH());}
-        int controlY(){return headerY()+(titleHeight()-16)/2;}
-        int controlX(int ordinal){return contentRight()-16-ordinal*(16+gap);}
-        int toolsY(){return controlY();}
-        int searchW(){return contentW();}
-        int tabsY(){return headerBand().y1()+gap;}
-        int tabH(){return 22;} int tabW(){return 84;} int tabPitch(){return tabW()+gap;}
-        int tabArrowW(){return tabH();}
-        Clip tabLeft(){return Clip.box(contentX(),tabsY(),tabArrowW(),tabH());}
-        Clip tabRight(){return Clip.box(contentRight()-tabArrowW(),tabsY(),tabArrowW(),tabH());}
-        Clip tabs(){return new Clip(tabLeft().x1()+gap,tabsY(),tabRight().x0()-gap,tabsY()+tabH());}
-        int tabsWidth(){return tabs().x1()-tabs().x0();}
-        int tabRailY(){return tabsY()+tabH()+gap;}
-        int tabRailH(){return 4;}
-        int tabX(int index,float scroll){return Math.round(tabs().x0()+index*tabPitch()-scroll);}
-        int tabMax(int count,boolean canAdd){return Math.max(0,(count+(canAdd?1:0))*tabPitch()-gap-tabsWidth());}
-        boolean withinTabs(double mx,double my){return contains(tabs(),mx,my);}
-        int tabAt(double mx,double my,float scroll,int count){
-            if(!withinTabs(mx,my))return -1;
-            for(int i=0;i<count;i++){int px=tabX(i,scroll);if(mx>=px&&mx<px+tabW())return i;}
-            return -1;
+    /** Primitive-only adapter to the optional library receipt. No active host
+     * pane, scroll, row, tab or quantity geometry is invented here. */
+    static final class Store{
+        private final int[] a;
+        static Store fromReceipt(int[] receipt){
+            return receipt==null||receipt.length!=32+35*4||receipt[0]!=1?null:new Store(receipt);
         }
-        Clip headerFrame(){return new Clip(x,y,right(),tabRailY()+tabRailH()+verticalPad);}
-        int bodyY(){return headerFrame().y1()+gutter;}
-        Clip ledgerFrame(){return Clip.box(x,bottom()-2*verticalPad-20,width,2*verticalPad+20);}
-        Clip ledger(){return inside(ledgerFrame());}
-        int bodyBottom(){return ledgerFrame().y0()-gutter;}
-        int detailWidth(){return compact?width:220;}
-        Clip detailFrame(){
-            if(compact)return Clip.box(x,bodyBottom()-300,width,300);
-            return Clip.box(right()-detailWidth(),bodyY(),detailWidth(),bodyBottom()-bodyY());
-        }
-        Clip listFrame(){
-            Clip d=detailFrame();
-            return compact?new Clip(x,bodyY(),right(),d.y0()-gutter)
-                    :new Clip(x,bodyY(),d.x0()-gutter,bodyBottom());
-        }
-        Clip detail(){return inside(detailFrame());}
-        Clip list(){return inside(listFrame());}
-        Clip listHeader(){return Clip.box(list().x0(),list().y0(),list().x1()-list().x0(),headingBandH());}
-        int columnsY(){return listHeader().y1()+gap;}
-        int columnsH(){return 12;}
-        int gridX(){return list().x0();}
-        int gridY(){return columnsY()+columnsH()+gap;}
-        int gridW(){return list().x1()-list().x0()-5-gap;}
-        int rowPitch(){return 30+Math.max(1,gap/2);}
-        int rowCount(){return Math.max(1,(list().y1()-gridY())/rowPitch());}
-        int gridH(){return rowCount()*rowPitch();}
-        int cardW(){return gridW();} int cardH(){return rowPitch()-Math.max(2,gap);}
-        int gridRailX(){return list().x1()-4;}
-        int detailPad(){return verticalPad;}
-        int detailInnerX(){return detail().x0();}
-        int detailInnerW(){return detail().x1()-detail().x0();}
-        int detailHeaderY(){return detail().y0();}
-        Clip detailHeader(){return Clip.box(detailInnerX(),detailHeaderY(),detailInnerW(),headingBandH());}
-        int historyY(){return detailHeaderY()+(titleHeight()-16)/2;}
-        int detailTabY(){return detailHeader().y1()+gap;}
-        int detailTabsW(){return detailInnerW();}
-        int qtyH(){return 16;}
-        int qtyGap(){return gap;}
-        int qtyStep(){return qtyH();}
-        int qtyPeer(){return Math.min(32,(detailInnerW()-4*qtyGap()-2*qtyStep()-44)/2);}
-        int qtyInputW(){return detailInnerW()-2*qtyPeer()-2*qtyStep()-4*qtyGap();}
-        int qtyRowY(){return sliderY()-gap-qtyH();}
-        int qtyX(int ordinal){
-            int x=detailInnerX(),p=qtyPeer(),step=qtyStep(),g=qtyGap(),v=qtyInputW();
-            return switch(ordinal){case 0 -> x;case 1->x+p+g;
-                case 2->x+p+step+2*g;
-                case 3->x+p+step+v+3*g;
-                case 4->x+p+2*step+v+4*g;
-                default->throw new IllegalArgumentException();};
-        }
-        int sliderY(){return confirmY()-gap-sliderH();}
-        int sliderH(){return 15;}
-        int confirmY(){return detail().y1()-18;}
-        int detailContentY(){return detailTabY()+16+gap;}
-        int limitY(){return qtyRowY()-gap-12;}
-        int assetGap(){return Math.max(4,gap);}
-        int assetHeaderH(){return 14;}
-        Clip assetSide(boolean pay){return assetSide(pay,0);}
-        Clip assetSide(boolean pay,int descriptionH){
-            int gap=assetGap(),half=(detailInnerW()-gap)/2;
-            int start=detailContentY()+Math.max(0,descriptionH)+assetHeaderH()+this.gap;
-            int xx=pay?detailInnerX():detailInnerX()+half+gap;
-            return new Clip(xx,start,xx+(pay?half:detailInnerW()-gap-half),limitY()-this.gap);
-        }
-        Clip chart(){
-            return new Clip(detailInnerX(),detailTabY(),detail().x1(),detail().y1());
-        }
-        int chartPlotY(){return chart().y0()+16+gap;}
-        int chartFooterY(){return chart().y1()-22;}
-        int chartStatsY(){return chartFooterY()-gap-22;}
-        int chartPlotH(){return chartStatsY()-gap-chartPlotY();}
-        static Store create(int vw,int vh,int padding,int verticalPad,int gap,int section,int gutter,int heading,int hairline,int minimumBand){
-            boolean compact=ShopSurfaceLayout.compact(vw,vh);
-            int w=baseWidth(vw,vh),h=baseHeight(vw,vh);
-            var candidate=new Store((vw-w)/2,(vh-h)/2,w,h,Math.max(1,padding),Math.max(1,verticalPad),Math.max(1,gap),
-                    Math.max(1,section),Math.max(1,gutter),Math.max(1,heading),Math.max(1,hairline),Math.max(1,minimumBand),compact);
-            // At normal desktop size the physical tokens already fit. An
-            // extremely small viewport cannot contain all fixed native widgets
-            // at target gaps; compress spacing consistently, never overlap
-            // transaction controls or hide items. Normal desktop profile does not
-            // enter this branch.
-            while((candidate.gridY()+candidate.rowPitch()>candidate.list().y1()
-                    ||candidate.assetSide(true).y1()-candidate.assetSide(true).y0()<25+candidate.gap()+12
-                    ||candidate.qtyInputW()<32)&&(candidate.pad()>1||candidate.gap()>1||candidate.gutter()>1||candidate.heading()>1)){
-                candidate=new Store(candidate.x(),candidate.y(),w,h,Math.max(1,candidate.pad()-1),Math.max(1,candidate.verticalPad()-1),
-                        Math.max(1,candidate.gap()-1),Math.max(1,candidate.section()-1),Math.max(1,candidate.gutter()-2),
-                        Math.max(1,candidate.heading()-1),candidate.hairline(),candidate.minimumBand(),compact);
-            }
-            return candidate;
-        }
-        /** Compatibility helper for the earlier pure layout fixtures. */
-        static Store create(int vw,int vh,int pad,int gap,int section){
-            return create(vw,vh,pad,pad,gap,section,section,Math.max(2,pad*5/3),1,1);
-        }
+        private Store(int[] receipt){a=receipt.clone();}
+        int[] receipt(){return a;}
+        @Override public boolean equals(Object other){return other instanceof Store s&&java.util.Arrays.equals(a,s.a);}
+        @Override public int hashCode(){return java.util.Arrays.hashCode(a);}
+        private Clip r(int n){int k=32+n*4;return Clip.box(a[k],a[k+1],a[k+2],a[k+3]);}
+        int x(){return r(0).x0();} int y(){return r(0).y0();}
+        int right(){return r(0).x1();}int bottom(){return r(0).y1();}
+        int width(){return right()-x();}int height(){return bottom()-y();}
+        boolean compact(){return a[1]!=0;}int densityPx(){return a[2];}
+        int pad(){return a[3];}int verticalPad(){return a[3];}int gutter(){return a[4];}
+        int section(){return a[5];}int gap(){return a[6];}int scrollHit(){return a[7];}
+        int heading(){return a[8];}int bodyCap(){return a[9];}int buttonCap(){return a[10];}int hairline(){return a[11];}
+        int titleHeight(){return a[12];}int headingBandH(){return a[13];}int controlH(){return a[14];}
+        Clip headerFrame(){return r(1);}Clip headerContent(){return r(2);}Clip headerBand(){return r(3);}
+        int contentX(){return headerContent().x0();}int contentRight(){return headerContent().x1();}int contentW(){return contentRight()-contentX();}
+        int headerY(){return headerBand().y0();}
+        int controlY(){return headerY()+(titleHeight()-controlH())/2;}
+        int controlX(int ordinal){return contentRight()-controlH()-ordinal*(controlH()+gap());}
+        int toolsY(){return controlY();}int searchW(){return contentW();}
+        Clip tabs(){return r(4);}Clip tabLeft(){return r(5);}Clip tabRight(){return r(6);}Clip tabRail(){return r(7);}
+        int tabsY(){return tabs().y0();}int tabH(){return a[15];}int tabW(){return a[16];}
+        int tabPitch(){return tabW()+gap();}int tabArrowW(){return tabH();}int tabsWidth(){return tabs().x1()-tabs().x0();}
+        int tabRailY(){return tabRail().y0();}int tabRailH(){return a[17];}
+        Clip listFrame(){return r(8);}Clip list(){return r(9);}Clip listHeader(){return r(10);}
+        Clip columns(){return r(11);}int columnsY(){return columns().y0();}int columnsH(){return a[20];}
+        Clip grid(){return r(12);}Clip gridScrollLane(){return r(13);}
+        int gridX(){return grid().x0();}int gridY(){return grid().y0();}int gridW(){return grid().x1()-grid().x0();}
+        int gridH(){return grid().y1()-grid().y0();}int rowPitch(){return a[18];}int cardW(){return gridW();}int cardH(){return a[19];}
+        int rowCount(){return a[31];}int gridRailX(){return gridScrollLane().x0()+(gridScrollLane().x1()-gridScrollLane().x0())/2;}
+        Clip detailFrame(){return r(14);}Clip detail(){return r(15);}Clip detailHeader(){return r(16);}Clip detailItem(){return r(17);}
+        int detailWidth(){return detailFrame().x1()-detailFrame().x0();}int detailPad(){return pad();}
+        int detailInnerX(){return detail().x0();}int detailInnerW(){return detail().x1()-detail().x0();}
+        int detailHeaderY(){return detailHeader().y0();}
+        int historyY(){return detailHeaderY()+(titleHeight()-controlH())/2;}
+        int detailTabY(){return detailItem().y0();}int detailTabsW(){return detailInnerW();}
+        Clip limits(){return r(18);}int limitY(){return limits().y0();}int limitH(){return a[30];}
+        Clip quantity(int ordinal){return r(19+ordinal);}
+        int qtyH(){return a[21];}int qtyGap(){return gap();}int qtyRowY(){return quantity(0).y0();}
+        int qtyX(int ordinal){return quantity(ordinal).x0();}
+        int qtyWidth(int ordinal){var q=quantity(ordinal);return q.x1()-q.x0();}
+        int qtyPeer(){return qtyWidth(0);}int qtyStep(){return qtyWidth(1);}int qtyInputW(){return qtyWidth(2);}
+        int sliderH(){return a[22];}int sliderY(){return quantity(5).y0();}
+        Clip confirm(){return r(25);}int confirmY(){return confirm().y0();}int confirmH(){return a[23];}
+        Clip assets(){return r(26);}Clip assetSide(boolean pay){return r(pay?27:28);}
+        int detailContentY(){return assets().y0();}int assetGap(){return a[29];}int assetHeaderH(){return a[24];}int assetRowH(){return a[25];}
+        Clip chart(){return r(29);}Clip chartPlot(){return r(30);}
+        int chartPlotY(){return chartPlot().y0();}int chartPlotH(){return chartPlot().y1()-chartPlot().y0();}
+        int chartStatsY(){return r(31).y0();}int chartFooterY(){return r(32).y0();}
+        Clip ledgerFrame(){return r(33);}Clip ledger(){return r(34);}
+        int bodyY(){return listFrame().y0();}int bodyBottom(){return detailFrame().y1();}
     }
     /** Formal masthead anchored to the EXISTING owner's content lanes.
      * Reserve a lower rule and peer spacing above the real first body row;

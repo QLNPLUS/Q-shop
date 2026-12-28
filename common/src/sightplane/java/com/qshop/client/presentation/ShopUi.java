@@ -183,6 +183,14 @@ public final class ShopUi {
         if(!enabled())return null;
         try{return driver.inspectorAsset(receipt,leading,descriptionHeight);}catch(Throwable e){failed(e);return null;}
     }
+    public static int[] inspectorAssetScrollLane(int[] receipt,boolean leading,int descHeight){
+        if(!enabled())return null;
+        try{return driver.inspectorAssetScrollLane(receipt,leading,descHeight);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] inspectorDescriptionScrollLane(int[] receipt,int lineHeight,int count){
+        if(!enabled())return null;
+        try{return driver.inspectorDescriptionScrollLane(receipt,lineHeight,count);}catch(Throwable e){failed(e);return null;}
+    }
     public static int[] inspectorRowLines(int[] receipt,int rowY){
         if(!enabled())return null;
         try{return driver.inspectorLines(receipt,rowY);}catch(Throwable e){failed(e);return null;}

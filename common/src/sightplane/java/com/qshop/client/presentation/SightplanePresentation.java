@@ -25,7 +25,7 @@ final class SightplanePresentation {
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
         fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow,headMeasureBelowStyled,headPaintBelowStyled,styledRows,styledMeasure,styledDraw,styledLine,scrollTabs,expandSearch,searchProgress,quantityGroup,readoutMeasure,readoutDraw,
-        densityCandidates,densityCandidatesGui,controlHeight,headingCap,descriptionLineHeight,panelPlan,formRows,inspectorBase,inspectorFit,inspectorDescription,inspectorAsset,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH,equalPeers,anchoredRow,fillPeers;
+        densityCandidates,densityCandidatesGui,controlHeight,headingCap,descriptionLineHeight,panelPlan,formRows,inspectorBase,inspectorFit,inspectorDescription,inspectorAsset,inspectorAssetScroll,inspectorDescriptionScroll,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH,equalPeers,anchoredRow,fillPeers;
     private final Object peerStart,peerCenter,peerEnd;
     private final Object theme,field,vertical,horizontal,pack,paneStyle,headStyle;
     private Object font,sceneGlass,heading;
@@ -107,6 +107,8 @@ final class SightplanePresentation {
         inspectorFit=method("UiInspectorWorkspace","fit",i,i,double.class,i,int[].class,int[][].class);
         inspectorDescription=method("UiInspectorWorkspace","description",int[].class,i,i);
         inspectorAsset=method("UiInspectorWorkspace","assetViewport",int[].class,b,i);
+        inspectorAssetScroll=method("UiInspectorWorkspace","assetScrollLane",int[].class,boolean.class,int.class);
+        inspectorDescriptionScroll=method("UiInspectorWorkspace","descriptionScrollLane",int[].class,int.class,int.class);
         inspectorLines=method("UiInspectorWorkspace","rowLines",int[].class,i);
         scrollModelCtor=ctor("UiScrollModel",i,i,i);
         scrollThumb=method("UiScrollModel","thumb",r,ax,type("UiScale"));
@@ -146,6 +148,8 @@ final class SightplanePresentation {
     }
     int[] inspectorDescription(int[] receipt,int lineH,int count) throws Throwable{return (int[])inspectorDescription.invoke(receipt,lineH,count);}
     int[] inspectorAsset(int[] receipt,boolean leading,int descriptionH) throws Throwable{return (int[])inspectorAsset.invoke(receipt,leading,descriptionH);}
+    int[] inspectorAssetScrollLane(int[] receipt,boolean leading,int descHeight) throws Throwable{return (int[])inspectorAssetScroll.invoke(receipt,leading,descHeight);}
+    int[] inspectorDescriptionScrollLane(int[] receipt,int lineHeight,int count) throws Throwable{return (int[])inspectorDescriptionScroll.invoke(receipt,lineHeight,count);}
     int[] inspectorLines(int[] receipt,int y) throws Throwable{return (int[])inspectorLines.invoke(receipt,y);}
     private Object scrollScale(double local) throws Throwable{
         return scaleCtor.invoke(Math.max(1,Minecraft.getInstance().getWindow().getGuiScale()*local));
