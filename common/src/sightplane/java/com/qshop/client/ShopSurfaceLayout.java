@@ -46,6 +46,22 @@ final class ShopSurfaceLayout {
             return receipt==null||receipt.length!=32+35*4||receipt[0]!=1?null:new Store(receipt);
         }
         private Store(int[] receipt){a=receipt.clone();}
+        /** A read-only offer binding has the same inspector root, title,
+         * columns and action footer. The shared panel planner supplies an
+         * extended actual body after removing the quantity/slider/limit
+         * controls; no alternative skin or independently computed pane. */
+        Store withReadonlyAssets(int[] panelPlan){
+            if(panelPlan==null||panelPlan.length!=20)return this;
+            Clip body=Clip.box(panelPlan[8],panelPlan[9],panelPlan[10],panelPlan[11]);
+            Clip prior=assets();if(body.x0()!=prior.x0()||body.y0()!=prior.y0()||body.x1()!=prior.x1()||body.y1()<prior.y1())return this;
+            int[] b=a.clone();
+            for(int slot:new int[]{26,27,28}){
+                Clip r=slot==26?body:r(slot);
+                int at=32+slot*4;
+                b[at]=r.x0();b[at+1]=r.y0();b[at+2]=r.x1()-r.x0();b[at+3]=body.y1()-r.y0();
+            }
+            return new Store(b);
+        }
         int[] receipt(){return a;}
         @Override public boolean equals(Object other){return other instanceof Store s&&java.util.Arrays.equals(a,s.a);}
         @Override public int hashCode(){return java.util.Arrays.hashCode(a);}

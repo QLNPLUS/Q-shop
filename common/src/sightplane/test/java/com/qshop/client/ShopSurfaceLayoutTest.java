@@ -30,6 +30,7 @@ public final class ShopSurfaceLayoutTest {
         }
         System.out.println("12 layout cases passed");
         workspaceProperties();
+        requesterPickerProperties();
         System.out.println("Formal administrative frame/row geometry now checked by UI Lib checkFormWorkspace");
         System.out.println("Projection/occlusion exhaustive geometry contract now lives in UI Lib checkViewportProjection");
 
@@ -59,6 +60,37 @@ public final class ShopSurfaceLayoutTest {
             }
         }
         System.out.println("QShop primitive shared workspace adapter, unchanged native quota endpoints, exact committed fullscreen row and rail: PASS");
+    }
+    private static void requesterPickerProperties(){
+        var model=new RequesterPickerSelectionModel();
+        var a=RequesterPickerSelectionModel.candidate("shop","tab-a","offer-a",1,2,true,true);
+        check(a!=null&&!model.matches(a),"no action before actual visible row selection");
+        check(model.select(a)&&model.matches(a),"pure local selection matches its actual identity");
+        check(!model.matches(RequesterPickerSelectionModel.candidate("shop","tab-a","offer-b",1,2,true,true)),"stale index cannot bind replacement UUID");
+        check(!model.matches(RequesterPickerSelectionModel.candidate("shop","tab-b","offer-a",1,2,true,true)),"foreign category cannot bind");
+        check(!model.matches(RequesterPickerSelectionModel.candidate("other","tab-a","offer-a",1,2,true,true)),"foreign shop cannot bind");
+        check(!model.matches(RequesterPickerSelectionModel.candidate("shop","tab-a","offer-a",1,3,true,true)),"stale advisory row index rejected");
+        check(!model.matches(RequesterPickerSelectionModel.candidate("shop","tab-a","offer-a",1,2,false,true)),"server-hidden tab cannot bind");
+        check(!model.matches(RequesterPickerSelectionModel.candidate("shop","tab-a","offer-a",1,2,true,false)),"server-hidden offer cannot bind");
+        check(!model.matches(RequesterPickerSelectionModel.candidate("shop","","offer-a",1,2,true,true)),"missing identity cannot bind");
+        model.clear();check(!model.matches(a),"category/search/reopen cancellation clears selection");
+        for(int i=0;i<10000;i++){
+            var id=RequesterPickerSelectionModel.candidate("shop","t-"+(i%7),"e-"+i,i%7,i,true,true);
+            model.select(id);
+            check(model.matches(id)&&!model.matches(RequesterPickerSelectionModel.candidate("shop","t-"+(i%7),"other-"+i,i%7,i,true,true)),"actual selected identifier only");
+            model.clear();check(!model.matches(id),"selection clear is not a binding");
+        }
+        int[] receipt=new int[32+35*4];receipt[0]=1;
+        int[] assets={260,80,180,80},pay={260,100,80,60},get={360,100,80,60},action={260,220,180,18};
+        System.arraycopy(assets,0,receipt,32+26*4,4);System.arraycopy(pay,0,receipt,32+27*4,4);
+        System.arraycopy(get,0,receipt,32+28*4,4);System.arraycopy(action,0,receipt,32+25*4,4);
+        var original=ShopSurfaceLayout.Store.fromReceipt(receipt);
+        int[] plan=new int[20];System.arraycopy(new int[]{260,80,180,132},0,plan,8,4);
+        var readonly=original.withReadonlyAssets(plan);
+        check(readonly.assets().equals(clip(260,80,180,132))&&readonly.assetSide(true).equals(clip(260,100,80,112))&&readonly.assetSide(false).equals(clip(360,100,80,112)),"same real asset column widths, body extends only via shared panel plan");
+        check(original.assets().equals(clip(260,80,180,80))&&readonly.confirm().equals(original.confirm()),"original trade and actual CTA geometry unchanged");
+        plan[8]=259;check(original.withReadonlyAssets(plan).equals(original),"reject misaligned shared body receipt");
+        System.out.println("Requester readonly identity and actual UI Lib asset receipt adapter: 20,013 checks PASS (pure host contract; no game transaction asserted).");
     }
     private static void check(boolean pass,String label){if(!pass)throw new AssertionError(label);}
 }

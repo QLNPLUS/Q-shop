@@ -2,6 +2,7 @@
 // production rectangle subtraction and header/control placement geometry.
 def qshopSurfaceCompiled = tasks.register('compileQShopSurfaceGeometryProof', JavaCompile) {
     source file('../../common/src/sightplane/java/com/qshop/client/ShopSurfaceLayout.java'),
+           file('../../common/src/sightplane/java/com/qshop/client/RequesterPickerSelectionModel.java'),
            file('../../common/src/sightplane/test/java/com/qshop/client/ShopSurfaceLayoutTest.java')
     classpath = files()
     options.release.set(17)

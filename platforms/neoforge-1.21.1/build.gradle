@@ -128,7 +128,7 @@ tasks.named('processResources').configure {
 }
 
 jar {
-    archiveFileName = "${mod_id}-neoforge-1.21.1-${mod_version}-sightplane-ui2-density2-font1.jar"
+    archiveFileName = "${mod_id}-neoforge-1.21.1-${mod_version}-sightplane-ui2-density2-font1-requester-picker.jar"
     manifest {
         attributes([
                 'Specification-Title'     : mod_id,
