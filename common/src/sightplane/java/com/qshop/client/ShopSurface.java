@@ -29,10 +29,13 @@ final class ShopSurface {
         return Double.isFinite(scale)&&scale>0?scale:1;
     }
     static boolean header(GuiGraphics g,Component label,int x,int y,int w,int h,int[] controls){
-        return header(g,label,x,y,w,h,controls,false);
+        return header(g,label,x,y,w,h,controls,false,0,0);
     }
     static boolean panelHeader(GuiGraphics g,Component label,int x,int y,int w,int h,int[] controls){
-        return header(g,label,x,y,w,h,controls,true);
+        return header(g,label,x,y,w,h,controls,true,0,0);
+    }
+    static boolean formalHeader(GuiGraphics g,Component label,int x,int y,int w,int h,int inset,int rowH,int[] controls){
+        return header(g,label,x,y,w,h,controls,true,inset,rowH);
     }
     static int[] widgetRects(AbstractWidget... controls){
         return java.util.Arrays.stream(controls).filter(w->w!=null&&w.visible)
@@ -41,23 +44,23 @@ final class ShopSurface {
     /** Formal administrative windows retain existing actual body/control geometry.
      * Vertical title tokens resolve exactly once against local and native GUI
      * scales; the common lower-rule painter owns its physical hairline. */
-    static void paintAdminMasthead(GuiGraphics g,Font font,Component label,ShopSurfaceLayout.Clip band,int[] trailing){
+    static void paintAdminMasthead(GuiGraphics g,Font font,Component label,ShopSurfaceLayout.Clip band,int[] trailing,int densityPx,int rowH){
         int x=band.x0(),y=band.y0(),w=band.x1()-x,h=band.y1()-y;
-        if(panelHeader(g,label,x,y,w,h,trailing))return;
+        if(formalHeader(g,label,x,y,w,h,densityPx,rowH,trailing))return;
         // Very small viewport cannot fit the full formal title; preserve real
         // body/control hits and readable native title rather than overdraw.
         int right=band.x1(),gap=ShopUi.metric("peerGap",3,localScale(g));
         for(int i=0;i+3<trailing.length;i+=4)right=Math.min(right,trailing[i]-gap);
-        int room=Math.max(1,right-x),inkH=Math.max(1,h-gap-1);
+        int room=Math.max(1,right-x),inkH=Math.max(1,rowH);
         if(!text(g,label,x,y,room,inkH,"heading",false,ink("text",0xffffffff)))
             g.drawString(font,com.qshop.util.QText.clip(label,font,room),x,y,0xffffffff);
         surface(g,"divider_h",x,band.y1()-1,w,1,0);
     }
-    private static boolean header(GuiGraphics g,Component label,int x,int y,int w,int h,int[] controls,boolean below){
-        // The shared header painter owns its own native scissor; don't nest it
-        // within an existing parent-owned raw scissor (e.g. scroll/modal cut).
-        // Formal headers support authored styles via the shared below-style planner; inline compatibility retains its plain-only guard.
-        if(!active()||(!below&&!unstyled(label))||org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST))return false;
+    private static boolean header(GuiGraphics g,Component label,int x,int y,int w,int h,int[] controls,boolean below,int physicalInset,int rowH){
+        // Formal V2 uses UiOwnedClip: it intersects and precisely restores a
+        // caller's physical occlusion/scissor, so popup fragments retain the
+        // very same real marker/title/rule. V1 inline/below keeps old guard.
+        if(!active()||(!below&&!unstyled(label))||(physicalInset==0&&org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST)))return false;
         var pose=g.pose();var m=pose.last().pose();
         double scale=m.m00(),tx=m.m30(),ty=m.m31();
         if(!(scale>0)||Math.abs(m.m11()-scale)>.001||Math.abs(m.m01())>.001||Math.abs(m.m10())>.001)return false;
@@ -75,7 +78,7 @@ final class ShopSurface {
         try{
             pose.translate(-tx/scale,-ty/scale,0);
             pose.scale((float)(1/scale),(float)(1/scale),1);
-            return below?ShopUi.panelHeader(g,label,header[0],header[1],header[2],header[3],1,trailing)
+            return physicalInset>0?ShopUi.formalHeaderV2(g,label,header,transformRect(x,y,w,rowH,scale,tx,ty),scale,physicalInset,trailing):below?ShopUi.panelHeader(g,label,header[0],header[1],header[2],header[3],1,trailing)
                     :ShopUi.sectionHeader(g,label,header[0],header[1],header[2],header[3],1,trailing);
         }finally{g.flush();pose.popPose();}
     }

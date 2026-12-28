@@ -43,7 +43,7 @@ final class ShopSurfaceLayout {
     static final class Store{
         private final int[] a;
         static Store fromReceipt(int[] receipt){
-            return receipt==null||receipt.length!=32+35*4||receipt[0]!=1?null:new Store(receipt);
+            return receipt==null||receipt.length!=32+35*4||(receipt[0]!=1&&receipt[0]!=2)?null:new Store(receipt);
         }
         private Store(int[] receipt){a=receipt.clone();}
         /** A read-only offer binding has the same inspector root, title,
@@ -111,6 +111,18 @@ final class ShopSurfaceLayout {
         int chartStatsY(){return r(31).y0();}int chartFooterY(){return r(32).y0();}
         Clip ledgerFrame(){return r(33);}Clip ledger(){return r(34);}
         int bodyY(){return listFrame().y0();}int bodyBottom(){return detailFrame().y1();}
+    }
+    /** Read only the common popup receipt; visible rows are the exact same
+     * native logical rectangles used by draw and pointer selection. */
+    static final class ActionList {
+        private final int[] a;
+        private ActionList(int[] a){this.a=a.clone();}
+        static ActionList parse(int[] a){return a==null||a.length<24||a[0]!=2||a[3]<1||a.length!=20+4*a[3]?null:new ActionList(a);}
+        int inset(){return a[1];}int visible(){return a[3];}
+        private Clip rect(int at){return Clip.box(a[at],a[at+1],a[at+2],a[at+3]);}
+        Clip frame(){return rect(4);}Clip title(){return rect(8);}Clip body(){return rect(12);}Clip rail(){return rect(16);}
+        Clip row(int index){if(index<0||index>=visible())throw new IndexOutOfBoundsException(index);return rect(20+4*index);}
+        int indexAt(double x,double y,int offset){for(int i=0;i<visible();i++)if(contains(row(i),x,y))return offset+i;return -1;}
     }
     static boolean contains(Clip r,double mx,double my){return mx>=r.x0&&mx<r.x1&&my>=r.y0&&my<r.y1;}
 

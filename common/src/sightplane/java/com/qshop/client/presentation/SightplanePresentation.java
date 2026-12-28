@@ -26,6 +26,9 @@ final class SightplanePresentation {
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
         fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow,headMeasureBelowStyled,headPaintBelowStyled,styledRows,styledMeasure,styledDraw,styledLine,scrollTabs,expandSearch,searchProgress,quantityGroup,readoutMeasure,readoutDraw,
         densityCandidates,densityCandidatesGui,controlHeight,headingCap,descriptionLineHeight,panelPlan,formRows,inspectorBase,inspectorFit,inspectorDescription,inspectorAsset,inspectorAssetScroll,inspectorDescriptionScroll,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH,equalPeers,anchoredRow,fillPeers,projectRect,screenRects,subtractRects,inverse,formWorkspace,captionRow,fixedGrid,fontRequested,fontTokens,fontProjected,headerBandProjected,nearestFit,headStyleFactory;
+    private final MethodHandle formalMetrics,formalTrailing,formalMeasure,formalPaint,formalMeasureStyled,formalPaintStyled,formalMeasureRow,formalMeasureRowStyled,formWorkspaceV2Controlled,
+        inspectorFitV2,formWorkspaceV2,formColumnsFrame,formColumnsProbe,formColumnsPlan,modalListFit,modalListCursor;
+    private final Map<Integer,Object> formalDensity=new HashMap<>();
     private final Object peerStart,peerCenter,peerEnd;
     private final Object theme,field,vertical,horizontal,pack,paneStyle;
     private Object headStyle,fontPreference;
@@ -66,6 +69,26 @@ final class SightplanePresentation {
         headPaintBelow=method("UiSectionHeaderPainter","paintBelow",g,type("UiSectionHeader$BelowPlan"),t);
         headMeasureBelowStyled=method("UiSectionHeaderPainter","measureBelowStyled",r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"));
         headPaintBelowStyled=method("UiSectionHeaderPainter","paintBelowStyled",g,type("UiSectionHeader$BelowPlan"),Component.class,t);
+        formalMetrics=method("UiFormalHeader","bandForTransform",double.class,double.class,int[].class,i,int[].class);
+        formalTrailing=method("UiFormalHeader","trailingRects",int[].class,i,i,int[].class,int[].class);
+        Class<?> den=type("UiDensity"),fs=type("UiFormalHeader$Plan");
+        formalMeasure=method("UiSectionHeaderPainter","measureFormal",r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"),den);
+        formalPaint=method("UiSectionHeaderPainter","paintFormal",g,fs,t);
+        formalMeasureStyled=method("UiSectionHeaderPainter","measureFormalStyled",r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"),den);
+        formalPaintStyled=method("UiSectionHeaderPainter","paintFormalStyled",g,fs,Component.class,t);
+        formalMeasureRow=method("UiSectionHeaderPainter","measureFormal",r,r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"),den,double.class);
+        formalMeasureRowStyled=method("UiSectionHeaderPainter","measureFormalStyled",r,r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"),den,double.class);
+        formWorkspaceV2Controlled=method("UiFormWorkspace","fitV2",i,i,double.class,i,int[].class,int[].class,int[].class,i,int[][].class,int[].class,double.class,b);
+        for(String density:new String[]{"COMPACT","DEFAULT","COMFORTABLE"}){
+            Object value=constant("UiDensity",density);formalDensity.put((Integer)den.getMethod("insetPx").invoke(value),value);
+        }
+        inspectorFitV2=method("UiInspectorWorkspace","fitV2",i,i,double.class,i,int[].class,int[][].class,int[].class,double.class);
+        formWorkspaceV2=method("UiFormWorkspace","fitV2",i,i,double.class,i,int[].class,int[].class,int[].class,i,int[][].class,int[].class,double.class);
+        formColumnsFrame=method("UiFormColumns","frameRects",i,i,i,i,i,i,i,i,i,i,i,i,i,i,i);
+        formColumnsProbe=method("UiFormColumns","columnRects",i,i,i,i,i,i,i,i);
+        formColumnsPlan=method("UiFormColumns","planRects",i,i,i,i,i,i,i,i,i,int[].class,int[].class,int[].class,int[].class);
+        modalListFit=method("UiModalList","fitFormalRects",i,i,i,i,i,i,i,i,double.class,double.class,int[][].class,int[].class);
+        modalListCursor=method("UiModalList","cursor",i,i,i,i,i,b);
         headClose=method("UiSectionHeaderPainter","close");
         headStyleFactory=method("UiSectionHeader$Style","section");
         rect=ctor("UiGeometry$Rect",i,i,i,i);
@@ -146,6 +169,66 @@ final class SightplanePresentation {
     int[][] densityCandidates() throws Throwable{return (int[][])densityCandidates.invoke();}
     int[][] densityCandidates(double local,boolean reserve) throws Throwable{
         return (int[][])densityCandidatesGui.invoke(Minecraft.getInstance().getWindow().getGuiScale()*local,reserve);
+    }
+    int[][] formalDensityCandidates(double local,boolean reserve) throws Throwable {
+        int[][] physical=densityCandidates(),projected=densityCandidates(local,reserve);
+        if(physical.length!=projected.length)return new int[0][];
+        int[][] result=new int[physical.length][];
+        for(int k=0;k<physical.length;k++){
+            if(projected[k].length!=8||physical[k].length!=8)return new int[0][];
+            result[k]=java.util.Arrays.copyOf(projected[k],9);result[k][8]=physical[k][0];
+        }
+        return result;
+    }
+    int[] formalMetrics(double local,int[] trailing,int inset) throws Throwable {
+        return (int[])formalMetrics.invoke(Minecraft.getInstance().getWindow().getGuiScale(),local,trailing,inset,fontPx());
+    }
+    int[] formalTrailing(int[] band,int rowH,int gap,int[] widths,int[] heights) throws Throwable {
+        return (int[])formalTrailing.invoke(band,rowH,gap,widths,heights);
+    }
+    boolean formalHeaderV2(GuiGraphics g,Component label,int x,int y,int w,int h,double local,int inset,int[] controls) throws Throwable {
+        double effective=Minecraft.getInstance().getWindow().getGuiScale()*local;
+        Object density=formalDensity.get(inset);
+        if(density==null||w<1||h<1||!Double.isFinite(effective)||effective<1||controls.length%4!=0)return false;
+        fontPx();if(heading==null)heading=headCtor.invoke();
+        boolean authored=styled(label);
+        Optional<?> plan=(Optional<?>)(authored?formalMeasureStyled:formalMeasure).invoke(heading,rect.invoke(x,y,w,h),rects(controls),label,scaleCtor.invoke(effective),headStyle,density);
+        return plan.isPresent()&&(authored?(boolean)formalPaintStyled.invoke(heading,g,plan.get(),label,theme):(boolean)formalPaint.invoke(heading,g,plan.get(),theme));
+    }
+    boolean formalHeaderV2(GuiGraphics g,Component label,int[] band,int[] row,double local,int inset,int[] controls) throws Throwable {
+        double nativeGui=Minecraft.getInstance().getWindow().getGuiScale();Object density=formalDensity.get(inset);
+        if(density==null||band==null||band.length!=4||row==null||row.length!=4||!Double.isFinite(local)||local<=0||controls==null||controls.length%4!=0)return false;
+        fontPx();if(heading==null)heading=headCtor.invoke();boolean authored=styled(label);
+        Optional<?> plan=(Optional<?>)(authored?formalMeasureRowStyled:formalMeasureRow).invoke(heading,
+            rect.invoke(band[0],band[1],band[2],band[3]),rect.invoke(row[0],row[1],row[2],row[3]),rects(controls),label,scaleCtor.invoke(nativeGui),headStyle,density,local);
+        return plan.isPresent()&&(authored?(boolean)formalPaintStyled.invoke(heading,g,plan.get(),label,theme):(boolean)formalPaint.invoke(heading,g,plan.get(),theme));
+    }
+    int[] formWorkspaceV2(int vw,int vh,double local,int minimum,int[] spec,int[] rows,int[] gaps,int scroll,boolean hasHeaderControls) throws Throwable {
+        double nativeGui=Minecraft.getInstance().getWindow().getGuiScale();
+        return (int[])formWorkspaceV2Controlled.invoke(vw,vh,nativeGui*local,minimum,spec,rows,gaps,scroll,densityCandidates(),fontPx(),nativeGui,hasHeaderControls);
+    }
+    int[] inspectorWorkspaceV2(int w,int h,double local,int minimum,int[] spec) throws Throwable{
+        double nativeGui=Minecraft.getInstance().getWindow().getGuiScale();
+        return (int[])inspectorFitV2.invoke(w,h,nativeGui*local,minimum,spec,densityCandidates(),fontPx(),nativeGui);
+    }
+    int[] formWorkspaceV2(int vw,int vh,double local,int minimum,int[] spec,int[] rows,int[] gaps,int scroll) throws Throwable{
+        double nativeGui=Minecraft.getInstance().getWindow().getGuiScale();
+        return (int[])formWorkspaceV2.invoke(vw,vh,nativeGui*local,minimum,spec,rows,gaps,scroll,densityCandidates(),fontPx(),nativeGui);
+    }
+    int[] formColumnsFrame(int vw,int vh,int pl,int pr,int ml,int mr,int inset,int gutter,int outer,int head,int after,int foot,int before,int hit,int natural) throws Throwable{
+        return (int[])formColumnsFrame.invoke(vw,vh,pl,pr,ml,mr,inset,gutter,outer,head,after,foot,before,hit,natural);
+    }
+    int[] formColumnsProbe(int x,int y,int w,int h,int gutter,int ml,int mr,int section) throws Throwable{
+        return (int[])formColumnsProbe.invoke(x,y,w,h,gutter,ml,mr,section);
+    }
+    int[] formColumnsPlan(int x,int y,int w,int h,int gutter,int ml,int mr,int section,int offset,int[] lh,int[] lg,int[] rh,int[] rg) throws Throwable{
+        return (int[])formColumnsPlan.invoke(x,y,w,h,gutter,ml,mr,section,offset,lh,lg,rh,rg);
+    }
+    int[] modalListFit(int x,int y,int w,int h,int ax,int ay,int total,int minW,double local) throws Throwable{
+        return (int[])modalListFit.invoke(x,y,w,h,ax,ay,total,minW,Minecraft.getInstance().getWindow().getGuiScale(),local,densityCandidates(),fontPx());
+    }
+    int[] modalListCursor(int offset,int focus,int delta,int total,int visible,boolean keyboard) throws Throwable{
+        return (int[])modalListCursor.invoke(offset,focus,delta,total,visible,keyboard);
     }
     int controlHeight(double local) throws Throwable{return projectedFont(local)[7];}
     int headingCap(double local) throws Throwable{return projectedFont(local)[0];}

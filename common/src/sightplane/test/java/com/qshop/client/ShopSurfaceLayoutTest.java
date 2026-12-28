@@ -31,6 +31,7 @@ public final class ShopSurfaceLayoutTest {
         System.out.println("12 layout cases passed");
         workspaceProperties();
         requesterPickerProperties();
+        actionListProperties();
         System.out.println("Formal administrative frame/row geometry now checked by UI Lib checkFormWorkspace");
         System.out.println("Projection/occlusion exhaustive geometry contract now lives in UI Lib checkViewportProjection");
 
@@ -52,6 +53,9 @@ public final class ShopSurfaceLayoutTest {
         check(w.grid().equals(clip(18,54,184,120))&&w.list().equals(clip(18,28,184,154)),"host does not shave scrollbar from real row width");
         check(w.gridScrollLane().equals(clip(202,54,6,120))&&w.confirm().equals(clip(250,164,120,18)),"library receipt remains exact native hit shape");
         check(w.equals(ShopSurfaceLayout.Store.fromReceipt(receipt)),"stable receipt comparison");
+        receipt[0]=2;receipt[12]=21;receipt[13]=26;receipt[14]=16;
+        var v2=ShopSurfaceLayout.Store.fromReceipt(receipt);
+        check(v2!=null&&v2.titleHeight()==21&&v2.headingBandH()==26&&v2.controlY()==v2.headerY()+2,"V2 exact title-row versus rule band");
         receipt[0]=0;check(ShopSurfaceLayout.Store.fromReceipt(receipt)==null,"unknown receipt version rejected");
         for(int cap:new int[]{0,1,2,3,99,10000,Integer.MAX_VALUE}){
             for(long quantity:new long[]{Long.MIN_VALUE,-1,0,1,2,20,10000,Integer.MAX_VALUE,Long.MAX_VALUE}){
@@ -91,6 +95,32 @@ public final class ShopSurfaceLayoutTest {
         check(original.assets().equals(clip(260,80,180,80))&&readonly.confirm().equals(original.confirm()),"original trade and actual CTA geometry unchanged");
         plan[8]=259;check(original.withReadonlyAssets(plan).equals(original),"reject misaligned shared body receipt");
         System.out.println("Requester readonly identity and actual UI Lib asset receipt adapter: 20,013 checks PASS (pure host contract; no game transaction asserted).");
+    }
+    private static void actionListProperties(){
+        int assertions=0;
+        // Typed host receipt adapter: do not recompute shared positions. Even
+        // a last-half logical native pixel must activate the actual row, not
+        // its peer lane. Validate every click boundary, offsets and malformed ABI.
+        for(int visible=1;visible<=4;visible++)for(int offset=0;offset<=4-visible;offset++){
+            int[] a=new int[20+4*visible];a[0]=2;a[1]=24;a[2]=18;a[3]=visible;
+            int[] base={20,30,160,70+18*visible,28,38,144,30,28,82,144,18*visible,172,82,6,18*visible};
+            System.arraycopy(base,0,a,4,base.length);
+            for(int j=0;j<visible;j++)System.arraycopy(new int[]{28,82+18*j,144,18},0,a,20+4*j,4);
+            var menu=ShopSurfaceLayout.ActionList.parse(a);
+            check(menu!=null&&menu.visible()==visible&&menu.inset()==24,"valid formal action list ABI");
+            for(int j=0;j<visible;j++){
+                var r=menu.row(j);
+                check(menu.indexAt(r.x0(),r.y0(),offset)==offset+j,"inclusive row start");
+                check(menu.indexAt(r.x1()-.1,r.y1()-.1,offset)==offset+j,"exact physical near edge selects row");
+                check(menu.indexAt(r.x1(),r.y0()+1,offset)==-1,"rail outside row");
+                check(menu.indexAt(r.x0(),r.y1(),offset)==(j==visible-1?-1:offset+j+1),"half-open row edges");
+                assertions+=4;
+            }
+            a[0]=1;check(ShopSurfaceLayout.ActionList.parse(a)==null,"reject old/nonmatching popup ABI");
+            a[0]=2;check(ShopSurfaceLayout.ActionList.parse(java.util.Arrays.copyOf(a,a.length-1))==null,"reject incomplete popup hit geometry");
+            assertions+=3;
+        }
+        System.out.println("Formal V2 genuine modal-list receipt boundaries and unknown/partial refusal: "+assertions+" assertions PASS");
     }
     private static void check(boolean pass,String label){if(!pass)throw new AssertionError(label);}
 }

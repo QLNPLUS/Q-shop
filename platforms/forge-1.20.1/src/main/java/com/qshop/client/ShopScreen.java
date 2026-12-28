@@ -174,6 +174,12 @@ public class ShopScreen extends QShopScreen {
     private int tabMenuIndex = -1;
     private int tabMenuX = 0;
     private int tabMenuY = 0;
+    private ShopSurfaceLayout.ActionList formalMenu;
+    private int formalMenuOffset,formalMenuFocus=-1;
+    private String formalMenuTab="",formalMenuEntry="";
+    private int formalMenuServerTab=-1,formalMenuServerEntry=-1;
+    private boolean formalMenuDragging;
+
 
     // ---- 交易悬浮窗(统一 200×174 面板,全部单物品/多物品/指令交易共用一套界面) ----
     private static final int TRADE_W = 200;
@@ -647,14 +653,14 @@ public class ShopScreen extends QShopScreen {
         if(projected==null||projected.length==0)return null;
         int[] profile=projected[0],font=ShopUi.fontRoleTokensPx();if(font==null)return null;
         if(plannedW==width&&plannedH==height&&scale==plannedScale&&java.util.Arrays.equals(profile,plannedProfile)&&java.util.Arrays.equals(font,plannedFontRoles))return plannedStore;
-        int minimumBand=Math.max(1,ShopUi.formalHeaderHeight(scale,0));
+        int minimumBand=1;
         plannedW=width;plannedH=height;plannedScale=scale;plannedProfile=profile.clone();plannedFontRoles=font;
-        var committed=ShopSurfaceLayout.Store.fromReceipt(ShopUi.inspectorWorkspace(width,height,scale,minimumBand,ShopSurfaceLayout.INSPECTOR_SPEC));
+        var committed=ShopSurfaceLayout.Store.fromReceipt(ShopUi.inspectorWorkspaceV2(width,height,scale,minimumBand,ShopSurfaceLayout.INSPECTOR_SPEC));
         if(committed!=null&&readonlyRequesterPicker()){
             var f=committed.detailFrame();
-            int header=committed.assets().y0()-committed.detail().y0()-committed.gap();
+            int header=committed.assets().y0()-committed.detail().y0()-committed.section();
             int[] plan=ShopUi.panelPlan(f.x0(),f.y0(),f.x1()-f.x0(),f.y1()-f.y0(),committed.pad(),committed.scrollHit(),
-                header,committed.gap(),committed.confirmH(),committed.gap());
+                header,committed.section(),committed.confirmH(),committed.gap());
             committed=committed.withReadonlyAssets(plan);
         }
         return plannedStore=committed;
@@ -808,8 +814,15 @@ public class ShopScreen extends QShopScreen {
                 (editMode?Math.min(editButtonX(),addButtonX()):editButtonX()):Integer.MAX_VALUE);
     }
     private int headerInset(){return ShopSurfaceLayout.headerInset(ShopSurface.metric("contentPadding",4));}
+    private int[] headerControlRect(int ordinal){
+        var store=workspace();int[] widths=new int[ordinal+1],heights=new int[ordinal+1];
+        java.util.Arrays.fill(widths,store.controlH());java.util.Arrays.fill(heights,store.controlH());
+        return ShopUi.formalTrailing(ShopViewport.pack(store.headerBand()),store.titleHeight(),store.gap(),widths,heights);
+    }
     private int headerControl(int ordinal,int legacyFromRight){
-        return ShopSurface.active()?workspace().controlX(ordinal):left+panelWidth()-legacyFromRight;
+        if(!ShopSurface.active())return left+panelWidth()-legacyFromRight;
+        int[] receipt=headerControlRect(ordinal);
+        return receipt!=null&&receipt.length==4*(ordinal+1)?receipt[0]:workspace().controlX(ordinal);
     }
     private int layoutButtonX() {
         return ShopLayoutDebug.x(ShopLayoutDebug.Widget.LAYOUT_BUTTON, left + panelWidth() - 38);
@@ -1550,7 +1563,7 @@ public class ShopScreen extends QShopScreen {
         ShopViewport.Occlusion behind=null;
         if(menuIndex>=0||tabMenuIndex>=0){
             var win=Minecraft.getInstance().getWindow();
-            var cut=ShopSurfaceLayout.Clip.box(menuIndex>=0?menuX:tabMenuX,menuIndex>=0?menuY:tabMenuY,MENU_W,MENU_H);
+            var cut=formalMenu!=null?formalMenu.frame():ShopSurfaceLayout.Clip.box(menuIndex>=0?menuX:tabMenuX,menuIndex>=0?menuY:tabMenuY,MENU_W,MENU_H);
             behind=new ShopViewport.Occlusion(width,height,win.getWidth(),win.getHeight(),
                     QShopScreenInput.renderScale(),win.getGuiScale(),cut);
         }
@@ -1639,7 +1652,7 @@ public class ShopScreen extends QShopScreen {
      * full-width lower rule as the canonical library header. */
     private void paintWorkspaceHeading(GuiGraphics g,Component heading,ShopSurfaceLayout.Clip band,int titleH,int[] controls){
         int x=band.x0(),y=band.y0(),w=band.x1()-x,h=band.y1()-y;
-        if(ShopSurface.panelHeader(g,heading,x,y,w,h,controls))return;
+        if(ShopSurface.formalHeader(g,heading,x,y,w,h,workspace().densityPx(),titleH,controls))return;
         int right=band.x1();
         for(int i=0;i+3<controls.length;i+=4)right=Math.min(right,controls[i]-workspace().gap());
         int room=Math.max(1,right-x);
@@ -1667,13 +1680,13 @@ public class ShopScreen extends QShopScreen {
             }
             int right=actualTitleRight;
             if(editMode){
-                right-=12;int yy=w.controlY()+2;
+                right-=12;int yy=w.headerY()+(w.titleHeight()-12)/2;
                 ShopSurface.surface(g,"icon:SETTINGS",right,yy,12,12,
                         mouseX>=titleX&&mouseX<actualTitleRight&&mouseY>=w.headerY()&&mouseY<w.headerY()+w.titleHeight()?ShopUi.HOVER:0);
                 trailing.add(right);trailing.add(yy);trailing.add(12);trailing.add(12);right-=w.gap();
             }
             if(!data.icon.isEmpty()){
-                int xx=right-16,yy=w.controlY();g.renderItem(data.icon,xx,yy);
+                int xx=right-16,yy=w.headerY()+(w.titleHeight()-16)/2;g.renderItem(data.icon,xx,yy);
                 trailing.add(xx);trailing.add(yy);trailing.add(16);trailing.add(16);
             }
             paintWorkspaceHeading(g,title,heading,w.titleHeight(),trailing.stream().mapToInt(Integer::intValue).toArray());
@@ -1757,38 +1770,49 @@ public class ShopScreen extends QShopScreen {
             if(!currency.id.equals(primary.id)&&data.balances.containsKey(currency.id))values.add(walletValue(currency));
         var w=workspace();int right=ledger.x1(),left=mid+w.gap(),available=right-left,y=ledger.y0(),h=ledger.y1()-y,gap=w.gap();
         Component label=Component.translatable("qshop.gui.balance"),empty=Component.empty();
-        int total=0,visible=0;
-        for(WalletValue value:values){
-            int width=walletWidth(value,visible==0?label:empty,available,gap,h);
-            if(total+width+(visible==0?0:gap)>available)break;
-            total+=width+(visible==0?0:gap);visible++;
+        if(available<1)return;
+        // Domain code selects complete, real values. The common right-anchored
+        // row owns all committed x/y and gap placement. An overflow badge
+        // never replaces or guesses the actual custom currency component.
+        int[] measured=new int[values.size()];long[] prefix=new long[values.size()+1];int count=0;
+        for(int i=0;i<values.size();i++){
+            measured[i]=Math.max(1,walletWidth(values.get(i),i==0?label:empty,available,gap,h));
+            prefix[i+1]=prefix[i]+measured[i]+(i>0?gap:0);
+            if(prefix[i+1]>available&&i>0)break;count=i+1;
         }
-        int omitted=visible<values.size()?measureWallet(Component.literal("+"+(values.size()-visible)),available,"body")+gap:0;
-        while(visible>1&&total+omitted>available){
-            total-=walletWidth(values.get(--visible),empty,available,gap,h)+gap;
-            omitted=measureWallet(Component.literal("+"+(values.size()-visible)),available,"body")+gap;
+        int[] peers=null;
+        while(count>=1){
+            int omitted=values.size()-count;
+            int n=count+(omitted>0?1:0);int[] widths=new int[n],heights=new int[n];
+            java.util.Arrays.fill(heights,h);long need=prefix[count];
+            System.arraycopy(measured,0,widths,0,count);
+            if(omitted>0){widths[n-1]=Math.max(1,measureWallet(Component.literal("+"+omitted),available,"body"));need+=widths[n-1]+gap;}
+            if(need>available&&count==1){
+                // The primary full formatter remains in the tooltip. Display
+                // its own clipped styled value at nominal size, not a fake sum.
+                int remainder=available-(omitted>0?widths[n-1]+gap:0);
+                if(remainder>0)widths[0]=Math.min(widths[0],remainder);
+                else {n=1;widths=new int[]{available};heights=new int[]{h};}
+                need=available;
+            }
+            if(need<=available)peers=ShopUi.formalTrailing(new int[]{left,y,available,h},h,gap,widths,heights);
+            if(peers!=null&&peers.length==n*4)break;
+            peers=null;count--;
         }
-        if(visible==0)visible=1;
-        final int count=visible,extraW=values.size()>visible?measureWallet(Component.literal("+"+(values.size()-visible)),available,"body")+gap:0;
+        if(peers==null)return;
+        final int visible=count;final int[] actual=peers;
         var walletRegion=new ShopSurfaceLayout.Clip(left,y,right,ledger.y1());
         drawBehind(g,mask,walletRegion,false,()->{
-            int cursor=right;
-            if(count<values.size()){
-                Component more=Component.literal("+"+(values.size()-count));
-                ShopSurface.text(g,more,cursor-extraW,y,extraW-gap,h,"body_right",false,ShopSurface.ink("muted",0xffcccccc));
-                cursor-=extraW;
-            }
-            for(int i=count-1;i>=0;i--){
-                WalletValue value=values.get(i);Component caption=i==0?label:empty;
-                int room=Math.max(1,cursor-left),width=Math.min(room,walletWidth(value,caption,available,gap,h));
-                if(value.amount()==null||!ShopUi.readout(g,cursor-width,y,width,h,caption,value.amount(),value.unit(),false,ShopSurface.localScale(g))){
-                    // Complex/overflow formatting is a whole original Component
-                    // in the shared fixed cap; full original values are always
-                    // available in the tooltip, never spuriously parsed.
+            for(int i=0;i<visible;i++){
+                var r=ShopViewport.rect(actual,4*i);WalletValue value=values.get(i);Component caption=i==0?label:empty;int width=r.x1()-r.x0();
+                if(value.amount()==null||!ShopUi.readout(g,r.x0(),r.y0(),width,r.y1()-r.y0(),caption,value.amount(),value.unit(),false,ShopSurface.localScale(g))){
                     Component complete=caption.getString().isEmpty()?value.full():caption.copy().append(": ").append(value.full());
-                    ShopSurface.text(g,complete,cursor-width,y,width,h,"body_right",false,ShopSurface.ink("text",0xffffffff));
+                    ShopSurface.text(g,complete,r.x0(),r.y0(),width,r.y1()-r.y0(),"body_right",false,ShopSurface.ink("text",0xffffffff));
                 }
-                cursor-=width+gap;
+            }
+            if(actual.length==4*(visible+1)){
+                var r=ShopViewport.rect(actual,visible*4);
+                ShopSurface.text(g,Component.literal("+"+(values.size()-visible)),r.x0(),r.y0(),r.x1()-r.x0(),r.y1()-r.y0(),"body_right",false,ShopSurface.ink("muted",0xffcccccc));
             }
         });
         if(mask==null&&ShopSurfaceLayout.contains(walletRegion,mx,my))
@@ -2342,7 +2366,88 @@ public class ShopScreen extends QShopScreen {
     }
 
     /** 右键菜单：所有内容继承当前 PoseStack 的显式浮层深度。 */
+    private Component[] formalMenuLabels(boolean tab){
+        return tab?new Component[]{Component.translatable("qshop.gui.edit_short"),Component.translatable("qshop.gui.remove"),
+                Component.translatable("qshop.gui.move_up"),Component.translatable("qshop.gui.move_down")}:
+            new Component[]{Component.translatable("qshop.gui.remove"),Component.translatable("qshop.gui.copy"),
+                Component.translatable("qshop.gui.move_up"),Component.translatable("qshop.gui.move_down")};
+    }
+    private Component formalMenuTitle(boolean tab){
+        return Component.translatable(tab?"qshop.gui.edit_short":"qshop.gui.trade_item");
+    }
+    private boolean openFormalMenu(boolean tab,int x,int y){
+        if(!editMode||!view.editingAllowed())return false;
+        int t=tab?tabMenuIndex:activeTab;
+        if(t<0||t>=visibleTabs.size())return false;
+        var current=visibleTabs.get(t);
+        if(current.uuid==null||current.uuid.isBlank())return false;
+        if(!tab&&(menuIndex<0||menuIndex>=data.entries.size()||data.entries.get(menuIndex).uuid==null||data.entries.get(menuIndex).uuid.isBlank()))return false;
+        double scale=QShopScreenInput.renderScale();
+        int minW=ShopUi.textWidth(formalMenuTitle(tab),"heading",scale)+ShopUi.space(28,scale,4);
+        for(Component label:formalMenuLabels(tab))minW=Math.max(minW,ShopUi.textWidth(label,"body",scale)+2*workspace().gap());
+        var safe=ShopSurfaceLayout.Clip.box(workspace().x(),workspace().y(),workspace().width(),workspace().height());
+        var fit=ShopSurfaceLayout.ActionList.parse(ShopUi.modalListFit(safe.x0(),safe.y0(),safe.x1()-safe.x0(),safe.y1()-safe.y0(),x,y,4,minW,scale));
+        if(fit==null)return false;
+        formalMenu=fit;formalMenuOffset=0;formalMenuFocus=-1;formalMenuDragging=false;
+        formalMenuTab=current.uuid;formalMenuServerTab=serverTabIndex(t);
+        formalMenuEntry=tab?"":data.entries.get(menuIndex).uuid;formalMenuServerEntry=tab?-1:serverIndex(menuIndex);
+        return true;
+    }
+    private boolean formalMenuValid(boolean tab){
+        if(formalMenu==null||!ShopSurface.active()||!editMode||!view.editingAllowed())return false;
+        int t=tab?tabMenuIndex:activeTab;
+        if(t<0||t>=visibleTabs.size()||!formalMenuTab.equals(visibleTabs.get(t).uuid)||formalMenuServerTab!=serverTabIndex(t))return false;
+        return tab||menuIndex>=0&&menuIndex<data.entries.size()&&formalMenuEntry.equals(data.entries.get(menuIndex).uuid)&&formalMenuServerEntry==serverIndex(menuIndex);
+    }
+    private boolean formalMenuEnabled(boolean tab,int i){
+        if(!formalMenuValid(tab)||i<0||i>3)return false;
+        int source=tab?serverTabIndex(tabMenuIndex):serverIndex(menuIndex);
+        if(i==2)return source>0;
+        if(i==3)return tab?source+1<data.tabs.size():source+1<visibleTabs.get(activeTab).entries.size();
+        return true;
+    }
+    private void closeFormalMenu(){
+        formalMenu=null;formalMenuOffset=0;formalMenuFocus=-1;formalMenuDragging=false;formalMenuTab="";formalMenuEntry="";formalMenuServerTab=-1;formalMenuServerEntry=-1;
+    }
+    private void renderFormalMenu(GuiGraphics g,int mx,int my,boolean tab){
+        if(!formalMenuValid(tab)){if(tab)closeTabMenu();else closeMenu();return;}
+        var plan=formalMenu;var frame=plan.frame();var box=plan.title();double local=QShopScreenInput.renderScale();
+        int[] metrics=ShopUi.formalMetrics(local,new int[0],plan.inset());
+        ShopSurface.surface(g,"modal",frame.x0(),frame.y0(),frame.x1()-frame.x0(),frame.y1()-frame.y0(),0);
+        if(metrics!=null&&metrics.length==3)ShopSurface.paintAdminMasthead(g,font,formalMenuTitle(tab),box,new int[0],plan.inset(),metrics[1]);
+        Component[] labels=formalMenuLabels(tab);
+        for(int i=0;i<plan.visible();i++){
+            int action=formalMenuOffset+i;if(action>=labels.length)break;var r=plan.row(i);
+            boolean enabled=formalMenuEnabled(tab,action),hover=ShopSurfaceLayout.contains(r,mx,my);
+            int state=ShopSurface.state(hover&&enabled,action==formalMenuFocus,!enabled)|(i%2==1?ShopUi.ROW_ALTERNATE:0);
+            ShopSurface.surface(g,"listRow",r.x0(),r.y0(),r.x1()-r.x0(),r.y1()-r.y0(),state);
+            int textGap=workspace().gap();
+            ShopSurface.text(g,labels[action],r.x0()+textGap,r.y0(),Math.max(1,r.x1()-r.x0()-2*textGap),r.y1()-r.y0(),"body",false,ShopSurface.ink(enabled?"text":"muted",0xffffffff));
+        }
+        if(plan.visible()<4)drawSharedScroll(g,plan.rail(),plan.visible(),4,formalMenuOffset,false,formalMenuDragging);
+    }
+    private void runFormalMenuAction(boolean tab,int i){
+        if(!formalMenuEnabled(tab,i)){if(!formalMenuValid(tab)){if(tab)closeTabMenu();else closeMenu();}return;}
+        QShopSoundEffects.playButtonClick();if(tab){tabMenuAction(i);closeTabMenu();}else {menuAction(i);closeMenu();}
+    }
+    private boolean formalMenuClick(double mx,double my,int button,boolean tab){
+        if(formalMenu==null)return false;
+        if(!formalMenuValid(tab)){if(tab)closeTabMenu();else closeMenu();return true;}
+        if(button==0){
+            if(formalMenu.visible()<4&&ShopSurfaceLayout.contains(formalMenu.rail(),mx,my)){
+                formalMenuDragging=true;formalMenuFocus=-1;formalMenuOffset=sharedScrollOffset(formalMenu.rail(),formalMenu.visible(),4,formalMenuOffset,my,false);return true;
+            }
+            int action=formalMenu.indexAt(mx,my,formalMenuOffset);if(action>=0){runFormalMenuAction(tab,action);return true;}
+        }
+        if(!ShopSurfaceLayout.contains(formalMenu.frame(),mx,my)){if(tab)closeTabMenu();else closeMenu();}
+        return true;
+    }
+    private void formalMenuStep(int delta,boolean keyboard){
+        int[] cursor=ShopUi.modalListCursor(formalMenuOffset,formalMenuFocus,delta,4,formalMenu.visible(),keyboard);
+        if(cursor!=null&&cursor.length==2){formalMenuOffset=cursor[0];formalMenuFocus=cursor[1];}
+    }
     private void renderMenu(GuiGraphics g, int mouseX, int mouseY) {
+        if(formalMenu!=null){renderFormalMenu(g,mouseX,mouseY,false);return;}
         ShopTextures.menuPanel(g, menuX, menuY, MENU_W, MENU_H);
         Component[] labels = {
                 Component.translatable("qshop.gui.remove"),
@@ -2364,6 +2469,7 @@ public class ShopScreen extends QShopScreen {
 
     /** tab 右键菜单:编辑 / 删除 / 上移 / 下移(与条目菜单同款布局) */
     private void renderTabMenu(GuiGraphics g, int mouseX, int mouseY) {
+        if(formalMenu!=null){renderFormalMenu(g,mouseX,mouseY,true);return;}
         ShopTextures.menuPanel(g, tabMenuX, tabMenuY, MENU_W, MENU_H);
         Component[] labels = {
                 Component.translatable("qshop.gui.edit_short"),
@@ -3181,6 +3287,7 @@ public class ShopScreen extends QShopScreen {
             // 清除可能卡住的拖拽状态(幽灵会盖在菜单上)
             pressedIndex = -1;
             dragActive = false;
+            if(formalMenu!=null)return formalMenuClick(mouseX,mouseY,button,false);
             int bx = menuX + 4;
             int by = menuY + 4;
             for (int i = 0; i < 4; i++) {
@@ -3206,6 +3313,7 @@ public class ShopScreen extends QShopScreen {
             overlayPointerCapture = true;
             pressedIndex = -1;
             dragActive = false;
+            if(formalMenu!=null)return formalMenuClick(mouseX,mouseY,button,true);
             int bx = tabMenuX + 4;
             int by = tabMenuY + 4;
             for (int i = 0; i < 4; i++) {
@@ -3432,6 +3540,9 @@ public class ShopScreen extends QShopScreen {
             return true;
         }
         // 菜单打开时吞掉一切拖动;交易窗打开时只响应窗内控件
+        if(formalMenu!=null&&formalMenuDragging&&button==0){
+            formalMenuOffset=sharedScrollOffset(formalMenu.rail(),formalMenu.visible(),4,formalMenuOffset,mouseY,false);return true;
+        }
         if (menuIndex >= 0 || tabMenuIndex >= 0) {
             return true;
         }
@@ -3474,6 +3585,7 @@ public class ShopScreen extends QShopScreen {
             gridDebugCaptured = false;
             return true;
         }
+        if(formalMenuDragging&&button==0)formalMenuDragging=false;
         if (overlayPointerCapture) {
             overlayPointerCapture = false;
             pressedIndex = -1;
@@ -3637,6 +3749,14 @@ public class ShopScreen extends QShopScreen {
                 return true;
             }
         }
+        if(formalMenu!=null){
+            boolean tab=tabMenuIndex>=0;
+            if(keyCode==GLFW.GLFW_KEY_ESCAPE){if(tab)closeTabMenu();else closeMenu();}
+            else if(keyCode==GLFW.GLFW_KEY_UP)formalMenuStep(-1,true);
+            else if(keyCode==GLFW.GLFW_KEY_DOWN)formalMenuStep(1,true);
+            else if(keyCode==GLFW.GLFW_KEY_ENTER||keyCode==GLFW.GLFW_KEY_KP_ENTER)runFormalMenuAction(tab,formalMenuFocus);
+            return true;
+        }
         if (menuIndex >= 0 && keyCode == 256) {
             closeMenu();
             return true;
@@ -3691,6 +3811,7 @@ public class ShopScreen extends QShopScreen {
             }
             return true;
         }
+        if(formalMenu!=null){if(delta!=0)formalMenuStep(delta>0?-1:1,false);return true;}
         if (menuIndex >= 0 || tabMenuIndex >= 0 || tradeModal()) {
             // 交易窗打开时,滚轮在数量输入框/滑块上用于调节数量;其余浮层区域仍然吃掉滚轮(商店不滚动)
             if (tradeIndex >= 0) {
@@ -5039,6 +5160,7 @@ public class ShopScreen extends QShopScreen {
         menuIndex = entryIndex;
         menuX = Mth.clamp(mx, 2, Math.max(2, width - MENU_W - 2));
         menuY = Mth.clamp(my, 2, Math.max(2, height - MENU_H - 2));
+        if(ShopSurface.active()&&!openFormalMenu(false,mx,my))closeMenu();
     }
 
     /** 打开 tab 右键菜单(编辑/删除/上移/下移) */
@@ -5049,6 +5171,7 @@ public class ShopScreen extends QShopScreen {
         tabMenuIndex = tabIndex;
         tabMenuX = Mth.clamp(mx, 2, Math.max(2, width - MENU_W - 2));
         tabMenuY = Mth.clamp(my, 2, Math.max(2, height - MENU_H - 2));
+        if(ShopSurface.active()&&!openFormalMenu(true,mx,my))closeTabMenu();
     }
 
     /** tab 菜单按钮动作:0 编辑 / 1 删除 / 2 上移 / 3 下移 */
@@ -5065,10 +5188,12 @@ public class ShopScreen extends QShopScreen {
     }
 
     private void closeTabMenu() {
+        if(tabMenuIndex>=0)closeFormalMenu();
         tabMenuIndex = -1;
     }
 
     private void closeMenu() {
+        if(menuIndex>=0)closeFormalMenu();
         menuIndex = -1;
     }
 

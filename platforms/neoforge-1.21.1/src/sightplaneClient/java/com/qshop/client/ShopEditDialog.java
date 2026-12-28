@@ -394,7 +394,7 @@ public class ShopEditDialog extends QShopScreen {
     private static final int[] FORM_SPEC={312,368,246,16,2,44,1,110},FORM_ROWS={16},FORM_GAPS={0};
     private record EditorPlan(ShopAdminForm frame,ShopSurfaceLayout.Clip body,int[] tabs,int[] tools){}
     private EditorPlan planEditor(double scale){
-        var f=ShopAdminForm.fit(width,height,scale,FORM_SPEC,FORM_ROWS,FORM_GAPS,0);if(f==null)return null;
+        var f=ShopAdminForm.fit(width,height,scale,FORM_SPEC,FORM_ROWS,FORM_GAPS,0,true);if(f==null)return null;
         // Native trade/currency/slot rows have real 14–22 logical-unit heights.
         // Fit a safe local coefficient rather than shrink the shared 18px body.
         if(f.bodyCap()>13)return null;
@@ -405,8 +405,7 @@ public class ShopEditDialog extends QShopScreen {
         var b=f.body();int y=tabs.y1()+f.section();if(b.y1()-y<110)return null;
         var body=ShopSurfaceLayout.Clip.box(b.x0(),y,ShopAdminForm.width(b),b.y1()-y);
         int type=1;for(ShopEntryType t:ShopEntryType.values())type=Math.max(type,ShopUi.textWidth(Component.translatable("qshop.type."+t.name()),"body",scale));
-        var header=f.title();int[] tools=ShopUi.anchoredRow(header.x0(),header.y0(),ShopAdminForm.width(header),f.controlH(),f.gap(),
-            new int[]{32,16,type},new int[]{32,16,type},new int[]{ShopAdminForm.width(header),16,type},new int[]{1,0,0},new int[]{0,16,0});
+        var header=f.title();int[] tools=f.trailing(32,new int[]{16,type},new int[]{16,f.controlH()});
         if(tools==null||tools.length!=12)return null;return new EditorPlan(f,body,tabRects,tools);
     }
     private void commitEditor(EditorPlan p,double scale){

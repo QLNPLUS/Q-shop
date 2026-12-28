@@ -275,6 +275,63 @@ public final class ShopUi {
         if(!enabled()||w<=0||h<=0||visible<=0)return offset;
         try{return driver.scrollOffset(x,y,w,h,visible,total,offset,coordinate,grab,localScale,horizontal);}catch(Throwable e){failed(e);return offset;}
     }
+    /** Additive formal V2 contract, cached during the complete optional-library probe. */
+    public static int[][] formalDensityCandidates(double localScale,boolean reserveScroll){
+        if(!enabled())return null;
+        try{return driver.formalDensityCandidates(localScale,reserveScroll);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] formalMetrics(double localScale,int[] trailingH,int physicalInset){
+        if(!enabled())return null;
+        try{return driver.formalMetrics(localScale,trailingH,physicalInset);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] formalTrailing(int[] band,int rowH,int gap,int[] widths,int[] heights){
+        if(!enabled())return null;
+        try{return driver.formalTrailing(band,rowH,gap,widths,heights);}catch(Throwable e){failed(e);return null;}
+    }
+    public static boolean formalHeaderV2(GuiGraphics g,Component label,int x,int y,int w,int h,double localScale,int densityInsetPx,int[] trailingRects){
+        if(!enabled())return false;
+        try{return driver.formalHeaderV2(g,label,x,y,w,h,localScale,densityInsetPx,trailingRects);}catch(Throwable e){failed(e);return false;}
+    }
+    public static int[] inspectorWorkspaceV2(int vw,int vh,double localScale,int minBand,int[] spec){
+        if(!enabled())return null;
+        try{return driver.inspectorWorkspaceV2(vw,vh,localScale,minBand,spec);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] formWorkspaceV2(int vw,int vh,double localScale,int minBand,int[] spec,int[] rows,int[] gaps,int offset){
+        if(!enabled())return null;
+        try{return driver.formWorkspaceV2(vw,vh,localScale,minBand,spec,rows,gaps,offset);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] formColumnsFrame(int vw,int vh,int pl,int pr,int ml,int mr,int inset,int gutter,int outer,int head,int after,int foot,int before,int hit,int natural){
+        if(!enabled())return null;
+        try{return driver.formColumnsFrame(vw,vh,pl,pr,ml,mr,inset,gutter,outer,head,after,foot,before,hit,natural);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] formColumnsProbe(int x,int y,int w,int h,int gutter,int ml,int mr,int section){
+        if(!enabled())return null;
+        try{return driver.formColumnsProbe(x,y,w,h,gutter,ml,mr,section);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] formColumnsPlan(int x,int y,int w,int h,int gutter,int ml,int mr,int section,int offset,int[] lh,int[] lg,int[] rh,int[] rg){
+        if(!enabled())return null;
+        try{return driver.formColumnsPlan(x,y,w,h,gutter,ml,mr,section,offset,lh,lg,rh,rg);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] modalListFit(int x,int y,int w,int h,int ax,int ay,int total,int minW,double local){
+        if(!enabled())return null;
+        try{return driver.modalListFit(x,y,w,h,ax,ay,total,minW,local);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] modalListCursor(int offset,int focus,int delta,int total,int visible,boolean keyboard){
+        if(!enabled())return null;
+        try{return driver.modalListCursor(offset,focus,delta,total,visible,keyboard);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] formFrame(int vw,int vh,int pl,int pr,int ml,int mr,int inset,int gutter,int outer,int head,int after,int foot,int before,int hit,int natural){
+        return formColumnsFrame(vw,vh,pl,pr,ml,mr,inset,gutter,outer,head,after,foot,before,hit,natural);
+    }
+    /** Projected native band, row and actual controls; preserves the true common physical center. */
+    public static boolean formalHeaderV2(GuiGraphics g,Component label,int[] band,int[] row,double ownerLocalScale,int densityInsetPx,int[] controls){
+        if(!enabled())return false;
+        try{return driver.formalHeaderV2(g,label,band,row,ownerLocalScale,densityInsetPx,controls);}catch(Throwable e){failed(e);return false;}
+    }
+    public static int[] formWorkspaceV2(int vw,int vh,double localScale,int minimumBand,int[] spec,int[] rows,int[] gaps,int offset,boolean hasHeaderControls){
+        if(!enabled())return null;
+        try{return driver.formWorkspaceV2(vw,vh,localScale,minimumBand,spec,rows,gaps,offset,hasHeaderControls);}catch(Throwable e){failed(e);return null;}
+    }
     public static void closeScreen(){
         if(driver!=null)try{driver.closeScreen();}catch(Throwable e){failed(e);}
     }

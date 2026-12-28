@@ -103,14 +103,12 @@ public class ItemNbtScreen extends QShopScreen {
     private record NbtPlan(ShopAdminForm frame,ShopSurfaceLayout.Clip tree,ShopSurfaceLayout.Clip status,int[] tools,int[] toolbar,int[] types){}
     private NbtPlan planNbt(double scale){
         int[] rows=snbtMode?new int[0]:new int[]{16,16,16,16},gaps=snbtMode?new int[0]:new int[]{0,1,2,1};
-        var f=ShopAdminForm.fit(width,height,scale,FORM_SPEC,rows,gaps,0);if(f==null)return null;
+        var f=ShopAdminForm.fit(width,height,scale,FORM_SPEC,rows,gaps,0,true);if(f==null)return null;
         var band=f.title();int control=f.controlH(),peer=f.gap();
         int count=Math.max(1,ShopUi.textWidth(Component.translatable("qshop.gui.count_field"),"body",scale));
         int countField=Math.max(44,ShopUi.textWidth(Component.literal("9999999"),"body",scale)+2*peer+8);
         int mode=Math.max(ShopUi.textWidth(Component.translatable("qshop.nbt.mode_tree"),"body",scale),ShopUi.textWidth(Component.translatable("qshop.nbt.mode_snbt"),"body",scale))+2*peer;
-        int[] tools=ShopUi.anchoredRow(band.x0(),band.y0(),ShopAdminForm.width(band),control,peer,
-            new int[]{28,16,count,countField,mode},new int[]{28,16,count,countField,mode},
-            new int[]{ShopAdminForm.width(band),16,count,countField,mode},new int[]{1,0,0,0,0},new int[]{0,16,0,0,0});
+        int[] tools=f.trailing(28,new int[]{16,count,countField,mode},new int[]{16,control,control,control});
         if(tools==null||tools.length!=20)return null;
         int[] tb=new int[0],types=new int[0];
         if(!snbtMode){
@@ -225,6 +223,11 @@ public class ItemNbtScreen extends QShopScreen {
     private QButton modalConfirmBtn;
     private QButton modalCancelBtn;
     private final List<AbstractWidget> modalWidgets = new ArrayList<>();
+    private record ModalForm(ShopAdminForm frame,int[] typeRects,ShopSurfaceLayout.Clip keyLabel,ShopSurfaceLayout.Clip keyField,
+                             ShopSurfaceLayout.Clip valueLabel,ShopSurfaceLayout.Clip valueField,ShopSurfaceLayout.Clip hint,ShopSurfaceLayout.Clip error){}
+    private ModalForm modalForm;
+    private boolean modalKeyLibrary,modalValueLibrary;
+
 
     public ItemNbtScreen(Screen parent, ItemStack stack, Consumer<ItemStack> onSave) {
         super(Component.literal(""));
@@ -334,27 +337,90 @@ public class ItemNbtScreen extends QShopScreen {
         }
     }
 
+    private Component modalHeading(){
+        return modalEditing?Component.translatable("qshop.nbt.modal_edit_title"):
+                Component.translatable("qshop.nbt.modal_add_title",modalTargetContainer==null?"root":modalTargetContainer.pathString());
+    }
+    private Component modalTypeLabel(NbtType type){
+        return Component.translatable("qshop.nbt.short."+type.name().toLowerCase(java.util.Locale.ROOT));
+    }
+    private ModalForm planModal(){
+        if(!ShopSurface.active()||formal==null)return null;
+        double local=QShopScreenInput.renderScale();
+        int control=Math.max(16,ShopUi.controlHeight(local)),line=Math.max(1,ShopUi.descriptionLineHeight(local));
+        int cap=Math.max(1,ShopUi.metric("body",8,local));
+        int minType=1;for(NbtType type:NbtType.values())minType=Math.max(minType,ShopUi.textWidth(modalTypeLabel(type),"body",local));
+        int caption=Math.max(ShopUi.textWidth(Component.translatable("qshop.nbt.field_key"),"body",local),
+                             ShopUi.textWidth(Component.translatable("qshop.nbt.field_value"),"body",local));
+        int minField=Math.max(60,ShopUi.textWidth(Component.literal("minecraft:"),"body",local));
+        int minAction=Math.max(ShopUi.textWidth(Component.translatable("qshop.nbt.modal_confirm"),"button",local),
+                ShopUi.textWidth(Component.translatable("qshop.gui.cancel"),"button",local));
+        int maxW=ShopAdminForm.width(formal.frame()),maxH=ShopAdminForm.height(formal.frame());
+        var types=NbtType.values();int[][] candidates=ShopUi.formalDensityCandidates(local,false);
+        if(candidates==null)return null;
+        for(int[] profile:candidates){
+            int pad=profile[0],peer=profile[3],section=profile[2];
+            int[] band=ShopUi.formalMetrics(local,new int[0],profile[8]);if(band==null||band.length!=3)continue;
+            final int typeMin=Math.max(control,minType+2*peer),actionMin=Math.max(control,minAction+2*peer);
+            for(int cols:new int[]{6,4,3}){
+                int typeRows=(types.length+cols-1)/cols;
+                int[] rows=new int[typeRows+4],gaps=new int[rows.length];
+                java.util.Arrays.fill(rows,control);java.util.Arrays.fill(gaps,1);gaps[0]=0;gaps[typeRows]=2;
+                rows[typeRows+2]=Math.max(line,cap+1);rows[typeRows+3]=Math.max(line,cap+1);
+                int bodyH=0;for(int i=0;i<rows.length;i++)bodyH+=rows[i]+(gaps[i]==2?section:gaps[i]==1?peer:0);
+                int wanted=Math.max(cols*typeMin+(cols-1)*peer,Math.max(caption+peer+minField,2*actionMin+peer));
+                int frameW=Math.min(maxW,Math.max(256,2*pad+wanted));
+                int frameH=2*pad+band[0]+band[2]+bodyH+section+control;
+                if(frameW<2*pad+wanted||frameH>maxH)continue;
+                int[] spec={frameW,frameH,wanted,control,2,actionMin,0,bodyH};
+                var f=ShopAdminForm.fitExact(width,height,local,spec,rows,gaps,0);if(f==null)continue;
+                int[] chips=new int[types.length*4];boolean good=true;
+                for(int j=0;j<typeRows;j++){
+                    var row=f.row(j);int count=Math.min(cols,types.length-j*cols);
+                    int[] rects=ShopUi.fillPeers(row.x0(),row.y0(),ShopAdminForm.width(row),ShopAdminForm.height(row),count,f.gap(),typeMin);
+                    if(rects==null||rects.length!=count*4){good=false;break;}System.arraycopy(rects,0,chips,j*cols*4,rects.length);
+                }
+                ClipPair key=modalCaption(f,typeRows,caption,minField),value=modalCaption(f,typeRows+1,caption,minField);
+                if(!good||key==null||value==null)continue;
+                return new ModalForm(f,chips,key.label(),key.field(),value.label(),value.field(),f.row(typeRows+2),f.row(typeRows+3));
+            }
+        }
+        return null;
+    }
+    private record ClipPair(ShopSurfaceLayout.Clip label,ShopSurfaceLayout.Clip field){}
+    private ClipPair modalCaption(ShopAdminForm f,int row,int caption,int minField){
+        var pair=f.caption(row,Math.max(1,caption),minField);return pair==null?null:new ClipPair(pair[0],pair[1]);
+    }
+    private EditBox modalField(ShopSurfaceLayout.Clip field,Component label){
+        EditBox box=ShopUi.inputField(font,field.x0(),field.y0(),ShopAdminForm.width(field),ShopAdminForm.height(field),label,modalForm.frame().bodyCap());
+        return box;
+    }
     private void buildModalWidgets() {
         for (AbstractWidget w : modalWidgets) {
             removeWidget(w);
         }
         modalWidgets.clear();
+        modalForm=planModal();modalKeyLibrary=false;modalValueLibrary=false;
         int mx = modalX();
         int my = modalY();
         boolean needsKey = modalParentIsCompound();
 
-        modalKeyBox = new EditBox(this.font, mx + 62, my + 60, 180, 12, Component.literal(""));
+        modalKeyBox=modalForm==null?null:modalField(modalForm.keyField(),Component.translatable("qshop.nbt.field_key"));
+        modalKeyLibrary=modalKeyBox!=null;
+        if(modalKeyBox==null){modalKeyBox=new EditBox(this.font,mx+62,my+60,180,12,Component.literal(""));modalKeyBox.setBordered(false);
+            if(modalForm!=null)ShopAdminForm.place(modalKeyBox,modalForm.keyField());}
         modalKeyBox.setMaxLength(128);
-        modalKeyBox.setBordered(false);
         modalKeyBox.setVisible(needsKey);
         modalKeyBox.setEditable(needsKey);
         modalKeyBox.setValue(modalEditing && modalEditingNode != null && modalEditingNode.key != null
                 ? modalEditingNode.key : "");
         addModalWidget(modalKeyBox);
 
-        modalValueBox = new EditBox(this.font, mx + 62, my + 83, 180, 12, Component.literal(""));
+        modalValueBox=modalForm==null?null:modalField(modalForm.valueField(),Component.translatable("qshop.nbt.field_value"));
+        modalValueLibrary=modalValueBox!=null;
+        if(modalValueBox==null){modalValueBox=new EditBox(this.font,mx+62,my+83,180,12,Component.literal(""));modalValueBox.setBordered(false);
+            if(modalForm!=null)ShopAdminForm.place(modalValueBox,modalForm.valueField());}
         modalValueBox.setMaxLength(8192);
-        modalValueBox.setBordered(false);
         boolean hasValue = !modalType.isContainer();
         modalValueBox.setVisible(hasValue);
         modalValueBox.setEditable(hasValue);
@@ -367,17 +433,21 @@ public class ItemNbtScreen extends QShopScreen {
 
         modalConfirmBtn = new QButton(mx + 12, my + 128, 112, 16,
                 Component.translatable("qshop.nbt.modal_confirm"), b -> confirmModal());
+        if(modalForm!=null)ShopAdminForm.place(modalConfirmBtn,modalForm.frame().action(0));
         addModalWidget(modalConfirmBtn);
         modalCancelBtn = new QButton(mx + MODAL_W - 124, my + 128, 112, 16,
                 Component.translatable("qshop.gui.cancel"), b -> closeModal());
+        if(modalForm!=null)ShopAdminForm.place(modalCancelBtn,modalForm.frame().action(1));
         addModalWidget(modalCancelBtn);
 
         if (needsKey) {
             modalKeyBox.setFocused(true);
             modalValueBox.setFocused(false);
+            if(modalForm!=null)setFocused(modalKeyBox);
         } else if (hasValue) {
             modalKeyBox.setFocused(false);
             modalValueBox.setFocused(true);
+            if(modalForm!=null)setFocused(modalValueBox);
         }
     }
 
@@ -451,6 +521,7 @@ public class ItemNbtScreen extends QShopScreen {
     }
 
     private void closeModal() {
+        modalForm=null;modalKeyLibrary=false;modalValueLibrary=false;
         modalOpen = false;
         modalEditing = false;
         modalTargetContainer = null;
@@ -842,6 +913,30 @@ public class ItemNbtScreen extends QShopScreen {
     }
 
     private boolean handleModalClick(double mouseX, double mouseY, int button) {
+        if(modalForm!=null){
+            if(button==0){
+                NbtType[] types=NbtType.values();NbtType locked=modalLockedListType();
+                for(int i=0;i<types.length;i++){
+                    var r=ShopViewport.rect(modalForm.typeRects(),4*i);
+                    if(ShopSurfaceLayout.contains(r,mouseX,mouseY)){
+                        if(locked==null||locked==types[i]){QShopSoundEffects.playButtonClick();switchModalType(types[i]);}
+                        return true;
+                    }
+                }
+                if(modalKeyBox!=null)modalKeyBox.setFocused(false);
+                if(modalValueBox!=null)modalValueBox.setFocused(false);
+                if(modalKeyBox!=null&&modalKeyBox.visible&&ShopSurfaceLayout.contains(modalForm.keyField(),mouseX,mouseY)){
+                    modalKeyBox.setFocused(true);setFocused(modalKeyBox);modalKeyBox.mouseClicked(mouseX,mouseY,button);return true;
+                }
+                if(modalValueBox!=null&&modalValueBox.visible&&ShopSurfaceLayout.contains(modalForm.valueField(),mouseX,mouseY)){
+                    modalValueBox.setFocused(true);setFocused(modalValueBox);modalValueBox.mouseClicked(mouseX,mouseY,button);return true;
+                }
+            }
+            for(AbstractWidget widget:List.copyOf(modalWidgets))if(widget!=modalKeyBox&&widget!=modalValueBox&&widget.mouseClicked(mouseX,mouseY,button))return true;
+            if(!ShopSurfaceLayout.contains(modalForm.frame().frame(),mouseX,mouseY))closeModal();
+            return true;
+        }
+
         int mx = modalX();
         int my = modalY();
         if (button == 0) {
@@ -965,6 +1060,7 @@ public class ItemNbtScreen extends QShopScreen {
                 boolean keyFocused = modalKeyBox.isFocused();
                 modalKeyBox.setFocused(!keyFocused);
                 modalValueBox.setFocused(keyFocused);
+                if(modalForm!=null)setFocused(keyFocused?modalValueBox:modalKeyBox);
                 return true;
             }
             if (modalKeyBox != null && modalKeyBox.isFocused()
@@ -1401,9 +1497,48 @@ public class ItemNbtScreen extends QShopScreen {
         drawScaledText(g, QText.clip(leftText, this.font, maxLeft).getString(), left + 10, y, 0.76f, 0xCCCCCC);
     }
 
+    private List<Component> renderFormalModal(GuiGraphics g,int mx,int my,float tick){
+        ModalForm m=modalForm;ShopAdminForm form=m.frame();var frame=form.frame();var header=form.title();
+        ShopSurface.surface(g,"modal",frame.x0(),frame.y0(),ShopAdminForm.width(frame),ShopAdminForm.height(frame),0);
+        ShopSurface.paintAdminMasthead(g,font,modalHeading(),header,new int[0],form.densityPx(),form.headerRowH());
+        List<Component> tip=ShopSurfaceLayout.contains(header,mx,my)?List.of(modalHeading()):null;
+        NbtType locked=modalLockedListType();NbtType[] types=NbtType.values();
+        for(int i=0;i<types.length;i++){
+            NbtType type=types[i];var r=ShopViewport.rect(m.typeRects(),4*i);
+            boolean enabled=locked==null||type==locked,selected=type==modalType,hot=ShopSurfaceLayout.contains(r,mx,my);
+            ShopSurface.surface(g,"tab",r.x0(),r.y0(),ShopAdminForm.width(r),ShopAdminForm.height(r),ShopSurface.state(hot,selected,!enabled));
+            ShopSurface.text(g,modalTypeLabel(type),r.x0(),r.y0(),ShopAdminForm.width(r),ShopAdminForm.height(r),"button",true,selected?ShopSurface.ink("text",0xffffffff):enabled?(0xff000000|type.color()):ShopSurface.ink("muted",0xffcccccc));
+            if(hot)tip=List.of(Component.translatable(type.langKey()).withStyle(style->style.withColor(type.color())),
+                    Component.translatable(enabled?type.hintKey():"qshop.nbt.err_list_type",locked==null?"":Component.translatable(locked.langKey())));
+        }
+        if(modalParentIsCompound()){
+            ShopAdminForm.label(g,Component.translatable("qshop.nbt.field_key"),m.keyLabel(),"body",ShopSurface.ink("text",0xffffffff));
+            if(!modalKeyLibrary&&modalKeyBox!=null)ShopAdminForm.face(g,modalKeyBox);
+        }else{
+            Component listPos=modalEditing&&modalEditingNode!=null?Component.translatable("qshop.nbt.list_index",modalEditingNode.listIndex()):
+                Component.translatable("qshop.nbt.list_append",modalTargetContainer==null?0:modalTargetContainer.children.size());
+            var row=ShopSurfaceLayout.Clip.box(m.keyLabel().x0(),m.keyLabel().y0(),m.keyField().x1()-m.keyLabel().x0(),ShopAdminForm.height(m.keyLabel()));
+            ShopAdminForm.label(g,listPos,row,"body",ShopSurface.ink("muted",0xffffffff));
+        }
+        if(!modalType.isContainer()){
+            ShopAdminForm.label(g,Component.translatable("qshop.nbt.field_value"),m.valueLabel(),"body",ShopSurface.ink("text",0xffffffff));
+            if(!modalValueLibrary&&modalValueBox!=null)ShopAdminForm.face(g,modalValueBox);
+        }
+        Component hint=Component.translatable(modalType.isContainer()?"qshop.nbt.container_note":modalType.hintKey());
+        ShopAdminForm.label(g,hint,m.hint(),"description",ShopSurface.ink("description",0xffcccccc));
+        if(ShopSurfaceLayout.contains(m.hint(),mx,my))tip=List.of(hint);
+        if(modalError!=null){
+            ShopAdminForm.label(g,modalError,m.error(),"description",0xffff6b6b);
+            if(ShopSurfaceLayout.contains(m.error(),mx,my))tip=List.of(modalError);
+        }
+        for(AbstractWidget widget:modalWidgets)widget.render(g,mx,my,tick);
+        return tip;
+    }
+
     private List<Component> renderModal(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         // 半透明遮罩
         g.fill(-this.width, -this.height, this.width * 2, this.height * 2, 0x99000000);
+        if(modalForm!=null)return renderFormalModal(g,mouseX,mouseY,partialTick);
         int mx = modalX();
         int my = modalY();
         ShopTextures.panelNbtModal(g, mx, my);

@@ -75,7 +75,7 @@ public class ItemPickerScreen extends QShopScreen {
     private static final int[] FORM_SPEC={310,290,160,16,1,80,1,100},ROW_MIN={16},ROW_GAPS={0};
     private record PickerPlan(ShopAdminForm frame,int[] grid,int[] tools){}
     private PickerPlan planPicker(double scale){
-        var plan=ShopAdminForm.fit(width,height,scale,FORM_SPEC,ROW_MIN,ROW_GAPS,0);if(plan==null)return null;
+        var plan=ShopAdminForm.fit(width,height,scale,FORM_SPEC,ROW_MIN,ROW_GAPS,0,true);if(plan==null)return null;
         var body=plan.body();int y=plan.row(0).y1()+plan.section();
         int[] grid=ShopUi.fixedGrid(new int[]{body.x0(),y,body.x1()-body.x0(),body.y1()-y},CELL,4,10,2,7);
         if(grid==null||grid.length!=7)return null;
@@ -83,8 +83,7 @@ public class ItemPickerScreen extends QShopScreen {
         int mode=Math.max(ShopUi.textWidth(Component.translatable("qshop.gui.all_items"),"body",scale),
             ShopUi.textWidth(Component.translatable("qshop.gui.inventory_items"),"body",scale))+2*plan.gap();
         mode=Math.max(mode,control);
-        var tools=ShopUi.anchoredRow(band.x0(),band.y0(),band.x1()-band.x0(),control,plan.gap(),
-            new int[]{32,mode,control},new int[]{32,mode,control},new int[]{band.x1()-band.x0(),mode,control},new int[]{1,0,0},new int[]{0,0,0});
+        var tools=plan.trailing(32,new int[]{mode,control},new int[]{control,control});
         return tools==null||tools.length!=12?null:new PickerPlan(plan,grid,tools);
     }
     private void commitPicker(PickerPlan p,double scale){

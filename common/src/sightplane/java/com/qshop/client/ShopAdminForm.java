@@ -12,12 +12,21 @@ import static com.qshop.client.ShopSurfaceLayout.Clip;
 /** Native business forms bind actual native controls to common layout
  * receipts. This class parses coordinates and delegates painting only. */
 final class ShopAdminForm{
-    private final int[] a;
-    private ShopAdminForm(int[] receipt){a=receipt;}
+    private final int[] a;private final int headerRowH;
+    private ShopAdminForm(int[] receipt,int headerRowH){a=receipt;this.headerRowH=headerRowH;}
     static ShopAdminForm fit(int vw,int vh,double local,int[] spec,int[] rows,int[] gaps,int offset){
-        int minBand=Math.max(1,ShopUi.formalHeaderHeight(local,0));
-        int[] receipt=ShopUi.formWorkspace(vw,vh,local,minBand,spec,rows,gaps,offset);
-        return receipt==null||receipt.length!=14+24+4*rows.length+4*spec[4]||receipt[0]!=1?null:new ShopAdminForm(receipt);
+        return fit(vw,vh,local,spec,rows,gaps,offset,false);
+    }
+    static ShopAdminForm fit(int vw,int vh,double local,int[] spec,int[] rows,int[] gaps,int offset,boolean hasHeaderControls){
+        return parse(ShopUi.formWorkspaceV2(vw,vh,local,1,spec,rows,gaps,offset,hasHeaderControls),local,spec,rows,hasHeaderControls);
+    }
+    static ShopAdminForm fitExact(int vw,int vh,double local,int[] spec,int[] rows,int[] gaps,int offset){
+        return parse(ShopUi.formWorkspaceV2(vw,vh,local,1,spec,rows,gaps,offset),local,spec,rows,false);
+    }
+    private static ShopAdminForm parse(int[] receipt,double local,int[] spec,int[] rows,boolean hasHeaderControls){
+        if(receipt==null||receipt.length!=14+24+4*rows.length+4*spec[4]||receipt[0]!=2)return null;
+        int[] metrics=ShopUi.formalMetrics(local,hasHeaderControls?new int[]{receipt[9]}:new int[0],receipt[1]);
+        return metrics==null||metrics.length!=3||metrics[0]!=receipt[10]?null:new ShopAdminForm(receipt,metrics[1]);
     }
     static int signature(){
         return 31*java.util.Arrays.hashCode(ShopUi.fontRoleTokensPx())+java.util.Arrays.deepHashCode(ShopUi.densityCandidatesPx());
@@ -25,12 +34,21 @@ final class ShopAdminForm{
     @Override public boolean equals(Object other){return other instanceof ShopAdminForm f&&java.util.Arrays.equals(a,f.a);}
     @Override public int hashCode(){return java.util.Arrays.hashCode(a);}
     int densityPx(){return a[1];}int inset(){return a[2];}int section(){return a[4];}int gap(){return a[5];}
+    int headerRowH(){return headerRowH;}
     int controlH(){return a[9];}int bodyCap(){return a[7];}int maxScroll(){return a[13];}
     private Clip rect(int index){return ShopViewport.rect(a,14+index*4);}
     Clip frame(){return rect(0);}Clip content(){return rect(1);}Clip title(){return rect(2);}Clip body(){return rect(3);}
     Clip footer(){return rect(4);}Clip scrollLane(){return rect(5);}
     Clip row(int index){return rect(6+index);}
     Clip action(int index){return rect(6+a[11]+index);}
+    int[] trailing(int minimumTitle,int[] widths,int[] heights){
+        int[] rects=ShopUi.formalTrailing(pack(title()),headerRowH(),gap(),widths,heights);
+        if(rects==null||rects.length!=widths.length*4||rects.length==0||rects[0]-title().x0()<minimumTitle+gap())return null;
+        // Keep the leading caption lane in existing host native draw contract;
+        // the actual widgets are all coordinates from the shared receipt.
+        int[] out=new int[rects.length+4];out[0]=title().x0();out[1]=title().y0();out[2]=rects[0]-gap()-title().x0();out[3]=headerRowH();
+        System.arraycopy(rects,0,out,4,rects.length);return out;
+    }
     static int width(Clip r){return r.x1()-r.x0();}
     static int height(Clip r){return r.y1()-r.y0();}
     static int[] pack(Clip r){return ShopViewport.pack(r);}
@@ -65,6 +83,6 @@ final class ShopAdminForm{
     }
     void header(QShopScreen owner,GuiGraphics g,Font font,Component heading,int[] controls){
         if(!owner.qshopGlassPainted()){var r=frame();ShopSurface.surface(g,"panel",r.x0(),r.y0(),width(r),height(r),0);}
-        ShopSurface.paintAdminMasthead(g,font,heading,title(),controls);
+        ShopSurface.paintAdminMasthead(g,font,heading,title(),controls,densityPx(),headerRowH());
     }
 }
