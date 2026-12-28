@@ -29,6 +29,7 @@ final class SightplanePresentation {
     private final MethodHandle formalMetrics,formalTrailing,formalMeasure,formalPaint,formalMeasureStyled,formalPaintStyled,formalMeasureRow,formalMeasureRowStyled,formWorkspaceV2Controlled,
         inspectorFitV2,formWorkspaceV2,formColumnsFrame,formColumnsProbe,formColumnsPlan,modalListFit,modalListCursor;
     private final Map<Integer,Object> formalDensity=new HashMap<>();
+    private final FormalHeaderStyleCache formalStyles;
     private final Object peerStart,peerCenter,peerEnd;
     private final Object theme,field,vertical,horizontal,pack,paneStyle;
     private Object headStyle,fontPreference;
@@ -72,6 +73,12 @@ final class SightplanePresentation {
         formalMetrics=method("UiFormalHeader","bandForTransform",double.class,double.class,int[].class,i,int[].class);
         formalTrailing=method("UiFormalHeader","trailingRects",int[].class,i,i,int[].class,int[].class);
         Class<?> den=type("UiDensity"),fs=type("UiFormalHeader$Plan");
+        // Complete optional ABI gate: explicit SECTION role and the committed
+        // density's own physical spacing, not default section() tokens.
+        formalStyles=new FormalHeaderStyleCache(method("UiDensity","spacing"),
+                method("UiSectionHeader$Style","forRole",type("UiSectionHeader$Role"),type("UiSpacing"),type("UiFontScale")),
+                constant("UiSectionHeader$Role","SECTION"));
+
         formalMeasure=method("UiSectionHeaderPainter","measureFormal",r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"),den);
         formalPaint=method("UiSectionHeaderPainter","paintFormal",g,fs,t);
         formalMeasureStyled=method("UiSectionHeaderPainter","measureFormalStyled",r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"),den);
@@ -192,7 +199,7 @@ final class SightplanePresentation {
         if(density==null||w<1||h<1||!Double.isFinite(effective)||effective<1||controls.length%4!=0)return false;
         fontPx();if(heading==null)heading=headCtor.invoke();
         boolean authored=styled(label);
-        Optional<?> plan=(Optional<?>)(authored?formalMeasureStyled:formalMeasure).invoke(heading,rect.invoke(x,y,w,h),rects(controls),label,scaleCtor.invoke(effective),headStyle,density);
+        Optional<?> plan=(Optional<?>)(authored?formalMeasureStyled:formalMeasure).invoke(heading,rect.invoke(x,y,w,h),rects(controls),label,scaleCtor.invoke(effective),formalStyles.style(density,fontPreference),density);
         return plan.isPresent()&&(authored?(boolean)formalPaintStyled.invoke(heading,g,plan.get(),label,theme):(boolean)formalPaint.invoke(heading,g,plan.get(),theme));
     }
     private Optional<?> formalPlan(Component label,int[] band,int[] row,double local,int inset,int[] controls) throws Throwable {
@@ -200,7 +207,7 @@ final class SightplanePresentation {
         if(density==null||band==null||band.length!=4||row==null||row.length!=4||!Double.isFinite(local)||local<=0||controls==null||controls.length%4!=0)return Optional.empty();
         fontPx();if(heading==null)heading=headCtor.invoke();
         return (Optional<?>)(styled(label)?formalMeasureRowStyled:formalMeasureRow).invoke(heading,
-            rect.invoke(band[0],band[1],band[2],band[3]),rect.invoke(row[0],row[1],row[2],row[3]),rects(controls),label,scaleCtor.invoke(nativeGui),headStyle,density,local);
+            rect.invoke(band[0],band[1],band[2],band[3]),rect.invoke(row[0],row[1],row[2],row[3]),rects(controls),label,scaleCtor.invoke(nativeGui),formalStyles.style(density,fontPreference),density,local);
     }
     boolean formalHeaderFits(Component title,int[] actualBand,int[] actualRow,double ownerLocalScale,int densityInsetPx,int[] controls) throws Throwable{
         return formalPlan(title,actualBand,actualRow,ownerLocalScale,densityInsetPx,controls).isPresent();
@@ -265,7 +272,7 @@ final class SightplanePresentation {
         Object current=fontRequested.invoke();
         if(!java.util.Objects.equals(current,fontPreference)||cachedFontPx==null){
             fontPreference=current;cachedFontPx=(int[])fontTokens.invoke(current);
-            projectedFonts.clear();headStyle=headStyleFactory.invoke();
+            projectedFonts.clear();formalStyles.clear();headStyle=headStyleFactory.invoke();
         }
         return cachedFontPx;
     }
@@ -380,6 +387,7 @@ final class SightplanePresentation {
     private Object typography() throws Throwable {if(font==null)font=fontCtor.invoke();return font;}
     void closeScreen() throws Throwable {
         Object f=font,p=sceneGlass,h=heading;font=null;sceneGlass=null;heading=null;
+        formalStyles.clear();
         try {if(f!=null)close.invoke(f);}
         finally {try{if(p!=null)paneClose.invoke(p);}finally{if(h!=null)headClose.invoke(h);}}
     }
