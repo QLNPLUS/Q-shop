@@ -1,5 +1,7 @@
 package com.qshop.client;
 
+import com.qshop.client.presentation.ShopUi;
+
 import com.qshop.client.NbtTreeModel.NbtType;
 import com.qshop.client.NbtTreeModel.Node;
 import com.qshop.util.ItemStackData;
@@ -166,7 +168,7 @@ public class ItemNbtScreen extends QShopScreen {
         countBox.setBordered(false);
         addRenderableWidget(countBox);
 
-        modeToggleBtn = new QButton(left + 242, top + 5, 82, 14,
+        modeToggleBtn = new QButton(left+(ShopSurface.active()?nbtWidth()-8-82:242), top + 5, 82, 14,
                 Component.translatable(snbtMode ? "qshop.nbt.mode_tree" : "qshop.nbt.mode_snbt"),
                 b -> toggleSnbtMode());
         addRenderableWidget(modeToggleBtn);
@@ -978,10 +980,25 @@ public class ItemNbtScreen extends QShopScreen {
         if(!ShopSurface.active())ShopTextures.panelNbt(g,left,top);
         else{
             if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,nbtWidth(),nbtHeight(),0);
-            ShopSurface.surface(g,"divider_h",left+8,top+22,nbtWidth()-16,1,0);
         }
 
         // 顶部物品图标、名称、数量
+        if(ShopSurface.active()){
+            int countLabelX=left+158,countLabelY=top+6,countLabelW=28;
+            int[] nativeControls=ShopSurface.widgetRects(countBox,modeToggleBtn);
+            int[] controls=java.util.Arrays.copyOf(nativeControls,nativeControls.length+(stack.isEmpty()?4:8));
+            int i=nativeControls.length;
+            controls[i++]=countLabelX;controls[i++]=countLabelY;controls[i++]=countLabelW;controls[i++]=12;
+            int iconX=countLabelX-ShopUi.metric("peerGap",3,ShopSurface.localScale(g))-16,iconY=top+4;
+            if(!stack.isEmpty()){controls[i++]=iconX;controls[i++]=iconY;controls[i++]=16;controls[i]=16;}
+            var band=ShopSurface.adminMasthead(g,left,top,nbtWidth(),8,top+24,controls);
+            Component heading=Component.literal("NBT");
+            if(!stack.isEmpty())heading=heading.copy().append(" · ").append(stack.getHoverName());
+            ShopSurface.paintAdminMasthead(g,font,heading,band,controls);
+            if(!stack.isEmpty())g.renderItem(stack,iconX,iconY);
+            ShopSurface.text(g,Component.translatable("qshop.gui.count_field"),countLabelX,countLabelY,countLabelW,12,"body",false,ShopSurface.ink("muted",0xffcccccc));
+            ShopTextures.input(g,countBox.getX()-2,countBox.getY()-1,countBox.getWidth()+4,12,countBox.isFocused());
+        }else{
         if (!stack.isEmpty()) {
             g.renderItem(stack, left + 8, top + 4);
             g.drawString(this.font, QText.clip(stack.getHoverName().getString(), this.font, 126),
@@ -989,6 +1006,8 @@ public class ItemNbtScreen extends QShopScreen {
         }
         g.drawString(this.font, Component.translatable("qshop.gui.count_field"), left + 158, top + 8, 0xDDDDDD);
         ShopTextures.input(g, left + 188, top + 6, 48, 12, countBox.isFocused());
+
+        }
 
         List<Component> hoverTip = null;
         if (snbtMode) {

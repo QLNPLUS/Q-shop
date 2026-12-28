@@ -63,6 +63,8 @@ public class ItemPickerScreen extends QShopScreen {
     private int left;
     private int top;
     private EditBox searchBox;
+    private QButton pickerModeButton;
+    private QIconButton pickerCloseButton;
 
     public ItemPickerScreen(Screen previous, Picker picker) {
         super(Component.translatable("qshop.gui.pick_item"));
@@ -339,11 +341,16 @@ public class ItemPickerScreen extends QShopScreen {
         return ShopLayoutDebug.y(widget, normalY);
     }
 
+    private int pickerCloseX(){return left+pickerWidth()-(ShopSurface.active()?28:20);}
+    private int pickerModeX(){
+        return ShopSurface.active()?pickerCloseX()-88-ShopSurface.metric("peerGap",3):left+81;
+    }
+
     private void rebuild() {
         this.clearWidgets();
 
         // 顶行:模式切换(居中)+ 关闭(右);返回按钮在底部中间
-        addRenderableWidget(new QButton(px(ShopLayoutDebug.PickerWidget.MODE_BUTTON, left+(ShopSurface.active()?pickerWidth()-116:81)),
+        pickerModeButton=addRenderableWidget(new QButton(px(ShopLayoutDebug.PickerWidget.MODE_BUTTON, pickerModeX()),
                 py(ShopLayoutDebug.PickerWidget.MODE_BUTTON, top + 6), 88, 14,
                 Component.translatable(allMode ? "qshop.gui.all_items" : "qshop.gui.inventory_items"), b -> {
                     allMode = !allMode;
@@ -354,7 +361,7 @@ public class ItemPickerScreen extends QShopScreen {
                     scrollAnim = 0;
                     refreshVisible();
                 }));
-        addRenderableWidget(new QIconButton(px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, left + pickerWidth() - 20),
+        pickerCloseButton=addRenderableWidget(new QIconButton(px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, pickerCloseX()),
                 py(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, top + 6), ShopTextures.Icon.CLOSE, this::onClose));
         addRenderableWidget(new QButton(px(ShopLayoutDebug.PickerWidget.BACK_BUTTON, left+(ShopSurface.active()?(pickerWidth()-110)/2:70)),
                 py(ShopLayoutDebug.PickerWidget.BACK_BUTTON, top+(ShopSurface.active()?pickerHeight()-24:190)), 110, 16,
@@ -594,10 +601,9 @@ public class ItemPickerScreen extends QShopScreen {
                 px(ShopLayoutDebug.PickerWidget.PANEL, left),
                 py(ShopLayoutDebug.PickerWidget.PANEL, top));
         if(ShopSurface.active()){
-            int x=px(ShopLayoutDebug.PickerWidget.PANEL,left)+ShopSurface.metric("contentPadding",8);
-            int right=px(ShopLayoutDebug.PickerWidget.MODE_BUTTON,left+(ShopSurface.active()?pickerWidth()-116:81))-ShopSurface.metric("peerGap",3);
-            ShopSurface.text(g,title,x,py(ShopLayoutDebug.PickerWidget.MODE_BUTTON,top+6),Math.max(0,right-x),14,
-                    "heading",false,ShopSurface.ink("text",0xffffffff));
+            int[] controls=ShopSurface.widgetRects(pickerModeButton,pickerCloseButton);
+            var band=ShopSurface.adminMasthead(g,left,top,pickerWidth(),12,searchBox.getY()-1,controls);
+            ShopSurface.paintAdminMasthead(g,font,title,band,controls);
         }
 
         // 像素平滑滚动动画(基于真实帧间隔指数缓动,帧率无关)
@@ -679,13 +685,13 @@ public class ItemPickerScreen extends QShopScreen {
                 h = pickerHeight();
             }
             case MODE_BUTTON -> {
-                x = px(ShopLayoutDebug.PickerWidget.MODE_BUTTON, left+(ShopSurface.active()?pickerWidth()-116:81));
+                x = px(ShopLayoutDebug.PickerWidget.MODE_BUTTON, pickerModeX());
                 y = py(ShopLayoutDebug.PickerWidget.MODE_BUTTON, top + 6);
                 w = 88;
                 h = 14;
             }
             case CLOSE_BUTTON -> {
-                x = px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, left + pickerWidth() - 20);
+                x = px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, pickerCloseX());
                 y = py(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, top + 6);
                 w = 12;
                 h = 12;

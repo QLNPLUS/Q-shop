@@ -34,6 +34,33 @@ final class ShopSurface {
     static boolean panelHeader(GuiGraphics g,Component label,int x,int y,int w,int h,int[] controls){
         return header(g,label,x,y,w,h,controls,true);
     }
+    static int[] widgetRects(AbstractWidget... controls){
+        return java.util.Arrays.stream(controls).filter(w->w!=null&&w.visible)
+                .flatMapToInt(w->java.util.stream.IntStream.of(w.getX(),w.getY(),w.getWidth(),w.getHeight())).toArray();
+    }
+    /** Formal administrative windows retain existing actual body/control geometry.
+     * Vertical title tokens resolve exactly once against local and native GUI
+     * scales; the common lower-rule painter owns its physical hairline. */
+    static ShopSurfaceLayout.Clip adminMasthead(GuiGraphics g,int left,int frameTop,int width,int inset,int firstBodyY,int[] controls){
+        double local=localScale(g);
+        double nativeScale=net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale();
+        int pad=ShopUi.metric("contentPadding",4,local);
+        int peer=ShopUi.metric("peerGap",3,local);
+        int minimum=(int)Math.ceil((27.0+nativeScale)/Math.max(.25,local*nativeScale));
+        return ShopSurfaceLayout.adminMasthead(left,frameTop,width,inset,firstBodyY,pad,peer,minimum,controls);
+    }
+    static void paintAdminMasthead(GuiGraphics g,Font font,Component label,ShopSurfaceLayout.Clip band,int[] trailing){
+        int x=band.x0(),y=band.y0(),w=band.x1()-x,h=band.y1()-y;
+        if(panelHeader(g,label,x,y,w,h,trailing))return;
+        // Very small viewport cannot fit the full formal title; preserve real
+        // body/control hits and readable native title rather than overdraw.
+        int right=band.x1(),gap=ShopUi.metric("peerGap",3,localScale(g));
+        for(int i=0;i+3<trailing.length;i+=4)right=Math.min(right,trailing[i]-gap);
+        int room=Math.max(1,right-x),inkH=Math.max(1,h-gap-1);
+        if(!text(g,label,x,y,room,inkH,"heading",false,ink("text",0xffffffff)))
+            g.drawString(font,com.qshop.util.QText.clip(label,font,room),x,y,0xffffffff);
+        surface(g,"divider_h",x,band.y1()-1,w,1,0);
+    }
     private static boolean header(GuiGraphics g,Component label,int x,int y,int w,int h,int[] controls,boolean below){
         // The shared header painter owns its own native scissor; don't nest it
         // within an existing parent-owned raw scissor (e.g. scroll/modal cut).

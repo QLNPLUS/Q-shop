@@ -31,6 +31,7 @@ public final class ShopSurfaceLayoutTest {
         System.out.println("12 layout cases passed");
         fragmentProperties();
         workspaceProperties();
+        adminMastheadProperties();
         System.out.println("Modal occlusion: explicit fixtures, 3000 random cases and framebuffer zoom/rounding cases passed");
 
     }
@@ -215,6 +216,44 @@ public final class ShopSurfaceLayoutTest {
             }
         }
         System.out.println("Workspace geometry: "+cases+" wide/compact GUI cases, real glass screen mapping, native quantity endpoints and integer round trips passed");
+    }
+    private static void adminMastheadProperties(){
+        int cases=0,full=0,compact=0;
+        // Formal screens use real owner geometry, not a new arbitrary row:
+        // editor with top-only extension; info/tab actual first input; picker
+        // actual mode and close; NBT actual count, mode and read-only icon.
+        for(int[] fs:new int[][]{{1920,1080},{1600,1000},{1280,960},{800,1200}})for(int gui=1;gui<=4;gui++){
+            int vw=(fs[0]+gui-1)/gui,vh=(fs[1]+gui-1)/gui;
+            int[][] forms={{280,340,12,28},{312,170,12,37},{312,248,12,27},{310,290,12,27},{366,286,8,24}};
+            for(int type=0;type<forms.length;type++)for(double zoomRatio:new double[]{.6,.81,1}){
+                int width=forms[type][0],height=forms[type][1],inset=forms[type][2],first=forms[type][3];
+                int left=(vw-width)/2,top=(vh-height)/2;
+                double scale=zoomRatio*Math.min((fs[0]/(double)gui-16)/width,(fs[1]/(double)gui-16)/height);
+                double activeScale=scale*gui;
+                int gap=physical(6,activeScale),pad=physical(12,activeScale),min=(int)Math.ceil((27.0+gui)/activeScale);
+                // Item picker: only actual title buttons moved; real search still
+                // x+12 and y+27; NBT: real count box/input and toolbar intact.
+                int[] trail=switch(type){
+                    case 3->new int[]{left+width-28-88-gap,top+6,88,14,left+width-28,top+6,16,16};
+                    case 4->new int[]{left+190,top+7,44,12,left+width-8-82,top+5,82,14,left+158,top+6,28,12,left+158-gap-16,top+4,16,16};
+                    default->new int[0];};
+                var band=ShopSurfaceLayout.adminMasthead(left,top,width,inset,top+first,pad,gap,min,trail);
+                check(band.x0()==left+inset&&band.x1()==left+width-inset,"formal title uses real content left/right anchors");
+                check(band.y0()>top&&band.y1()<top+first,"title rule inside frame, separated from real body");
+                for(int i=0;i<trail.length;i+=4){
+                    check(trail[i]+trail[i+2]<=left+width-inset,"header controls fit true right content");
+                    check(trail[i+1]+trail[i+3]<=band.y1()-1,"shared header rule does not overlap any toolbar hit rect");
+                }
+                var actual=ShopSurfaceLayout.rasterize(band,vw,vh,scale,gui);
+                var actualFrame=ShopSurfaceLayout.rasterize(clip(left,top,width,height),vw,vh,scale,gui);
+                check(actualFrame.x0()>=0&&actualFrame.y0()>=0&&actualFrame.x1()<=fs[0]+gui&&actualFrame.y1()<=fs[1]+gui,"actual formal frame fits viewport zoom");
+                check(actual.x0()>=actualFrame.x0()&&actual.x1()<=actualFrame.x1(),"title actual frame alignment");
+                if(actual.y1()-actual.y0()>=27)full++;else compact++;
+                cases++;
+            }
+        }
+        check(full>=220,"normal physical viewports use formal header; tiny remainder has nonoverlap fallback");
+        System.out.printf("Administrative formal title: %d view/zoom cases (%d full formal bands, %d small safe fallback), existing toolbar/body anchors preserved%n",cases,full,compact);
     }
     private static int physical(int px,double scale){return Math.max(1,(int)Math.round(px/scale));}
     private static void check(boolean pass,String label){if(!pass)throw new AssertionError(label);}

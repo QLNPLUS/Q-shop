@@ -1,5 +1,7 @@
 package com.qshop.client;
 
+import com.qshop.client.presentation.ShopUi;
+
 import com.qshop.api.CurrencyMath;
 import com.qshop.api.DynamicPricingMath;
 import com.qshop.config.QShopCommonConfig;
@@ -42,6 +44,8 @@ public class ShopEditDialog extends QShopScreen {
     private int formWidth(){return ShopSurface.active()?280:GUI_W;}
     private static final int GUI_H = 300;
     private int formHeight(){return ShopSurface.active()?334:GUI_H;}
+    private int mastheadExtra(){return ShopSurface.active()?6:0;}
+    private int formTop(){return top-mastheadExtra();}
     private static final int MAX_ITEMS_PER_SIDE = 6;
     private static final int MAX_CURRENCIES_PER_SIDE = 3;
     private static final int MAX_COMMANDS = 5;
@@ -389,14 +393,14 @@ public class ShopEditDialog extends QShopScreen {
 
     @Override
     protected int qshopContentHeight() {
-        return formHeight();
+        return formHeight()+mastheadExtra();
     }
 
     @Override
     protected void init() {
         ShopLayoutDebug.beginScreen(ShopLayoutDebug.DebugScreen.TRADE_SETTINGS);
         this.left = (this.width - formWidth()) / 2;
-        this.top = (this.height - formHeight()) / 2;
+        this.top = (this.height - qshopContentHeight()) / 2+mastheadExtra();
         rebuild();
     }
 
@@ -1111,7 +1115,7 @@ public class ShopEditDialog extends QShopScreen {
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         if(!ShopSurface.active())ShopTextures.panelEdit(g,left,top);
-        else {if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0);
+        else {if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,formTop(),formWidth(),qshopContentHeight(),0);
             ShopSurface.surface(g,"divider_h",left+10,top+37,formWidth()-20,1,0);}
 
         ShopEntryType type = derivedType();
@@ -1120,6 +1124,25 @@ public class ShopEditDialog extends QShopScreen {
                 : (!rewardItems.isEmpty() ? rewardItems.get(0)
                 : (!payItems.isEmpty() ? payItems.get(0) : ItemStack.EMPTY)));
         Component typeComp = Component.translatable("qshop.type." + type.name());
+        if(ShopSurface.active()){
+            Component heading=Component.translatable(entryIndex<0?"qshop.gui.add":"qshop.gui.edit_title");
+            if(entryIndex>=0){
+                Component name=!titleStr.isEmpty()?QText.name(titleStr,null,titleStr):
+                        (topIcon.isEmpty()?Component.empty():topIcon.getHoverName());
+                if(!name.getString().isEmpty())heading=heading.copy().append(" · ").append(name);
+            }
+            int right=left+formWidth()-LABEL_X,gap=ShopUi.metric("peerGap",3,ShopSurface.localScale(g));
+            var base=ShopSurface.adminMasthead(g,left,formTop(),formWidth(),LABEL_X,top+22,new int[0]);
+            int typeW=Math.min(72,Math.max(22,ShopUi.measureText(typeComp,72,"body",ShopSurface.localScale(g))));
+            int typeX=right-typeW,typeY=base.y0(),typeH=Math.max(9,Math.min(16,base.y1()-base.y0()-2));
+            int ix=typeX-gap-16,iy=typeY;
+            int[] trailing=topIcon.isEmpty()?new int[]{typeX,typeY,typeW,typeH}:
+                    new int[]{ix,iy,16,16,typeX,typeY,typeW,typeH};
+            var band=ShopSurface.adminMasthead(g,left,formTop(),formWidth(),LABEL_X,top+22,trailing);
+            ShopSurface.paintAdminMasthead(g,font,heading,band,trailing);
+            if(!topIcon.isEmpty())g.renderItem(topIcon,ix,iy);
+            ShopSurface.text(g,typeComp,typeX,typeY,typeW,typeH,"body_right",false,ShopSurface.ink("accent",0xffffaa00));
+        }else{
         if (!topIcon.isEmpty()) {
             g.renderItem(topIcon, left + LABEL_X, top + 3);
             String titleName = (type == ShopEntryType.COMMAND && displayItem.isEmpty() && rewardItems.isEmpty())
@@ -1130,6 +1153,8 @@ public class ShopEditDialog extends QShopScreen {
         }
         if(!ShopSurface.text(g,typeComp,left+formWidth()-12-this.font.width(typeComp),top+2,this.font.width(typeComp),16,"body",true,ShopSurface.ink("accent",0xffffaa00)))
             g.drawString(this.font, typeComp, left + formWidth() - 12 - this.font.width(typeComp), top + 6, 0xFFAA00);
+
+        }
 
         ItemStack hoveredSlotStack = ItemStack.EMPTY;
         switch (activeTab) {

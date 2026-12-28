@@ -217,6 +217,27 @@ final class ShopSurfaceLayout {
             return create(vw,vh,pad,pad,gap,section,section,Math.max(2,pad*5/3),1,1);
         }
     }
+    /** Formal masthead anchored to the EXISTING owner's content lanes.
+     * Reserve a lower rule and peer spacing above the real first body row;
+     * actual header controls remain in their native hit rectangles. */
+    static Clip adminMasthead(int left,int frameTop,int width,int inset,int firstBodyY,
+                              int topPadding,int peerGap,int minimumBand,int[] trailing){
+        int x=left+inset,right=left+width-inset,top=frameTop+Math.max(1,topPadding);
+        int lastControl=frameTop;
+        for(int i=0;i+3<trailing.length;i+=4){
+            if(trailing[i+2]<1||trailing[i+3]<1)continue;
+            // A real title-row control can start above the preferred ink origin.
+            // Keep it within the same formal band; never move its real hit target.
+            if(trailing[i+1]>=frameTop+1&&trailing[i+1]<firstBodyY)top=Math.min(top,trailing[i+1]);
+            lastControl=Math.max(lastControl,trailing[i+1]+trailing[i+3]);
+        }
+        int latest=firstBodyY-1;
+        int preferred=Math.max(lastControl+1,firstBodyY-Math.max(1,peerGap));
+        int bottom=Math.min(latest,Math.min(preferred,Math.max(top+minimumBand,lastControl+1)));
+        top=Math.max(frameTop+1,Math.min(top,bottom-minimumBand));
+        return new Clip(x,top,right,Math.max(top+1,bottom));
+    }
+
     static boolean contains(Clip r,double mx,double my){return mx>=r.x0&&mx<r.x1&&my>=r.y0&&my<r.y1;}
 
     static int boundedUnits(long value,int maximum){return maximum<=0?0:(int)Math.max(1L,Math.min(value,maximum));}

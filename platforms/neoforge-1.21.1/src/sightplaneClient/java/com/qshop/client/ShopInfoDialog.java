@@ -162,11 +162,13 @@ public class ShopInfoDialog extends QShopScreen {
         if(!ShopSurface.active())ShopTextures.panelTab(g,left,top);
         else {
             if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0);
-            ShopSurface.surface(g,"divider_h",left+12,top+26,formWidth()-24,1,0);
             ShopSurface.surface(g,"divider_h",left+12,top+formHeight()-32,formWidth()-24,1,0);
         }
 
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.edit_shop"), left + LABEL_X, top + 8, 0xFFFFFF,left+formWidth()-6,"heading");
+        if(ShopSurface.active()){
+            var band=ShopSurface.adminMasthead(g,left,top,formWidth(),LABEL_X,nameBox.getY()-1,new int[0]);
+            ShopSurface.paintAdminMasthead(g,font,Component.translatable("qshop.gui.edit_shop"),band,new int[0]);
+        }else ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.edit_shop"), left + LABEL_X, top + 8, 0xFFFFFF,left+formWidth()-6,"heading");
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.shop_name"), left + LABEL_X, top+(ShopSurface.active()?39:29), 0xFFFFFF,left+formWidth()-6,"body");
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_icon"), left + LABEL_X, top+(ShopSurface.active()?64:51), 0xFFFFFF,left+formWidth()-6,"body");
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.shop_currency"), left + LABEL_X, top+(ShopSurface.active()?85:73), 0xFFFFFF,left+formWidth()-6,"body");

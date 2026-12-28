@@ -366,9 +366,15 @@ public class TabEditDialog extends QShopScreen {
                 tx(ShopLayoutDebug.TabWidget.PANEL, left),
                 ty(ShopLayoutDebug.TabWidget.PANEL, top));
 
+        if(ShopSurface.active()){
+            var band=ShopSurface.adminMasthead(g,left,top,formWidth(),LABEL_X,nameBox.getY()-1,new int[0]);
+            ShopSurface.paintAdminMasthead(g,font,Component.translatable("qshop.gui.edit_tab"),band,new int[0]);
+        }else{
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.edit_tab"),
                 tx(ShopLayoutDebug.TabWidget.TITLE, left + LABEL_X),
                 ty(ShopLayoutDebug.TabWidget.TITLE, top + 8), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+formWidth()-6,"heading");
+
+        }
 
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_name"),
                 tx(ShopLayoutDebug.TabWidget.NAME_ROW, left + LABEL_X),
