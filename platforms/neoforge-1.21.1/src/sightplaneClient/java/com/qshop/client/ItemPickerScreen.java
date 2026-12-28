@@ -597,7 +597,7 @@ public class ItemPickerScreen extends QShopScreen {
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        if(ShopSurface.active())ShopSurface.surface(g,"panel",left,top,pickerWidth(),pickerHeight(),0);
+        if(ShopSurface.active()){if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,pickerWidth(),pickerHeight(),0);}
         else ShopTextures.panelPicker(g,
                 px(ShopLayoutDebug.PickerWidget.PANEL, left),
                 py(ShopLayoutDebug.PickerWidget.PANEL, top));

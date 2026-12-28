@@ -20,8 +20,42 @@ final class ShopSurface {
         return ShopUi.draw(g,role,x,y,w,h,state);
     }
     static boolean text(GuiGraphics g,Component label,int x,int y,int w,int h,String role,boolean center,int color) {
-        return ShopUi.text(g,label,x,y,Math.max(0,w),Math.max(0,h),role,center,
-                (color & 0xff000000)==0 ? color|0xff000000 : color);
+        return ShopUi.textScaled(g,label,x,y,Math.max(0,w),Math.max(0,h),role,center,
+                (color & 0xff000000)==0 ? color|0xff000000 : color,localScale(g));
+    }
+    static double localScale(GuiGraphics g){
+        var m=g.pose().last().pose();
+        double scale=Math.hypot(m.m00(),m.m01());
+        return Double.isFinite(scale)&&scale>0?scale:1;
+    }
+    static boolean header(GuiGraphics g,Component label,int x,int y,int w,int h,int[] controls){
+        // The shared header painter owns its own native scissor; don't nest it
+        // within an existing parent-owned raw scissor (e.g. scroll/modal cut).
+        if(!active()||!unstyled(label)||org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST))return false;
+        var pose=g.pose();var m=pose.last().pose();
+        double scale=m.m00(),tx=m.m30(),ty=m.m31();
+        if(!(scale>0)||Math.abs(m.m11()-scale)>.001||Math.abs(m.m01())>.001||Math.abs(m.m10())>.001)return false;
+        // Vanilla GuiGraphics.enableScissor takes untransformed screen rectangles
+        // on both target versions. The library header painter also uses that
+        // contract. Resolve actual bounds first, then remove local x/y transform
+        // while it paints; this keeps its physical cap, marker and hairline exact.
+        int[] header=transformRect(x,y,w,h,scale,tx,ty);
+        int[] trailing=new int[controls.length];
+        for(int i=0;i+3<controls.length;i+=4){
+            int[] actual=transformRect(controls[i],controls[i+1],controls[i+2],controls[i+3],scale,tx,ty);
+            System.arraycopy(actual,0,trailing,i,4);
+        }
+        g.flush();pose.pushPose();
+        try{
+            pose.translate(-tx/scale,-ty/scale,0);
+            pose.scale((float)(1/scale),(float)(1/scale),1);
+            return ShopUi.sectionHeader(g,label,header[0],header[1],header[2],header[3],1,trailing);
+        }finally{g.flush();pose.popPose();}
+    }
+    private static int[] transformRect(int x,int y,int w,int h,double scale,double tx,double ty){
+        int l=(int)Math.round(x*scale+tx),t=(int)Math.round(y*scale+ty);
+        int r=(int)Math.round((x+w)*scale+tx),b=(int)Math.round((y+h)*scale+ty);
+        return new int[]{l,t,Math.max(0,r-l),Math.max(0,b-t)};
     }
     /** A native component with authored color/style spans stays native (currency names,
      * user shop titles, item metadata); a plain caption uses the common library font. */
@@ -46,7 +80,8 @@ final class ShopSurface {
                     room=Math.min(room,Math.max(1,widget.getX()-x-gap));
                 }
             }
-            int fg=ink(role.equals("heading")?"accent":"text",color);
+            int fg=ink("text",color);
+            if(role.equals("heading")&&header(g,caption,x,y-3,room,16,new int[0]))return;
             if(text(g,caption,x,y-1,room,11,role,false,fg))return;
         }
         g.drawString(font,caption,x,y,color);

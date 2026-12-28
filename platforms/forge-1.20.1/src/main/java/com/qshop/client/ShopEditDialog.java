@@ -1111,7 +1111,7 @@ public class ShopEditDialog extends QShopScreen {
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         if(!ShopSurface.active())ShopTextures.panelEdit(g,left,top);
-        else {ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0);
+        else {if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0);
             ShopSurface.surface(g,"divider_h",left+10,top+37,formWidth()-20,1,0);}
 
         ShopEntryType type = derivedType();

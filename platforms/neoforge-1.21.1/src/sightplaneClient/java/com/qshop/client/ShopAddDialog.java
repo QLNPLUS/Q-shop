@@ -456,7 +456,7 @@ public class ShopAddDialog extends QShopScreen {
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         if(ShopSurface.active()){
-            ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0);
+            if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0);
             ShopSurface.text(g,title,left+12,top+8,formWidth()-24,14,"heading",false,ShopSurface.ink("text",0xffffffff));
             ShopSurface.surface(g,"divider_h",left+12,top+25,formWidth()-24,1,0);
             ShopSurface.surface(g,"divider_h",left+12,top+formHeight()-32,formWidth()-24,1,0);

@@ -361,7 +361,7 @@ public class TabEditDialog extends QShopScreen {
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        if(!ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0))
+        if(!qshopGlassPainted()&&!ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0))
             ShopTextures.panelTab(g,
                 tx(ShopLayoutDebug.TabWidget.PANEL, left),
                 ty(ShopLayoutDebug.TabWidget.PANEL, top));

@@ -976,7 +976,7 @@ public class ItemNbtScreen extends QShopScreen {
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         if(!ShopSurface.active())ShopTextures.panelNbt(g,left,top);
         else{
-            ShopSurface.surface(g,"panel",left,top,nbtWidth(),nbtHeight(),0);
+            if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,nbtWidth(),nbtHeight(),0);
             ShopSurface.surface(g,"divider_h",left+8,top+22,nbtWidth()-16,1,0);
         }
 

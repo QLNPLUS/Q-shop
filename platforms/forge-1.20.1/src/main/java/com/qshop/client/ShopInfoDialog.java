@@ -161,7 +161,7 @@ public class ShopInfoDialog extends QShopScreen {
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         if(!ShopSurface.active())ShopTextures.panelTab(g,left,top);
         else {
-            ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0);
+            if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0);
             ShopSurface.surface(g,"divider_h",left+12,top+26,formWidth()-24,1,0);
             ShopSurface.surface(g,"divider_h",left+12,top+formHeight()-32,formWidth()-24,1,0);
         }

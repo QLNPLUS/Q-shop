@@ -197,6 +197,8 @@ public class ShopScreen extends QShopScreen {
     private static final int TRADE_SLIDER_WHEEL_SLOP = 6;
     private int tradeIndex = -1;
     private boolean tradeHistoryVisible,tradeAwaitingRefresh,workspaceTradePointer;
+    private boolean searchFieldSkinned,quantityFieldSkinned;
+    private int searchInputCap,quantityInputCap;
     private int detailPayScroll,detailReceiveScroll,detailScrollDrag=-1;
     private List<Component> detailHoverTooltip;
     private static final int DETAIL_LINE_H=25;
@@ -568,6 +570,35 @@ public class ShopScreen extends QShopScreen {
         return null;
     }
 
+    private ShopSurfaceLayout.Clip workspaceHeaderFrame(){
+        var w=workspace();return new ShopSurfaceLayout.Clip(w.x(),w.y(),w.right(),w.bodyY()-Math.max(1,w.section()/2));
+    }
+    private ShopSurfaceLayout.Clip workspaceListFrame(){
+        var w=workspace();var r=w.list();
+        return new ShopSurfaceLayout.Clip(w.x(),r.y0(),w.compact()?w.right():r.x1(),r.y1());
+    }
+    private ShopSurfaceLayout.Clip workspaceDetailFrame(){
+        var w=workspace();var r=w.detail();
+        return new ShopSurfaceLayout.Clip(w.compact()?w.x():r.x0(),r.y0(),w.right(),r.y1());
+    }
+    private ShopSurfaceLayout.Clip workspaceLedgerFrame(){
+        var w=workspace();return new ShopSurfaceLayout.Clip(w.x(),w.ledger().y0()-Math.max(1,w.pad()/2),w.right(),w.bottom());
+    }
+    @Override protected int[] qshopGlassRects(){
+        if(!ShopSurface.active())return super.qshopGlassRects();
+        var frames=new ShopSurfaceLayout.Clip[]{workspaceHeaderFrame(),workspaceListFrame(),workspaceDetailFrame(),workspaceLedgerFrame()};
+        int[] coords=new int[frames.length*4];
+        for(int i=0;i<frames.length;i++){
+            var frame=frames[i];coords[i*4]=frame.x0();coords[i*4+1]=frame.y0();
+            coords[i*4+2]=frame.x1()-frame.x0();coords[i*4+3]=frame.y1()-frame.y0();
+        }
+        return coords;
+    }
+    private void fallbackFrame(GuiGraphics g,ShopSurfaceLayout.Occlusion mask,ShopSurfaceLayout.Clip frame){
+        if(!qshopGlassPainted())drawBehind(g,mask,frame,false,()->ShopSurface.surface(g,"panel",
+                frame.x0(),frame.y0(),frame.x1()-frame.x0(),frame.y1()-frame.y0(),0));
+    }
+
     private ShopSurfaceLayout.Store workspace(){
         return ShopSurfaceLayout.Store.create(width,height,ShopSurface.metric("contentPadding",6),
                 ShopSurface.metric("peerGap",3),ShopSurface.metric("sectionGap",8));
@@ -687,21 +718,26 @@ public class ShopScreen extends QShopScreen {
         closeMenu();
         closeTrade();
         this.clearWidgets();
-        searchBox = null;
+        searchBox = null;searchFieldSkinned=false;
 
         if (searchActive) {
-            searchBox = new SearchEditBox(this.font, searchBoxX(), searchBoxY(), searchBoxWidth(), SEARCH_BOX_H,
-                    Component.translatable("qshop.gui.search"));
-            searchBox.setMaxLength(128);
-            searchBox.setBordered(false);
-            searchBox.setValue(searchQuery);
-            searchBox.setResponder(value -> {
-                searchQuery = value == null ? "" : value;
-                applyActiveTabEntries();
-                scroll = 0;
-                scrollAnim = 0;
-            });
-            addRenderableWidget(searchBox);
+            if(ShopSurface.active()) {
+                searchInputCap=actualInputCap();searchBox=createWorkspaceSearch(searchQuery,searchInputCap);
+                addRenderableWidget(searchBox);
+            }else {
+                searchBox = new SearchEditBox(this.font, searchBoxX(), searchBoxY(), searchBoxWidth(), SEARCH_BOX_H,
+                        Component.translatable("qshop.gui.search"));
+                searchBox.setMaxLength(128);
+                searchBox.setBordered(false);
+                searchBox.setValue(searchQuery);
+                searchBox.setResponder(value -> {
+                    searchQuery = value == null ? "" : value;
+                    applyActiveTabEntries();
+                    scroll = 0;
+                    scrollAnim = 0;
+                });
+                addRenderableWidget(searchBox);
+            }
         }
 
         // 顶行控件全部使用独立的 16x16 图标和独立布局偏移。
@@ -1289,6 +1325,7 @@ public class ShopScreen extends QShopScreen {
     /** 左侧子商店 tab 栏:顶部商店名,中间可滚动的子商店列表,底部余额 */
     private void renderWorkspace(GuiGraphics g,int mouseX,int mouseY,float partialTick){
         if(tradeIndex>=0&&!selectionValid())closeTrade();
+        refreshScaledInputFields();
         var w=workspace();var list=w.list();var detail=w.detail();
         ShopSurfaceLayout.Occlusion behind=null;
         if(menuIndex>=0||tabMenuIndex>=0){
@@ -1300,19 +1337,30 @@ public class ShopScreen extends QShopScreen {
         final var mask=behind;
         detailHoverTooltip=null;popupIconHits.clear();chartHoverTooltip=null;
         drawWorkspaceHeader(g,mask,mouseX,mouseY);
+        fallbackFrame(g,mask,workspaceListFrame());
+        fallbackFrame(g,mask,workspaceDetailFrame());
         drawBehind(g,mask,list,false,()->{
-            int x=list.x0(),y=list.y0(),cw=list.x1()-x;
-            ShopSurface.text(g,Component.translatable("qshop.gui.trade_item"),x,y,cw,13,"heading",false,ShopSurface.ink("text",0xffffffff));
-            ShopSurface.surface(g,"divider_h",x,y+17,cw,2,0);
+            int x=list.x0(),y=list.y0(),cw=list.x1()-x-4;
+            Component heading=Component.translatable("qshop.gui.trade_item");
+            if(!ShopSurface.header(g,heading,x,y,cw,18,new int[0]))
+                ShopSurface.text(g,heading,x,y,cw,18,"heading",false,ShopSurface.ink("text",0xffffffff));
+            int right=x+w.cardW()-(editMode?17:5),priceW=Math.max(42,w.cardW()/4),priceX=right-priceW;
+            int labelX=x+26,actionX=Math.max(labelX+34,priceX-62);
+            ShopSurface.text(g,Component.translatable("qshop.gui.item"),labelX,y+18,Math.max(1,actionX-labelX-4),12,"description",false,ShopSurface.ink("description",0xffcccccc));
+            ShopSurface.text(g,Component.translatable("qshop.gui.type"),actionX,y+18,Math.max(1,priceX-actionX-3),12,"description",false,ShopSurface.ink("description",0xffcccccc));
+            ShopSurface.text(g,Component.translatable("qshop.gui.unit_price"),priceX,y+18,priceW,12,"description",true,ShopSurface.ink("description",0xffcccccc));
         });
         drawBehind(g,mask,detail,false,()->{
-            ShopSurface.surface(g,"panel",detail.x0(),detail.y0(),detail.x1()-detail.x0(),detail.y1()-detail.y0(),0);
+            Component heading=Component.translatable("qshop.gui.edit_tab_trade");
+            int hw=w.detailInnerW()-(historyButton!=null?historyButton.getWidth()+w.gap():0);
+            int[] controls=historyButton==null?new int[0]:new int[]{historyButton.getX(),historyButton.getY(),historyButton.getWidth(),historyButton.getHeight()};
+            if(!ShopSurface.header(g,heading,w.detailInnerX(),w.detailHeaderY(),Math.max(1,hw),18,controls))
+                ShopSurface.text(g,heading,w.detailInnerX(),w.detailHeaderY(),Math.max(1,hw),18,"heading",false,ShopSurface.ink("text",0xffffffff));
             if(tradeIndex<0){
-                Component empty=Component.translatable(isRequesterPicker()?"qshop.gui.select":"qshop.gui.select");
+                Component empty=Component.translatable("qshop.gui.select").append(" ").append(Component.translatable("qshop.gui.trade_item"));
                 if(tradeAwaitingRefresh)empty=Component.translatable("qshop.msg.market_syncing");
-                ShopSurface.text(g,empty,w.detailInnerX(),detail.y0()+12,w.detailInnerW(),26,"heading",false,ShopSurface.ink("muted",0xffcccccc));
+                ShopSurface.text(g,empty,w.detailInnerX(),w.detailTabY()+8,w.detailInnerW(),28,"body",false,ShopSurface.ink("muted",0xffcccccc));
             }else if(tradeHistoryVisible&&hasTradePriceChart()){
-                ShopSurface.text(g,Component.translatable("qshop.gui.price_chart_title"),w.detailInnerX(),w.detailHeaderY(),w.detailInnerW()/2,16,"heading",false,ShopSurface.ink("text",0xffffffff));
                 drawTradePriceChart(g,data.entries.get(tradeIndex),tradeChartX(),tradeChartY(),mouseX,mouseY);
             }else drawTradePanel(g,mouseX,mouseY);
         });
@@ -1336,7 +1384,7 @@ public class ShopScreen extends QShopScreen {
                 ShopTextures.scrollTrack(g,rail,gy,viewH);ShopTextures.scrollKnob(g,rail-1,offset,knob);
             });
         }
-        if(searchActive&&searchBox!=null)
+        if(searchActive&&searchBox!=null&&!searchFieldSkinned)
             drawBehind(g,mask,ShopSurfaceLayout.Clip.box(searchBoxX(),searchBoxY(),searchBoxWidth(),SEARCH_BOX_H),false,
                     ()->ShopTextures.input(g,searchBoxX(),searchBoxY(),searchBoxWidth(),SEARCH_BOX_H,searchBox.isFocused()));
         renderWidgets(g,mouseX,mouseY,partialTick,false,mask);
@@ -1376,15 +1424,17 @@ public class ShopScreen extends QShopScreen {
      * horizontal category strip. Every native hit test reads the same Store. */
     private void drawWorkspaceHeader(GuiGraphics g,ShopSurfaceLayout.Occlusion behind,int mouseX,int mouseY){
         var w=workspace();
-        drawBehind(g,behind,ShopSurfaceLayout.Clip.box(w.x(),w.y(),panelWidth(),panelHeight()),false,
-                ()->ShopSurface.surface(g,"panel",w.x(),w.y(),panelWidth(),panelHeight(),0));
+        fallbackFrame(g,behind,workspaceHeaderFrame());
+        fallbackFrame(g,behind,workspaceLedgerFrame());
         int titleRight=liveHeaderRight()-w.gap();
         int titleX=w.contentX(),titleW=Math.max(1,titleRight-titleX);
         drawBehind(g,behind,ShopSurfaceLayout.Clip.box(titleX,w.headerY(),titleW,20),false,()->{
             int x=titleX;
             if(!data.icon.isEmpty()){g.renderItem(data.icon,x,w.headerY());x+=18;}
-            if(!ShopSurface.plain(g,title,x,w.headerY(),Math.max(1,titleRight-x-(editMode?15:0)),18,"heading",false,ShopSurface.ink("text",0xffffffff)))
-                g.drawString(font,QText.clip(title,font,Math.max(1,titleRight-x-(editMode?15:0))),x,w.headerY()+4,0xffffffff);
+            int room=Math.max(1,titleRight-x-(editMode?15:0));
+            if(!ShopSurface.header(g,title,x,w.headerY(),room,20,new int[0])
+                    &&!ShopSurface.plain(g,title,x,w.headerY(),room,20,"heading",false,ShopSurface.ink("text",0xffffffff)))
+                g.drawString(font,QText.clip(title,font,room),x,w.headerY()+4,0xffffffff);
             if(editMode){
                 // The title is the inherited shop-settings action, not a second
                 // hidden control. Its settings glyph makes the hit explicit.
@@ -1400,8 +1450,10 @@ public class ShopScreen extends QShopScreen {
             });
         }
         var ledger=w.ledger();
-        drawBehind(g,behind,ShopSurfaceLayout.Clip.box(ledger.x0(),ledger.y0()-1,w.contentW(),2),false,
-                ()->ShopSurface.surface(g,"divider_h",ledger.x0(),ledger.y0()-1,w.contentW(),2,0));
+        int ledgerMid=ledger.x0()+(ledger.x1()-ledger.x0())/2;
+        Component status=Component.translatable("qshop.gui.trade_item").append(": "+data.entries.size());
+        drawBehind(g,behind,ShopSurfaceLayout.Clip.box(ledger.x0(),ledger.y0(),ledgerMid-ledger.x0(),20),false,
+                ()->ShopSurface.text(g,status,ledger.x0(),ledger.y0(),ledgerMid-ledger.x0(),20,"body",false,ShopSurface.ink("muted",0xffcccccc)));
         Currency currency=isRequesterPicker()?null:displayCurrency();
         if(currency!=null){
             double value=data.balances.getOrDefault(currency.id,0D);
@@ -1409,11 +1461,14 @@ public class ShopScreen extends QShopScreen {
             Component full=Double.isFinite(value)?CurrencyDisplays.format(currency,currency.id,value,false,0,name):
                     Component.translatable("qshop.msg.cobbledollars_unavailable");
             Component caption=Component.translatable("qshop.gui.balance").append(": ").append(full);
-            drawBehind(g,behind,ledger,false,()->{
-                if(!ShopSurface.plain(g,caption,ledger.x0(),ledger.y0(),ledger.x1()-ledger.x0(),20,"body",false,ShopSurface.ink("text",0xffffffff)))
-                    g.drawString(font,QText.clip(caption,font,ledger.x1()-ledger.x0()),ledger.x0(),ledger.y0()+5,0xffffffff);
+            var walletRegion=new ShopSurfaceLayout.Clip(ledgerMid,ledger.y0(),ledger.x1(),ledger.y1());
+            drawBehind(g,behind,walletRegion,false,()->{
+                if(!ShopSurface.plain(g,caption,ledgerMid,ledger.y0(),ledger.x1()-ledgerMid,20,"body_right",false,ShopSurface.ink("text",0xffffffff))){
+                    var clipped=QText.clip(caption,font,ledger.x1()-ledgerMid);
+                    g.drawString(font,clipped,ledger.x1()-font.width(clipped),ledger.y0()+5,0xffffffff);
+                }
             });
-            if(behind==null&&menuIndex<0&&tabMenuIndex<0&&ShopSurfaceLayout.contains(ledger,mouseX,mouseY))
+            if(behind==null&&menuIndex<0&&tabMenuIndex<0&&ShopSurfaceLayout.contains(walletRegion,mouseX,mouseY))
                 renderQShopTooltip(g,List.of(full));
         }
         tabScroll=Mth.clamp(tabScroll,0,maxTabScroll());
@@ -2183,7 +2238,9 @@ public class ShopScreen extends QShopScreen {
                                    boolean hover,int mouseX,int mouseY,boolean noCount){
         int w=cellTotalWidth(pc.colSpan),h=cellH,center=y+h/2;
         boolean selected=tradeIndex==pc.entryIndex&&selectionValid();
-        ShopSurface.surface(g,"button",x,y,w,h,ShopSurface.state(hover,selected,!editMode&&!e.requirementsMet));
+        int flags=ShopSurface.state(hover,selected,!editMode&&!e.requirementsMet)|(pc.row%2!=0?ShopUi.ROW_ALTERNATE:0);
+        ShopSurface.surface(g,"listRow",x,y,w,h,flags);
+        ShopSurface.surface(g,"divider_h",x,y+h-1,w,1,0);
         ItemStack icon=cellIcon(e);
         ShopEntryType type=e.effectiveType();
         Component typeLabel=Component.translatable("qshop.type."+type.name());
@@ -2759,19 +2816,32 @@ public class ShopScreen extends QShopScreen {
         // 交易悬浮窗打开时:只响应交易窗内的控件;面板内空白不关闭
         if(ShopSurface.active()&&ShopSurfaceLayout.contains(workspace().detail(),mouseX,mouseY)){
             workspaceTradePointer=button==0;
+            this.setFocused(null);
             if(searchBox!=null)searchBox.setFocused(false);
             if(tradeUnitsBox!=null)tradeUnitsBox.setFocused(false);
             if(button==0&&tradeIndex>=0){
                 if(startDetailScroll(mouseX,mouseY))return true;
+                if(tradeUnitsBox!=null&&tradeUnitsBox.visible&&tradeUnitsBox.active&&
+                        mouseX>=tradeUnitsBox.getX()&&mouseX<tradeUnitsBox.getX()+tradeUnitsBox.getWidth()&&
+                        mouseY>=tradeUnitsBox.getY()&&mouseY<tradeUnitsBox.getY()+tradeUnitsBox.getHeight()){
+                    // Native EditBox can report false before focus is established.
+                    // The real field owns both Screen focus and its own caret state.
+                    tradeUnitsBox.setFocused(true);this.setFocused(tradeUnitsBox);
+                    tradeUnitsBox.mouseClicked(mouseX,mouseY,button);
+                    return true;
+                }
                 for(var widget:List.copyOf(tradeWidgets))
-                    if(widget.visible&&widget.active&&widget.mouseClicked(mouseX,mouseY,button)){
+                    if(widget!=tradeUnitsBox&&widget.visible&&widget.active&&widget.mouseClicked(mouseX,mouseY,button)){
                         if(widget==tradeUnitsBox)tradeUnitsBox.setFocused(true);
                         break;
                     }
             }
             return true;
         }
-        if(ShopSurface.active()&&tradeUnitsBox!=null)tradeUnitsBox.setFocused(false);
+        if(ShopSurface.active()&&tradeUnitsBox!=null){
+            if(getFocused()==tradeUnitsBox)setFocused(null);
+            tradeUnitsBox.setFocused(false);
+        }
         if (tradeModal()) {
             overlayPointerCapture = true;
             pressedIndex = -1;
@@ -2809,6 +2879,12 @@ public class ShopScreen extends QShopScreen {
         }
         // 搜索框使用自定义事件分发:先明确切换焦点,避免点击被主界面网格消费。
         if (searchBox != null) {
+            if(ShopSurface.active()&&button==0&&searchBox.visible&&searchBox.active
+                    &&mouseX>=searchBox.getX()&&mouseX<searchBox.getX()+searchBox.getWidth()
+                    &&mouseY>=searchBox.getY()&&mouseY<searchBox.getY()+searchBox.getHeight()){
+                searchBox.setFocused(true);this.setFocused(searchBox);searchBox.mouseClicked(mouseX,mouseY,button);return true;
+            }
+            if(ShopSurface.active()&&getFocused()==searchBox)setFocused(null);
             searchBox.setFocused(false);
             if (searchBox.mouseClicked(mouseX, mouseY, button)) {
                 searchBox.setFocused(true);
@@ -3319,7 +3395,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int tradeHeaderY() {
-        if(ShopSurface.active())return workspace().detailHeaderY();
+        if(ShopSurface.active())return workspace().detailTabY();
         return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.HEADER, tradePanelY()+(ShopSurface.active()?8:4));
     }
 
@@ -3522,21 +3598,75 @@ public class ShopScreen extends QShopScreen {
         addTradeWidget(tradeCancelButton);
     }
 
+    private int actualInputCap(){
+        return Math.max(2,ShopUi.metric("body",8,QShopScreenInput.renderScale()));
+    }
+    private EditBox createWorkspaceSearch(String value,int cap){
+        EditBox box=ShopUi.inputField(font,searchBoxX(),searchBoxY(),searchBoxWidth(),SEARCH_BOX_H,
+                Component.translatable("qshop.gui.search"),cap);
+        searchFieldSkinned=box!=null;
+        if(box==null)box=new SearchEditBox(font,searchBoxX(),searchBoxY(),searchBoxWidth(),SEARCH_BOX_H,Component.translatable("qshop.gui.search"));
+        if(!searchFieldSkinned)box.setBordered(false);
+        box.setMaxLength(128);box.setValue(value);box.setHint(Component.translatable("qshop.gui.search_hint"));
+        box.setResponder(v->{searchQuery=v==null?"":v;applyActiveTabEntries();scroll=0;scrollAnim=0;});
+        return box;
+    }
+    private EditBox createWorkspaceQuantity(String value,int cap){
+        var w=workspace();
+        EditBox box=ShopUi.inputField(font,w.qtyX(2),w.qtyRowY(),w.qtyInputW(),w.qtyH(),
+                Component.translatable("qshop.gui.units"),cap);
+        quantityFieldSkinned=box!=null;
+        if(box==null)box=new EditBox(font,w.qtyX(2)+2,w.qtyRowY()+3,w.qtyInputW()-4,12,Component.translatable("qshop.gui.units"));
+        if(!quantityFieldSkinned)box.setBordered(false);
+        else box.setHint(Component.translatable("qshop.gui.units_hint"));
+        box.setMaxLength(10);box.setFilter(v->v.matches("[0-9]{0,10}"));box.setValue(value);
+        box.setResponder(v->onTradeBoxChanged());return box;
+    }
+    private void restoreFieldSelection(EditBox previous,EditBox next){
+        String text=previous.getValue(),highlight=previous.getHighlighted();
+        int cursor=Math.max(0,Math.min(previous.getCursorPosition(),text.length())),anchor=cursor;
+        if(!highlight.isEmpty()){
+            int n=highlight.length();
+            if(cursor>=n&&text.regionMatches(cursor-n,highlight,0,n))anchor=cursor-n;
+            else if(cursor+n<=text.length()&&text.regionMatches(cursor,highlight,0,n))anchor=cursor+n;
+        }
+        next.setCursorPosition(cursor);next.setHighlightPos(anchor);
+    }
+    /** Native UI Lib text metrics committed at the actual local scale. Recreate
+     * only a field when its integer cap changes, never rebuild the shop/trade
+     * selection or quantity draft on Shift+wheel. */
+    private void refreshScaledInputFields(){
+        int cap=actualInputCap();
+        if(cap!=searchInputCap&&searchFieldSkinned&&searchBox!=null){
+            searchInputCap=cap;
+            var previous=searchBox;boolean focused=previous.isFocused();searchBox=createWorkspaceSearch(previous.getValue(),cap);
+            removeWidget(previous);addRenderableWidget(searchBox);restoreFieldSelection(previous,searchBox);
+            if(focused){setFocused(searchBox);searchBox.setFocused(true);}
+        }
+        if(cap!=quantityInputCap&&quantityFieldSkinned&&tradeUnitsBox!=null&&selectionValid()){
+            quantityInputCap=cap;
+            var previous=tradeUnitsBox;boolean focused=previous.isFocused();tradeUnitsBox=createWorkspaceQuantity(previous.getValue(),cap);
+            tradeWidgets.remove(previous);removeWidget(previous);addTradeWidget(tradeUnitsBox);
+            restoreFieldSelection(previous,tradeUnitsBox);
+            if(focused){setFocused(tradeUnitsBox);tradeUnitsBox.setFocused(true);}
+            refreshWorkspaceQuantity();
+        }
+    }
+
     private void buildWorkspaceTradeWidgets(){
         var w=workspace();
-        tradeUnitsBox=new EditBox(font,w.qtyX(2)+2,w.qtyRowY()+3,w.qtyInputW()-4,12,Component.translatable("qshop.gui.units"));
-        tradeUnitsBox.setMaxLength(10);tradeUnitsBox.setFilter(value->value.matches("[0-9]{0,10}"));
-        tradeUnitsBox.setBordered(false);tradeUnitsBox.setValue(tradeMaxUnits>0?"1":"0");tradeUnitsBox.setResponder(v->onTradeBoxChanged());
+        quantityInputCap=actualInputCap();
+        tradeUnitsBox=createWorkspaceQuantity(tradeMaxUnits>0?"1":"0",quantityInputCap);
         addTradeWidget(tradeUnitsBox);
         tradeSlider=new QSlider(w.detailInnerX()+30,w.sliderY(),w.detailInnerW()-60,w.sliderH(),this::onTradeSliderChanged);
         tradeSlider.setValueInt(1,tradeSliderMax());addTradeWidget(tradeSlider);
         tradeOneButton=new QButton(w.qtyX(0),w.qtyRowY(),w.qtyPeer(),w.qtyH(),Component.literal("1"),b->applyTradeUnits(1));addTradeWidget(tradeOneButton);
-        tradeMinusButton=new QButton(w.qtyX(1),w.qtyRowY(),w.qtyPeer(),w.qtyH(),Component.literal("−"),b->applyTradeUnits(Math.max(1,currentTradeUnits()-1)));addTradeWidget(tradeMinusButton);
+        tradeMinusButton=new QButton(w.qtyX(1),w.qtyRowY(),w.qtyPeer(),w.qtyH(),Component.literal("-"),b->applyTradeUnits(Math.max(1,currentTradeUnits()-1)));addTradeWidget(tradeMinusButton);
         tradePlusButton=new QButton(w.qtyX(3),w.qtyRowY(),w.qtyPeer(),w.qtyH(),Component.literal("+"),b->applyTradeUnits((int)Math.min((long)tradeMaxUnits,(long)currentTradeUnits()+1L)));addTradeWidget(tradePlusButton);
         tradeMaxButton=new QButton(w.qtyX(4),w.qtyRowY(),w.qtyPeer(),w.qtyH(),Component.translatable("qshop.gui.max"),b->applyTradeUnits(tradeMaxUnits));addTradeWidget(tradeMaxButton);
         tradeConfirmButton=QButton.tradeConfirmation(w.detailInnerX(),w.confirmY(),w.detailInnerW(),18,Component.translatable("qshop.gui.trade"),b->confirmTrade());addTradeWidget(tradeConfirmButton);
         if(hasTradePriceChart()){
-            historyButton=new QButton(w.detailInnerX(),w.detailTabY(),w.detailInnerW(),16,Component.translatable("qshop.gui.price_chart_title"),b->{
+            historyButton=new QButton(w.detailInnerX()+w.detailInnerW()-72,w.detailHeaderY(),72,16,Component.translatable("qshop.gui.price_chart_title"),b->{
                 tradeHistoryVisible=!tradeHistoryVisible;
                 if(tradeUnitsBox!=null)tradeUnitsBox.setFocused(false);
                 refreshWorkspaceQuantity();
@@ -3589,7 +3719,7 @@ public class ShopScreen extends QShopScreen {
             removeWidget(w);
         }
         tradeWidgets.clear();
-        tradeUnitsBox = null;
+        tradeUnitsBox = null;quantityFieldSkinned=false;
         tradeSlider = null;
         tradeStepButton = null;
         tradeMaxButton = null;
@@ -3616,8 +3746,17 @@ public class ShopScreen extends QShopScreen {
         }
         // 输入框是主输入:按它算单位数后只同步滑块(保持输入框文本原样,不反向覆写)
         if(ShopSurface.active()){
-            if(tradeUnitsBox.getValue().isBlank()){refreshWorkspaceQuantity();return;}
-            applyTradeUnits(tradeUnitsFromInput(tradeUnitsBox.getValue()));return;
+            String raw=tradeUnitsBox.getValue();
+            if(raw.isBlank()){refreshWorkspaceQuantity();return;}
+            int units=tradeUnitsFromInput(raw);
+            tradeSyncing=true;
+            try{
+                long number;
+                try{number=Long.parseLong(raw);}catch(NumberFormatException bad){number=units;}
+                if(number!=units)tradeUnitsBox.setValue(Integer.toString(units));
+                if(tradeSlider!=null)tradeSlider.setValueInt(tradeSliderValueForUnits(units),tradeSliderMax());
+            }finally{tradeSyncing=false;}
+            refreshWorkspaceQuantity();return;
         }
         tradeSyncing = true;
         tradeSlider.setValueInt(tradeSliderValueForUnits(tradeUnitsFromInput(tradeUnitsBox.getValue())),
@@ -4050,12 +4189,12 @@ public class ShopScreen extends QShopScreen {
         int inputY = tradeQtyBoxY();
         if(ShopSurface.active()){
             var w=workspace();
-            ShopSurface.surface(g,"input",inputX,inputY,w.qtyInputW(),w.qtyH(),tradeUnitsBox.isFocused()?ShopUi.FOCUSED:0);
+            if(!quantityFieldSkinned)ShopSurface.surface(g,"input",inputX,inputY,w.qtyInputW(),w.qtyH(),tradeUnitsBox.isFocused()?ShopUi.FOCUSED:0);
             ShopSurface.text(g,Component.literal(tradeMaxUnits>0?"1":"0"),w.detailInnerX(),w.sliderY(),16,w.sliderH(),"body",false,ShopSurface.ink("muted",0xffcccccc));
             ShopSurface.text(g,Component.literal(Integer.toString(Math.max(0,tradeMaxUnits))),w.detailInnerX()+w.detailInnerW()-30,w.sliderY(),30,w.sliderH(),"body",true,ShopSurface.ink("muted",0xffcccccc));
         }else ShopTextures.input(g,inputX,inputY,60,12,tradeUnitsBox.isFocused());
         String boxVal = tradeUnitsBox.getValue();
-        if (boxVal == null || boxVal.isEmpty()) {
+        if ((!ShopSurface.active()||!quantityFieldSkinned)&&(boxVal == null || boxVal.isEmpty())) {
             drawCenteredClipped(g, Component.translatable("qshop.gui.units_hint"),
                     inputX+(ShopSurface.active()?workspace().qtyInputW():60)/2,inputY+1,ShopSurface.active()?workspace().qtyInputW():60,0x808080);
         }

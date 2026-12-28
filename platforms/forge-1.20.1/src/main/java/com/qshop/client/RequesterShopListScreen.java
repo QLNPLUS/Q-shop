@@ -93,7 +93,7 @@ public final class RequesterShopListScreen extends QShopScreen {
     }
     private void renderRoster(GuiGraphics g) {
         var r=rosterLayout();
-        ShopSurface.surface(g,"panel",left(),top(),rosterWidth(),rosterHeight(),0);
+        if(!qshopGlassPainted())ShopSurface.surface(g,"panel",left(),top(),rosterWidth(),rosterHeight(),0);
         ShopSurface.text(g,title,r.start(),top()+ShopSurface.metric("contentPadding",8),r.end()-r.start(),16,
                 "heading",false,ShopSurface.ink("text",0xffffffff));
         if(shops.isEmpty())ShopSurface.text(g,Component.translatable("qshop.requester.picker.empty"),

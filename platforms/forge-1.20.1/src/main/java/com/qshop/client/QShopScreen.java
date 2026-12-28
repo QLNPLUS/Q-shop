@@ -1,5 +1,7 @@
 package com.qshop.client;
 
+import com.qshop.client.presentation.ShopUi;
+
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -16,6 +18,7 @@ public abstract class QShopScreen extends Screen {
     private int tooltipMouseY;
     private long lastFrameNanos;
     private float frameDeltaSec = 0.016f;
+    private boolean screenGlassPainted;
 
     protected QShopScreen(Component title) {
         super(title);
@@ -29,6 +32,18 @@ public abstract class QShopScreen extends Screen {
     /** Logical height occupied by this screen's QShop content before local scaling. */
     protected int qshopContentHeight() {
         return 200;
+    }
+
+    /** Actual logical outer frames before QShop's local transform. The optional
+     * renderer samples these independent parts just once in native screen space. */
+    protected int[] qshopGlassRects(){
+        int w=qshopContentWidth(),h=qshopContentHeight();
+        return new int[]{(width-w)/2,(height-h)/2,w,h};
+    }
+    protected final boolean qshopGlassPainted(){return screenGlassPainted;}
+
+    private int[] actualGlassRects(double scale){
+        return ShopSurfaceLayout.screenRects(width,height,scale,qshopGlassRects());
     }
 
     @Override
@@ -46,6 +61,7 @@ public abstract class QShopScreen extends Screen {
         lastFrameNanos = now;
 
         double scale = QShopScreenInput.renderScale();
+        screenGlassPainted=ShopSurface.active()&&ShopUi.panelGlass(graphics,width,height,actualGlassRects(scale));
         int logicalMouseX = QShopScreenInput.toLogicalCoordinate(mouseX, width);
         int logicalMouseY = QShopScreenInput.toLogicalCoordinate(mouseY, height);
         graphics.pose().pushPose();
@@ -56,6 +72,7 @@ public abstract class QShopScreen extends Screen {
             renderContent(graphics, logicalMouseX, logicalMouseY, partialTick);
         } finally {
             graphics.pose().popPose();
+            screenGlassPainted=false;
         }
     }
 
@@ -71,8 +88,10 @@ public abstract class QShopScreen extends Screen {
 
     /** Renders a text tooltip without inheriting QShop's local content scale. */
     protected final void renderQShopTooltip(GuiGraphics graphics, List<Component> lines) {
-        renderUnscaled(() -> graphics.renderTooltip(this.font, lines, Optional.empty(),
-                tooltipMouseX, tooltipMouseY), graphics);
+        renderUnscaled(() -> {
+            if(!ShopUi.tooltip(graphics,this.font,lines,tooltipMouseX,tooltipMouseY,width,height))
+                graphics.renderTooltip(this.font,lines,Optional.empty(),tooltipMouseX,tooltipMouseY);
+        }, graphics);
     }
 
     private void renderUnscaled(Runnable renderer, GuiGraphics graphics) {

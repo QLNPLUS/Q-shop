@@ -150,7 +150,28 @@ public final class ShopSurfaceLayoutTest {
             }
             check(ShopSurfaceLayout.sliderUnits(0,cap)==(cap>0?1:0)&&ShopSurfaceLayout.sliderUnits(1,cap)==cap,"real endpoints");
         }
-        System.out.println("Workspace geometry: "+cases+" wide/compact GUI cases, native quantity endpoints and integer round trips passed");
+        // Same centered local scale as the render/input path; frost rectangles
+        // are mapped back to native screen coordinates before library sampling.
+        for(int[] fs:new int[][]{{534,334},{320,240},{300,500},{427,320}}){
+            var w=ShopSurfaceLayout.Store.create(fs[0],fs[1],4,2,6);
+            double zoom=Math.min((fs[0]-16.0)/w.width(),(fs[1]-16.0)/w.height());
+            var list=w.list();var detail=w.detail();var ledger=w.ledger();
+            int[] nativeRects=ShopSurfaceLayout.screenRects(fs[0],fs[1],zoom,new int[]{
+                    w.x(),w.y(),w.width(),w.bodyY()-w.y()-Math.max(1,w.section()/2),
+                    w.x(),list.y0(),(w.compact()?w.right():list.x1())-w.x(),list.y1()-list.y0(),
+                    w.compact()?w.x():detail.x0(),detail.y0(),w.right()-(w.compact()?w.x():detail.x0()),detail.y1()-detail.y0(),
+                    w.x(),ledger.y0()-Math.max(1,w.pad()/2),w.width(),w.bottom()-ledger.y0()+Math.max(1,w.pad()/2)
+            });
+            check(nativeRects.length==16,"four actual backdrop rectangles");
+            var rects=new java.util.ArrayList<ShopSurfaceLayout.Clip>();
+            for(int i=0;i<nativeRects.length;i+=4){
+                var r=clip(nativeRects[i],nativeRects[i+1],nativeRects[i+2],nativeRects[i+3]);
+                check(r.x0()>=0&&r.y0()>=0&&r.x1()<=fs[0]&&r.y1()<=fs[1],"actual glass within screen");
+                for(var old:rects)check(r.intersection(old).empty(),"actual independent translucent surfaces don't overlap/double tint");
+                rects.add(r);
+            }
+        }
+        System.out.println("Workspace geometry: "+cases+" wide/compact GUI cases, real glass screen mapping, native quantity endpoints and integer round trips passed");
     }
     private static void check(boolean pass,String label){if(!pass)throw new AssertionError(label);}
 }

@@ -122,9 +122,9 @@ final class ShopSurfaceLayout {
                     :new Clip(contentX(),bodyY(),d.x0()-section,bodyBottom());
         }
         int gridX(){return list().x0();}
-        int gridY(){return list().y0()+22;}
+        int gridY(){return list().y0()+32;}
         int gridW(){return list().x1()-list().x0()-9;}
-        int rowPitch(){return 34+Math.max(1,gap/2);}
+        int rowPitch(){return 30+Math.max(1,gap/2);}
         int rowCount(){return Math.max(1,(list().y1()-gridY())/rowPitch());}
         int gridH(){return rowCount()*rowPitch();}
         int cardW(){return gridW();} int cardH(){return rowPitch()-Math.max(2,gap);}
@@ -166,5 +166,24 @@ final class ShopSurfaceLayout {
         if(maximum==1)return 1;
         if(!Double.isFinite(fraction))return 1;
         return boundedUnits(1L+Math.round(Math.max(0.0,Math.min(1.0,fraction))*(maximum-1.0)),maximum);
+    }
+
+    /** Transform all logical panel edges identically to QShopScreen's centered
+     * render transform, then map to real unscaled GUI rectangles. Covers both
+     * negative base coordinates on small windows and fractional zoom. */
+    static int[] screenRects(int vw,int vh,double scale,int[] logical){
+        if(logical.length%4!=0||!Double.isFinite(scale)||scale<=0)return new int[0];
+        var out=new java.util.ArrayList<Integer>();
+        for(int i=0;i<logical.length;i+=4){
+            int l=guiEdge(logical[i],vw,scale),t=guiEdge(logical[i+1],vh,scale);
+            int r=guiEdge(logical[i]+logical[i+2],vw,scale),b=guiEdge(logical[i+1]+logical[i+3],vh,scale);
+            if(l>=r||t>=b)continue;
+            out.add(l);out.add(t);out.add(r-l);out.add(b-t);
+        }
+        return out.stream().mapToInt(Integer::intValue).toArray();
+    }
+    private static int guiEdge(int p,int viewport,double scale){
+        double center=viewport/2.0;
+        return Math.max(0,Math.min(viewport,(int)Math.round(center+(p-center)*scale)));
     }
 }
