@@ -220,14 +220,34 @@ def check_common(root, config, evidence, source_sha):
     javac, java = (BASELINE["jdk_command"](tool) for tool in ("javac", "java"))
     require(re.search(r'version\s+"17(?:[.+-]|")', run(root, java, "-version")),
             "Common-only tests must use JDK 17")
-    run(root, javac, "--release", 17, "-encoding", "UTF-8", "-cp", classes, "-d", classes, *java_files, *tests)
-    result = run(root, java, "-cp", classes, "com.qshop.api.RandomMarketEngineTest")
+    classpath = str(classes)
+    if "com/qshop/market/LinkedMarketLedger.java" in common.get("pureJavaSources", []):
+        # Use the standalone Gson library without importing a loader or Minecraft.
+        from urllib.request import urlopen
+        gson = next((Path.home() / ".gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.10.1")
+                    .glob("*/gson-2.10.1.jar"), None)
+        if gson is None:
+            gson = classes / "gson-2.10.1.jar"
+            with urlopen("https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.10.1/gson-2.10.1.jar",
+                         timeout=30) as response:
+                gson.write_bytes(response.read())
+        require(sha256(gson.read_bytes()).hexdigest() ==
+                "4241c14a7727c34feea6507ec801318a3d4a90f070e4525681079fb94ee4c593", "Unexpected Gson JAR")
+        classpath += os.pathsep + str(gson)
+        tests.append(inside(root, "common/src/test/java/com/qshop/market/LinkedMarketChecks.java"))
+    run(root, javac, "--release", 17, "-encoding", "UTF-8", "-cp", classpath, "-d", classes, *java_files, *tests)
+    if any(test.name == "LinkedMarketChecks.java" for test in tests):
+        linked_result = run(root, java, "-cp", classpath, "com.qshop.market.LinkedMarketChecks")
+        require(re.search(r"LINKED_MARKET_CHECKS_PASS [1-9][0-9]*", linked_result), "Linked market checks failed")
+        (evidence / "linked-market.log").write_text(linked_result, encoding="utf-8")
+        print(linked_result, end="")
+    result = run(root, java, "-cp", classpath, "com.qshop.api.RandomMarketEngineTest")
     require("RandomMarketEngineTest: 170 checks passed" in result,
             "Common pricing engine did not reproduce the P0 checks")
     (evidence / "common-engine.log").write_text(result, encoding="utf-8")
     print(result, end="")
     if config["schemaVersion"] == 2:
-        planner = run(root, java, "-cp", classes, P2_PLANNER_CLASS)
+        planner = run(root, java, "-cp", classpath, P2_PLANNER_CLASS)
         (evidence / "common-trade-planner.log").write_text(planner, encoding="utf-8")
         marker = re.search(r"(?m)^TradePlannerTest: ([1-9][0-9]*) checks passed$", planner)
         require(marker and int(marker.group(1)) >= common["plannerMinimumChecks"],
@@ -239,7 +259,7 @@ def check_common(root, config, evidence, source_sha):
             "scope": "Bare-Java tests only; no loader, settlement, network or runtime claim.",
         }
         if "pureTradeCurrencyMathTest" in common:
-            math = run(root, java, "-cp", classes, P2_CURRENCY_MATH_CLASS)
+            math = run(root, java, "-cp", classpath, P2_CURRENCY_MATH_CLASS)
             (evidence / "common-trade-currency-math.log").write_text(math, encoding="utf-8")
             marker = re.search(r"(?m)^TradeCurrencyMathTest: ([1-9][0-9]*) checks passed$", math)
             require(marker and int(marker.group(1)) >= common["tradeCurrencyMathMinimumChecks"],
@@ -247,7 +267,7 @@ def check_common(root, config, evidence, source_sha):
             proof["tradeCurrencyMathChecks"] = int(marker.group(1))
             print(math, end="")
         if "pureMarketRuntimeTest" in common:
-            market = run(root, java, "-cp", classes, P2_MARKET_RUNTIME_CLASS)
+            market = run(root, java, "-cp", classpath, P2_MARKET_RUNTIME_CLASS)
             (evidence / "common-entry-market-runtime.log").write_text(market, encoding="utf-8")
             marker = re.search(r"(?m)^EntryMarketRuntimeChecks: ([1-9][0-9]*) checks passed$", market)
             require(marker and int(marker.group(1)) >= common["marketRuntimeMinimumChecks"],
@@ -255,7 +275,7 @@ def check_common(root, config, evidence, source_sha):
             proof["entryMarketRuntimeChecks"] = int(marker.group(1))
             print(market, end="")
         if "pureRequesterVisibilityTest" in common:
-            visibility = run(root, java, "-cp", classes, "com.qshop.api.RequesterVisibilityChecks")
+            visibility = run(root, java, "-cp", classpath, "com.qshop.api.RequesterVisibilityChecks")
             (evidence / "common-requester-visibility.log").write_text(visibility, encoding="utf-8")
             marker = re.search(r"(?m)^RequesterVisibilityChecks: ([1-9][0-9]*) checks passed$", visibility)
             require(marker and int(marker.group(1)) >= common["requesterVisibilityMinimumChecks"],
@@ -263,7 +283,7 @@ def check_common(root, config, evidence, source_sha):
             proof["requesterVisibilityChecks"] = int(marker.group(1))
             print(visibility, end="")
         if "pureEntryGridLayoutTest" in common:
-            grid = run(root, java, "-cp", classes, "com.qshop.client.layout.EntryGridLayoutChecks")
+            grid = run(root, java, "-cp", classpath, "com.qshop.client.layout.EntryGridLayoutChecks")
             (evidence / "common-entry-grid-layout.log").write_text(grid, encoding="utf-8")
             marker = re.search(r"(?m)^EntryGridLayoutChecks: ([1-9][0-9]*) checks passed$", grid)
             require(marker and int(marker.group(1)) >= 35, "Trade grid layout checks did not pass")
