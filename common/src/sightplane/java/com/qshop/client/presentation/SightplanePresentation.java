@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 /** Public UI Lib surface consumer. Resolve optional types just once; never bundle
  * its classes, require the host mod, or expose an optional type in our public ABI. */
@@ -23,7 +24,7 @@ final class SightplanePresentation {
     private static final MethodHandles.Lookup LOOKUP=MethodHandles.publicLookup();
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
-        fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow;
+        fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow,styledRows,styledMeasure,styledDraw,styledLine,scrollTabs,expandSearch,searchProgress,quantityGroup,readoutMeasure,readoutDraw;
     private final Object theme,field,vertical,horizontal,pack,paneStyle,headStyle;
     private Object font,sceneGlass,heading;
     private final Map<String,Object> glyphs=new HashMap<>();
@@ -82,13 +83,23 @@ final class SightplanePresentation {
         measure=method("UiTypography","measure",Component.class,i,i);
         write=method("UiTypography","draw",g,Component.class,i,i,i,i,i);
         description=method("UiTypography","drawDescription",g,Component.class,i,i,i,i,i,i,i);
+        styledRows=method("UiTypography","styledLines",Component.class,i,i);
+        styledMeasure=method("UiTypography","measureStyled",Component.class,i,i);
+        styledDraw=method("UiTypography","drawStyled",g,Component.class,i,i,i,i,i,b,b);
+        styledLine=method("UiTypography","drawStyledLine",g,FormattedCharSequence.class,i,i,i,i,i);
+        scrollTabs=method("UiScrollTabs","fit",i,i,i,i,int[].class,i,i,i);
+        expandSearch=method("UiExpandableSearch","fit",i,i,i,i,i,i,i,i,double.class);
+        searchProgress=method("UiExpandableSearch","advance",double.class,b,double.class);
+        quantityGroup=method("UiQuantityGroup","fit",i,i,i,i,i,i,i,i,i,i);
+        readoutMeasure=method("UiNumericReadout","measure",Component.class,Component.class,Component.class,b,i,type("UiScale"),type("UiTypography"),t);
+        readoutDraw=method("UiNumericReadout","draw",g,r,Component.class,Component.class,Component.class,b,type("UiScale"),type("UiTypography"),t);
         for(String[] kv:new String[][]{{"text","TEXT"},{"body","TEXT"},{"muted","MUTED_TEXT"},{"description","DESCRIPTION_TEXT"},
             {"accent","ACCENT"},{"error","CONFLICT"},{"border","PANEL_BORDER"},{"divider","RULE"},{"hover","HOVER"}})inks.put(kv[0],token(kv[1]));
         Object spacing=constant("UiSpacing","DEFAULT");
         for(String[] kv:new String[][]{{"outerMargin","outerMarginPx"},{"peerGap","controlRowGapPx"},{"sectionGap","sectionGapPx"},
             {"contentPadding","contentPaddingPx"},{"paneGap","panelGutterPx"}})
             pixels.put(kv[0],(Integer)spacing.getClass().getMethod(kv[1]).invoke(spacing));
-        for(String[] kv:new String[][]{{"heading","HEADING_CAP_PX"},{"body","BODY_CAP_PX"},{"description","DESCRIPTION_CAP_PX"},
+        for(String[] kv:new String[][]{{"heading","HEADING_CAP_PX"},{"body","BODY_CAP_PX"},{"description","DESCRIPTION_CAP_PX"},{"readout","READOUT_CAP_PX"},
             {"lineHeight","DESCRIPTION_LINE_HEIGHT_PX"},{"hairline","HAIRLINE_PX"},{"controlHeight","CONTROL_HEIGHT_PX"},{"controlMinHeight","CONTROL_MIN_HEIGHT_PX"}})pixels.put(kv[0],token(kv[1]));
     }
     int[] workspace(int width,int height,int groups,int columns,int rows,int pitch,int titleH,int captionH,int pad,int gutter,int gap,int outer) throws Throwable {
@@ -149,17 +160,55 @@ final class SightplanePresentation {
         boolean right=role.endsWith("_right");
         if(right)role=role.substring(0,role.length()-6);
         boolean prose="description".equals(role);
-        int cap=Math.min(h,metric("heading".equals(role)?"heading":prose?"description":"body",8,localScale));
+        int cap=Math.min(h,roleCap(role,localScale));
         int color=(argb&0xff000000)==0?argb|0xff000000:argb;
         if(prose){
             int line=Math.max(cap,metric("lineHeight",cap+1,localScale));
-            int lines=Math.max(1,(h-cap)/line+1);
-            int used=(int)description.invoke(typography(),g,label,x,y+(lines==1?(h-cap)/2:0),cap,line,w,lines,color);
-        }else{
-            int wx=(center||right)?(int)measure.invoke(typography(),label,cap,w):0;
-            int used=(int)write.invoke(typography(),g,label,x+(right?Math.max(0,w-wx):center?(w-wx)/2:0),y+(h-cap)/2,cap,w,color);
-        }
+            int maxLines=Math.max(1,(h-cap)/line+1);
+            List<FormattedCharSequence> rows=wrap(label,w,role,localScale);
+            for(int i=0;i<Math.min(rows.size(),maxLines);i++)
+                styledLine.invoke(typography(),g,rows.get(i),x,y+(maxLines==1?(h-cap)/2:i*line),cap,w,color);
+        }else styledDraw.invoke(typography(),g,label,x,y+(h-cap)/2,cap,w,color,center,right);
         return true;
+    }
+    int roleCap(String role,double localScale){
+        if(role.endsWith("_right"))role=role.substring(0,role.length()-6);
+        String resolved=switch(role){case "heading","description","readout"->role;default->"body";};
+        return metric(resolved,8,localScale);
+    }
+    int measureText(Component label,int maxWidth,String role,double localScale) throws Throwable {
+        return (int)styledMeasure.invoke(typography(),label,roleCap(role,localScale),maxWidth);
+    }
+    @SuppressWarnings("unchecked")
+    List<FormattedCharSequence> wrap(Component label,int maxWidth,String role,double localScale) throws Throwable {
+        return (List<FormattedCharSequence>) styledRows.invoke(typography(),label,roleCap(role,localScale),maxWidth);
+    }
+    boolean wrappedLine(GuiGraphics g,FormattedCharSequence line,int x,int y,int w,int h,String role,int argb,double localScale) throws Throwable {
+        if(w<1||h<1||line==null)return true;
+        int cap=Math.min(h,roleCap(role,localScale));
+        styledLine.invoke(typography(),g,line,x,y+(h-cap)/2,cap,w,(argb&0xff000000)==0?argb|0xff000000:argb);
+        return true;
+    }
+    int[] scrollTabs(int x,int y,int w,int h,int[] widths,int gap,int arrows,int offset) throws Throwable{
+        return (int[])scrollTabs.invoke(x,y,w,h,widths,gap,arrows,offset);
+    }
+    int[] expandSearch(int x,int y,int w,int h,int iconW,int preferredW,int minW,int gap,double progress) throws Throwable {
+        return (int[])expandSearch.invoke(x,y,w,h,iconW,preferredW,minW,gap,progress);
+    }
+    double searchProgress(double progress,boolean expanded,double seconds) throws Throwable {
+        return (double)searchProgress.invoke(progress,expanded,seconds);
+    }
+    int[] quantityGroup(int x,int y,int w,int h,int sliderH,int gap,int stepW,int minValueW,int minEdgeW,int preferredEdgeW) throws Throwable{
+        return (int[])quantityGroup.invoke(x,y,w,h,sliderH,gap,stepW,minValueW,minEdgeW,preferredEdgeW);
+    }
+    private Object effectiveScale(double local) throws Throwable {
+        return scaleCtor.invoke(Math.max(1,Minecraft.getInstance().getWindow().getGuiScale()*local));
+    }
+    int readoutWidth(Component label,Component value,Component unit,boolean unitBefore,int height,double local) throws Throwable {
+        return (int)readoutMeasure.invoke(label,value,unit,unitBefore,height,effectiveScale(local),typography(),theme);
+    }
+    boolean readout(GuiGraphics g,int x,int y,int w,int h,Component label,Component value,Component unit,boolean unitBefore,double local) throws Throwable {
+        return (boolean)readoutDraw.invoke(g,rect.invoke(x,y,w,h),label,value,unit,unitBefore,effectiveScale(local),typography(),theme);
     }
     boolean draw(GuiGraphics g,String role,int x,int y,int w,int h,int flags) throws Throwable {
         if(w<=0||h<=0)return true;

@@ -97,6 +97,42 @@ public final class ShopUi {
         if(!enabled()||trailingRectTuples==null)return false;
         try{return driver.panelHeader(g,label,x,y,w,h,localScale,trailingRectTuples);}catch(Throwable e){failed(e);return false;}
     }
+    public static int measureText(Component label,int maxWidth,String role,double localScale){
+        if(!enabled())return 0;
+        try{return driver.measureText(label,maxWidth,role,localScale);}catch(Throwable e){failed(e);return 0;}
+    }
+    public static java.util.List<net.minecraft.util.FormattedCharSequence> wrap(Component label,int maxWidth,String role,double localScale){
+        if(!enabled())return java.util.List.of();
+        try{return driver.wrap(label,maxWidth,role,localScale);}catch(Throwable e){failed(e);return java.util.List.of();}
+    }
+    public static boolean wrappedLine(GuiGraphics g,net.minecraft.util.FormattedCharSequence line,int x,int y,int w,int h,String role,int argb,double localScale){
+        if(!enabled())return false;
+        try{return driver.wrappedLine(g,line,x,y,w,h,role,argb,localScale);}catch(Throwable e){failed(e);return false;}
+    }
+    public static int[] scrollTabs(int x,int y,int w,int h,int[] widths,int gap,int arrows,int offset){
+        if(!enabled())return null;
+        try{return driver.scrollTabs(x,y,w,h,widths,gap,arrows,offset);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int[] expandSearch(int x,int y,int w,int h,int iconW,int preferredW,int minW,int gap,double progress){
+        if(!enabled())return null;
+        try{return driver.expandSearch(x,y,w,h,iconW,preferredW,minW,gap,progress);}catch(Throwable e){failed(e);return null;}
+    }
+    public static double searchProgress(double progress,boolean expanded,double seconds){
+        if(!enabled())return expanded?1:0;
+        try{return driver.searchProgress(progress,expanded,seconds);}catch(Throwable e){failed(e);return expanded?1:0;}
+    }
+    public static int[] quantityGroup(int x,int y,int w,int h,int sliderH,int gap,int stepW,int minValueW,int minEdgeW,int preferredEdgeW){
+        if(!enabled())return null;
+        try{return driver.quantityGroup(x,y,w,h,sliderH,gap,stepW,minValueW,minEdgeW,preferredEdgeW);}catch(Throwable e){failed(e);return null;}
+    }
+    public static int readoutWidth(Component label,Component value,Component unit,boolean unitBefore,int height,double localScale){
+        if(!enabled())return 0;
+        try{return driver.readoutWidth(label,value,unit,unitBefore,height,localScale);}catch(Throwable e){failed(e);return 0;}
+    }
+    public static boolean readout(GuiGraphics g,int x,int y,int w,int h,Component label,Component value,Component unit,boolean unitBefore,double localScale){
+        if(!enabled())return false;
+        try{return driver.readout(g,x,y,w,h,label,value,unit,unitBefore,localScale);}catch(Throwable e){failed(e);return false;}
+    }
     public static void closeScreen(){
         if(driver!=null)try{driver.closeScreen();}catch(Throwable e){failed(e);}
     }
