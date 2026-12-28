@@ -83,4 +83,52 @@ final class ShopSurfaceLayout {
         Clip pixels(Clip logical){return rasterize(logical,width,height,localScale,guiScale).intersection(framebuffer);}
         java.util.List<Clip> exposed(Clip logical){return visibleFragments(pixels(logical),covers);}
     }
+
+    static final int STORE_WIDTH=384, STORE_HEIGHT=300, STORE_COLUMNS=6, STORE_ROWS=4;
+    /** Replaces the narrow legacy left column + 8-wide grid with one workspace.
+     * Geometry remains native logical coordinates; the screen zoom scales the
+     * entire workspace, including its hit regions and real item models. */
+    record Store(int x,int y,int pad,int gap,int section){
+        int right(){return x+STORE_WIDTH;} int bottom(){return y+STORE_HEIGHT;}
+        int contentX(){return x+pad;} int contentRight(){return right()-pad;}
+        int contentW(){return contentRight()-contentX();}
+        int headerY(){return y+pad;} int controlX(int ordinal){return contentRight()-16-ordinal*(16+gap);}
+        int toolsY(){return headerY()+20+gap;}
+        int balanceW(){return 106;} int balanceX(){return contentRight()-balanceW();}
+        int searchW(){return balanceX()-gap-contentX();}
+        int tabsY(){return toolsY()+16+section;}
+        int tabH(){return 22;} int tabW(){return 84;} int tabPitch(){return tabW()+gap;}
+        Clip tabs(){return Clip.box(contentX(),tabsY(),contentW(),tabH());}
+        int tabRailY(){return tabsY()+tabH()+Math.max(1,gap/2);}
+        int tabRailH(){return 4;}
+        int tabX(int index,float scroll){return Math.round(contentX()+index*tabPitch()-scroll);}
+        int tabMax(int count,boolean canAdd){
+            int last=(count+(canAdd?1:0))*tabPitch()-gap;
+            return Math.max(0,last-contentW());
+        }
+        boolean withinTabs(double mx,double my){return mx>=contentX()&&mx<contentRight()&&my>=tabsY()&&my<tabsY()+tabH();}
+        int tabAt(double mx,double my,float scroll,int count){
+            if(!withinTabs(mx,my))return -1;
+            // Rendered tab origins are rounded once; the exact same origin
+            // is used for hit testing, including fractional scroll edges.
+            for(int i=0;i<count;i++){
+                int px=tabX(i,scroll);
+                if(mx>=px&&mx<px+tabW())return i;
+            }
+            return -1;
+        }
+        int gridY(){return tabRailY()+tabRailH()+section;}
+        int gridPitchX(){return (contentW()-10)/STORE_COLUMNS;}
+        int gridPitchY(){return (bottom()-pad-gridY())/STORE_ROWS;}
+        int cellW(){return gridPitchX()-gap;} int cellH(){return gridPitchY()-11-Math.max(1,gap/2);}
+        int gridW(){return STORE_COLUMNS*gridPitchX();}
+        int gridH(){return STORE_ROWS*gridPitchY();}
+        int gridRailX(){return contentRight()-4;}
+        static Store create(int vw,int vh,int padding,int gap,int section){
+            // Reserve an addressable native layout even at small Minecraft GUI
+            // widths; QShop's own zoom clamps the 384x300 canvas to the viewport.
+            return new Store((vw-STORE_WIDTH)/2,(vh-STORE_HEIGHT)/2,Math.max(4,Math.min(12,padding)),
+                    Math.max(2,Math.min(6,gap)),Math.max(3,Math.min(12,section)));
+        }
+    }
 }
