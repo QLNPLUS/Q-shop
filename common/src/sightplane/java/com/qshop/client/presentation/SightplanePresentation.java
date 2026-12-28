@@ -195,13 +195,19 @@ final class SightplanePresentation {
         Optional<?> plan=(Optional<?>)(authored?formalMeasureStyled:formalMeasure).invoke(heading,rect.invoke(x,y,w,h),rects(controls),label,scaleCtor.invoke(effective),headStyle,density);
         return plan.isPresent()&&(authored?(boolean)formalPaintStyled.invoke(heading,g,plan.get(),label,theme):(boolean)formalPaint.invoke(heading,g,plan.get(),theme));
     }
-    boolean formalHeaderV2(GuiGraphics g,Component label,int[] band,int[] row,double local,int inset,int[] controls) throws Throwable {
+    private Optional<?> formalPlan(Component label,int[] band,int[] row,double local,int inset,int[] controls) throws Throwable {
         double nativeGui=Minecraft.getInstance().getWindow().getGuiScale();Object density=formalDensity.get(inset);
-        if(density==null||band==null||band.length!=4||row==null||row.length!=4||!Double.isFinite(local)||local<=0||controls==null||controls.length%4!=0)return false;
-        fontPx();if(heading==null)heading=headCtor.invoke();boolean authored=styled(label);
-        Optional<?> plan=(Optional<?>)(authored?formalMeasureRowStyled:formalMeasureRow).invoke(heading,
+        if(density==null||band==null||band.length!=4||row==null||row.length!=4||!Double.isFinite(local)||local<=0||controls==null||controls.length%4!=0)return Optional.empty();
+        fontPx();if(heading==null)heading=headCtor.invoke();
+        return (Optional<?>)(styled(label)?formalMeasureRowStyled:formalMeasureRow).invoke(heading,
             rect.invoke(band[0],band[1],band[2],band[3]),rect.invoke(row[0],row[1],row[2],row[3]),rects(controls),label,scaleCtor.invoke(nativeGui),headStyle,density,local);
-        return plan.isPresent()&&(authored?(boolean)formalPaintStyled.invoke(heading,g,plan.get(),label,theme):(boolean)formalPaint.invoke(heading,g,plan.get(),theme));
+    }
+    boolean formalHeaderFits(Component title,int[] actualBand,int[] actualRow,double ownerLocalScale,int densityInsetPx,int[] controls) throws Throwable{
+        return formalPlan(title,actualBand,actualRow,ownerLocalScale,densityInsetPx,controls).isPresent();
+    }
+    boolean formalHeaderV2(GuiGraphics g,Component label,int[] band,int[] row,double local,int inset,int[] controls) throws Throwable {
+        Optional<?> plan=formalPlan(label,band,row,local,inset,controls);
+        return plan.isPresent()&&(styled(label)?(boolean)formalPaintStyled.invoke(heading,g,plan.get(),label,theme):(boolean)formalPaint.invoke(heading,g,plan.get(),theme));
     }
     int[] formWorkspaceV2(int vw,int vh,double local,int minimum,int[] spec,int[] rows,int[] gaps,int scroll,boolean hasHeaderControls) throws Throwable {
         double nativeGui=Minecraft.getInstance().getWindow().getGuiScale();

@@ -49,6 +49,15 @@ final class ShopAdminForm{
         int[] out=new int[rects.length+4];out[0]=title().x0();out[1]=title().y0();out[2]=rects[0]-gap()-title().x0();out[3]=headerRowH();
         System.arraycopy(rects,0,out,4,rects.length);return out;
     }
+    boolean titleFits(int vw,int vh,double local,Component title,int[] controls){
+        var band=this.title();var row=Clip.box(band.x0(),band.y0(),width(band),headerRowH());
+        int[] logical=new int[8+controls.length];
+        System.arraycopy(pack(band),0,logical,0,4);System.arraycopy(pack(row),0,logical,4,4);
+        System.arraycopy(controls,0,logical,8,controls.length);
+        int[] actual=ShopUi.projectScreenRects(vw,vh,local,logical);
+        if(actual==null||actual.length!=logical.length)return false;
+        return ShopUi.formalHeaderFits(title,java.util.Arrays.copyOfRange(actual,0,4),java.util.Arrays.copyOfRange(actual,4,8),local,densityPx(),java.util.Arrays.copyOfRange(actual,8,actual.length));
+    }
     static int width(Clip r){return r.x1()-r.x0();}
     static int height(Clip r){return r.y1()-r.y0();}
     static int[] pack(Clip r){return ShopViewport.pack(r);}

@@ -109,7 +109,8 @@ public class ItemNbtScreen extends QShopScreen {
         int countField=Math.max(44,ShopUi.textWidth(Component.literal("9999999"),"body",scale)+2*peer+8);
         int mode=Math.max(ShopUi.textWidth(Component.translatable("qshop.nbt.mode_tree"),"body",scale),ShopUi.textWidth(Component.translatable("qshop.nbt.mode_snbt"),"body",scale))+2*peer;
         int[] tools=f.trailing(28,new int[]{16,count,countField,mode},new int[]{16,control,control,control});
-        if(tools==null||tools.length!=20)return null;
+        Component heading=Component.literal("NBT");if(!stack.isEmpty())heading=heading.copy().append(" · ").append(stack.getHoverName());
+        if(tools==null||tools.length!=20||!f.titleFits(width,height,scale,heading,java.util.Arrays.copyOfRange(tools,4,20)))return null;
         int[] tb=new int[0],types=new int[0];
         if(!snbtMode){
             String[] keys={"edit","add","copy","cut","paste","delete","expand","collapse"};
@@ -373,7 +374,7 @@ public class ItemNbtScreen extends QShopScreen {
                 int frameH=2*pad+band[0]+band[2]+bodyH+section+control;
                 if(frameW<2*pad+wanted||frameH>maxH)continue;
                 int[] spec={frameW,frameH,wanted,control,2,actionMin,0,bodyH};
-                var f=ShopAdminForm.fitExact(width,height,local,spec,rows,gaps,0);if(f==null)continue;
+                var f=ShopAdminForm.fitExact(width,height,local,spec,rows,gaps,0);if(f==null||!f.titleFits(width,height,local,modalHeading(),new int[0]))continue;
                 int[] chips=new int[types.length*4];boolean good=true;
                 for(int j=0;j<typeRows;j++){
                     var row=f.row(j);int count=Math.min(cols,types.length-j*cols);

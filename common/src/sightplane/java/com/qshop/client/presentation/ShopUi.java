@@ -332,6 +332,11 @@ public final class ShopUi {
         if(!enabled())return null;
         try{return driver.formWorkspaceV2(vw,vh,localScale,minimumBand,spec,rows,gaps,offset,hasHeaderControls);}catch(Throwable e){failed(e);return null;}
     }
+    /** The very same exact title measure as paint, without drawing or changing native hitboxes. */
+    public static boolean formalHeaderFits(Component title,int[] actualBand,int[] actualRow,double ownerLocalScale,int densityInsetPx,int[] controls){
+        if(!enabled())return false;
+        try{return driver.formalHeaderFits(title,actualBand,actualRow,ownerLocalScale,densityInsetPx,controls);}catch(Throwable e){failed(e);return false;}
+    }
     public static void closeScreen(){
         if(driver!=null)try{driver.closeScreen();}catch(Throwable e){failed(e);}
     }

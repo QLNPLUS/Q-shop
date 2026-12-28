@@ -87,7 +87,7 @@ public class ItemPickerScreen extends QShopScreen {
             ShopUi.textWidth(Component.translatable("qshop.gui.inventory_items"),"body",scale))+2*plan.gap();
         mode=Math.max(mode,control);
         var tools=plan.trailing(32,new int[]{mode,control},new int[]{control,control});
-        return tools==null||tools.length!=12?null:new PickerPlan(plan,grid,tools);
+        return tools==null||tools.length!=12||!plan.titleFits(width,height,scale,title,java.util.Arrays.copyOfRange(tools,4,12))?null:new PickerPlan(plan,grid,tools);
     }
     private void commitPicker(PickerPlan p,double scale){
         formal=p.frame();formalGrid=p.grid();formalTools=p.tools();formalScale=scale;formalSignature=ShopAdminForm.signature();

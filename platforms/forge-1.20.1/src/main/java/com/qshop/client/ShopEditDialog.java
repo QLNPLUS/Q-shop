@@ -406,7 +406,7 @@ public class ShopEditDialog extends QShopScreen {
         var body=ShopSurfaceLayout.Clip.box(b.x0(),y,ShopAdminForm.width(b),b.y1()-y);
         int type=1;for(ShopEntryType t:ShopEntryType.values())type=Math.max(type,ShopUi.textWidth(Component.translatable("qshop.type."+t.name()),"body",scale));
         var header=f.title();int[] tools=f.trailing(32,new int[]{16,type},new int[]{16,f.controlH()});
-        if(tools==null||tools.length!=12)return null;return new EditorPlan(f,body,tabRects,tools);
+        if(tools==null||tools.length!=12||!f.titleFits(width,height,scale,Component.translatable(entryIndex<0?"qshop.gui.add":"qshop.gui.edit_title"),java.util.Arrays.copyOfRange(tools,4,12)))return null;return new EditorPlan(f,body,tabRects,tools);
     }
     private void commitEditor(EditorPlan p,double scale){
         formal=p.frame();formalBody=p.body();formalTabs=p.tabs();formalTools=p.tools();formalScale=scale;formalSignature=ShopAdminForm.signature();
