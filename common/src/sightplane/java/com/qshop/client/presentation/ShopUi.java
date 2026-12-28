@@ -30,7 +30,8 @@ public final class ShopUi {
     }
     private static void failed(Throwable e){
         if(e instanceof Error fatal && !(e instanceof LinkageError)) throw fatal;
-        driver=null;availability="incompatible";
+        SightplanePresentation previous=driver;driver=null;availability="incompatible";
+        if(previous!=null)try{previous.closeScreen();}catch(RuntimeException|LinkageError ignored){}catch(Throwable closeError){if(closeError instanceof Error fatal)throw fatal;}
         QShopMod.LOGGER.warn("[QShop presentation] Optional surface unavailable; preserving original interface: {}", e.toString());
     }
     public static String status(){if(!ShopClientUiConfig.useLibrary())return "off"; enabled();return availability;}
