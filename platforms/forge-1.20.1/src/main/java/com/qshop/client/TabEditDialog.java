@@ -22,10 +22,14 @@ import java.util.function.Consumer;
 public class TabEditDialog extends QShopScreen {
 
     private static final int GUI_W = 250;
+    private int formWidth(){return ShopSurface.active()?312:GUI_W;}
     private static final int GUI_H = 220;
+    private int formHeight(){return ShopSurface.active()?248:GUI_H;}
     private static final int LABEL_X = 12;
     private static final int CONTROL_X = 72;
+    private int controlX(){return ShopSurface.active()?104:CONTROL_X;}
     private static final int ITEM_ACTION_X = 94;
+    private int itemActionX(){return ShopSurface.active()?126:ITEM_ACTION_X;}
 
     private final OpenShopPacket data;
     private final int tabIndex;
@@ -77,19 +81,19 @@ public class TabEditDialog extends QShopScreen {
 
     @Override
     protected int qshopContentWidth() {
-        return GUI_W;
+        return formWidth();
     }
 
     @Override
     protected int qshopContentHeight() {
-        return GUI_H;
+        return formHeight();
     }
 
     @Override
     protected void init() {
         ShopLayoutDebug.beginScreen(ShopLayoutDebug.DebugScreen.TAB_SETTINGS);
-        this.left = (this.width - GUI_W) / 2;
-        this.top = (this.height - GUI_H) / 2;
+        this.left = (this.width - formWidth()) / 2;
+        this.top = (this.height - formHeight()) / 2;
         if (tab == null) {
             Minecraft.getInstance().setScreen(new ShopScreen(data, 0, true, data.activeTab));
             return;
@@ -101,9 +105,9 @@ public class TabEditDialog extends QShopScreen {
         clearWidgets();
 
         nameBox = new QEditBox(this.font,
-                tx(ShopLayoutDebug.TabWidget.NAME_ROW, left + CONTROL_X + 2),
+                tx(ShopLayoutDebug.TabWidget.NAME_ROW, left + controlX() + 2),
                 ty(ShopLayoutDebug.TabWidget.NAME_ROW, top + 28),
-                164, 14, Component.literal("")).allowSectionSign();
+                (ShopSurface.active()?formWidth()-controlX()-16:164),14,Component.literal("")).allowSectionSign();
         nameBox.setMaxLength(32);
         nameBox.setBordered(false);
         nameBox.setValue(nameStr);
@@ -112,18 +116,18 @@ public class TabEditDialog extends QShopScreen {
 
         // 任务/阶段要求(逗号分隔多个;子商店未满足时非编辑玩家看不到该子商店)
         questsBox = new QEditBox(this.font,
-                tx(ShopLayoutDebug.TabWidget.QUESTS_ROW, left + CONTROL_X + 2),
+                tx(ShopLayoutDebug.TabWidget.QUESTS_ROW, left + controlX() + 2),
                 ty(ShopLayoutDebug.TabWidget.QUESTS_ROW, top + 68),
-                164, 14, Component.literal("")).allowSectionSign();
+                (ShopSurface.active()?formWidth()-controlX()-16:164),14,Component.literal("")).allowSectionSign();
         questsBox.setMaxLength(200);
         questsBox.setBordered(false);
         questsBox.setValue(questsStr);
         questsBox.setResponder(s -> questsStr = s == null ? "" : s);
         addRenderableWidget(questsBox);
         stagesBox = new QEditBox(this.font,
-                tx(ShopLayoutDebug.TabWidget.STAGES_ROW, left + CONTROL_X + 2),
+                tx(ShopLayoutDebug.TabWidget.STAGES_ROW, left + controlX() + 2),
                 ty(ShopLayoutDebug.TabWidget.STAGES_ROW, top + 86),
-                164, 14, Component.literal("")).allowSectionSign();
+                (ShopSurface.active()?formWidth()-controlX()-16:164),14,Component.literal("")).allowSectionSign();
         stagesBox.setMaxLength(200);
         stagesBox.setBordered(false);
         stagesBox.setValue(stagesStr);
@@ -132,9 +136,9 @@ public class TabEditDialog extends QShopScreen {
 
         // 阶段描述按 requiredStages 的索引对应,逗号分隔多个描述
         stageDescriptionsBox = new QEditBox(this.font,
-                tx(ShopLayoutDebug.TabWidget.STAGE_DESCRIPTIONS_ROW, left + CONTROL_X + 2),
+                tx(ShopLayoutDebug.TabWidget.STAGE_DESCRIPTIONS_ROW, left + controlX() + 2),
                 ty(ShopLayoutDebug.TabWidget.STAGE_DESCRIPTIONS_ROW, top + 104),
-                164, 14, Component.literal("")).allowSectionSign();
+                (ShopSurface.active()?formWidth()-controlX()-16:164),14,Component.literal("")).allowSectionSign();
         stageDescriptionsBox.setMaxLength(500);
         stageDescriptionsBox.setBordered(false);
         stageDescriptionsBox.setValue(stageDescriptionsStr);
@@ -143,9 +147,9 @@ public class TabEditDialog extends QShopScreen {
 
         // 描述(悬停在子商店 tab 上时以 tooltip 显示;支持 \n 换行)
         descBox = new QEditBox(this.font,
-                tx(ShopLayoutDebug.TabWidget.DESCRIPTION_ROW, left + CONTROL_X + 2),
+                tx(ShopLayoutDebug.TabWidget.DESCRIPTION_ROW, left + controlX() + 2),
                 ty(ShopLayoutDebug.TabWidget.DESCRIPTION_ROW, top + 122),
-                164, 14, Component.literal("")).allowSectionSign();
+                (ShopSurface.active()?formWidth()-controlX()-16:164),14,Component.literal("")).allowSectionSign();
         descBox.setMaxLength(500);
         descBox.setBordered(false);
         descBox.setValue(descStr);
@@ -153,17 +157,17 @@ public class TabEditDialog extends QShopScreen {
         addRenderableWidget(descBox);
 
         addRenderableWidget(new QButton(
-                tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + ITEM_ACTION_X),
+                tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + itemActionX()),
                 ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 48), 46, 14,
                 Component.translatable("qshop.gui.select"), b -> openPicker(s -> icon = s)));
         iconEditButton = addRenderableWidget(new QButton(
-                tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + ITEM_ACTION_X + 50),
+                tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + itemActionX() + 50),
                 ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 48), 46, 14,
                 Component.translatable("qshop.gui.edit_item"), b -> openNbtEditor()));
         iconEditButton.active = !icon.isEmpty();
         addRenderableWidget(new QButton(
-                tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + ITEM_ACTION_X + 100),
-                ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 48), 44, 14,
+                tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + itemActionX() + 100),
+                ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 48), ShopSurface.active()?46:44,14,
                 Component.translatable("qshop.gui.clear"), b -> {
                     icon = ItemStack.EMPTY;
                     iconEditButton.active = false;
@@ -183,19 +187,19 @@ public class TabEditDialog extends QShopScreen {
 
         addRenderableWidget(new QButton(
                 tx(ShopLayoutDebug.TabWidget.DELETE_BUTTON, left + 12),
-                ty(ShopLayoutDebug.TabWidget.DELETE_BUTTON, top + 176), 110, 16,
+                ty(ShopLayoutDebug.TabWidget.DELETE_BUTTON, top+(ShopSurface.active()?formHeight()-48:176)), ShopSurface.active()?(formWidth()-30)/2:110,16,
                 Component.translatable("qshop.gui.delete_tab"), b -> {
                     // 用服务端子商店序号发送(隐藏过滤后可见序号会错位)
                     QShopNetwork.sendToServer(new RemoveTabPacket(data.shopId, tab.serverIndex));
                     back();
                 }));
         addRenderableWidget(new QButton(
-                tx(ShopLayoutDebug.TabWidget.SAVE_BUTTON, left + 128),
-                ty(ShopLayoutDebug.TabWidget.SAVE_BUTTON, top + 176), 110, 16,
+                tx(ShopLayoutDebug.TabWidget.SAVE_BUTTON, left+(ShopSurface.active()?18+(formWidth()-30)/2:128)),
+                ty(ShopLayoutDebug.TabWidget.SAVE_BUTTON, top+(ShopSurface.active()?formHeight()-48:176)), ShopSurface.active()?(formWidth()-30)/2:110,16,
                 Component.translatable("qshop.gui.save"), b -> save()));
         addRenderableWidget(new QButton(
                 tx(ShopLayoutDebug.TabWidget.CANCEL_BUTTON, left + 12),
-                ty(ShopLayoutDebug.TabWidget.CANCEL_BUTTON, top + 198), 226, 16,
+                ty(ShopLayoutDebug.TabWidget.CANCEL_BUTTON, top+(ShopSurface.active()?formHeight()-26:198)), ShopSurface.active()?formWidth()-24:226,16,
                 Component.translatable("qshop.gui.cancel"), b -> back()));
     }
 
@@ -357,36 +361,36 @@ public class TabEditDialog extends QShopScreen {
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        if(!ShopSurface.surface(g,"panel",left,top,GUI_W,GUI_H,0))
+        if(!ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0))
             ShopTextures.panelTab(g,
                 tx(ShopLayoutDebug.TabWidget.PANEL, left),
                 ty(ShopLayoutDebug.TabWidget.PANEL, top));
 
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.edit_tab"),
                 tx(ShopLayoutDebug.TabWidget.TITLE, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.TITLE, top + 8), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"heading");
+                ty(ShopLayoutDebug.TabWidget.TITLE, top + 8), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+formWidth()-6,"heading");
 
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_name"),
                 tx(ShopLayoutDebug.TabWidget.NAME_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.NAME_ROW, top + 29), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
+                ty(ShopLayoutDebug.TabWidget.NAME_ROW, top + 29), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+formWidth()-6,"body");
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_icon"),
                 tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 51), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
+                ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 51), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+formWidth()-6,"body");
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.req_quests"),
                 tx(ShopLayoutDebug.TabWidget.QUESTS_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.QUESTS_ROW, top + 69), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
+                ty(ShopLayoutDebug.TabWidget.QUESTS_ROW, top + 69), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+formWidth()-6,"body");
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.req_stages"),
                 tx(ShopLayoutDebug.TabWidget.STAGES_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.STAGES_ROW, top + 87), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
+                ty(ShopLayoutDebug.TabWidget.STAGES_ROW, top + 87), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+formWidth()-6,"body");
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.stage_descriptions"),
                 tx(ShopLayoutDebug.TabWidget.STAGE_DESCRIPTIONS_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.STAGE_DESCRIPTIONS_ROW, top + 105), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
+                ty(ShopLayoutDebug.TabWidget.STAGE_DESCRIPTIONS_ROW, top + 105), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+formWidth()-6,"body");
         ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_desc"),
                 tx(ShopLayoutDebug.TabWidget.DESCRIPTION_ROW, left + LABEL_X),
-                ty(ShopLayoutDebug.TabWidget.DESCRIPTION_ROW, top + 123), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+GUI_W-6,"body");
+                ty(ShopLayoutDebug.TabWidget.DESCRIPTION_ROW, top + 123), 0xFFFFFF,tx(ShopLayoutDebug.TabWidget.PANEL,left)+formWidth()-6,"body");
 
         // 图标(不画 slot 背景)
-        int iconX = tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + CONTROL_X + 2);
+        int iconX = tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + controlX() + 2);
         int iconY = ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 48);
         if (!icon.isEmpty()) {
             g.renderItem(icon, iconX, iconY);
@@ -423,55 +427,55 @@ public class TabEditDialog extends QShopScreen {
             case PANEL -> {
                 x = tx(ShopLayoutDebug.TabWidget.PANEL, left);
                 y = ty(ShopLayoutDebug.TabWidget.PANEL, top);
-                w = GUI_W;
-                h = GUI_H;
+                w = formWidth();
+                h = formHeight();
             }
             case TITLE -> {
                 x = tx(ShopLayoutDebug.TabWidget.TITLE, left + LABEL_X);
                 y = ty(ShopLayoutDebug.TabWidget.TITLE, top + 6);
-                w = GUI_W - 24;
+                w = formWidth() - 24;
                 h = 18;
             }
             case NAME_ROW -> {
                 x = tx(ShopLayoutDebug.TabWidget.NAME_ROW, left + LABEL_X);
                 y = ty(ShopLayoutDebug.TabWidget.NAME_ROW, top + 26);
-                w = GUI_W - 24;
+                w = formWidth() - 24;
                 h = 16;
             }
             case ICON_ROW -> {
                 x = tx(ShopLayoutDebug.TabWidget.ICON_ROW, left + LABEL_X);
                 y = ty(ShopLayoutDebug.TabWidget.ICON_ROW, top + 46);
-                w = GUI_W - 24;
+                w = formWidth() - 24;
                 h = 18;
             }
             case QUESTS_ROW -> {
                 x = tx(ShopLayoutDebug.TabWidget.QUESTS_ROW, left + LABEL_X);
                 y = ty(ShopLayoutDebug.TabWidget.QUESTS_ROW, top + 66);
-                w = GUI_W - 24;
+                w = formWidth() - 24;
                 h = 16;
             }
             case STAGES_ROW -> {
                 x = tx(ShopLayoutDebug.TabWidget.STAGES_ROW, left + LABEL_X);
                 y = ty(ShopLayoutDebug.TabWidget.STAGES_ROW, top + 84);
-                w = GUI_W - 24;
+                w = formWidth() - 24;
                 h = 16;
             }
             case STAGE_DESCRIPTIONS_ROW -> {
                 x = tx(ShopLayoutDebug.TabWidget.STAGE_DESCRIPTIONS_ROW, left + LABEL_X);
                 y = ty(ShopLayoutDebug.TabWidget.STAGE_DESCRIPTIONS_ROW, top + 102);
-                w = GUI_W - 24;
+                w = formWidth() - 24;
                 h = 16;
             }
             case DESCRIPTION_ROW -> {
                 x = tx(ShopLayoutDebug.TabWidget.DESCRIPTION_ROW, left + LABEL_X);
                 y = ty(ShopLayoutDebug.TabWidget.DESCRIPTION_ROW, top + 120);
-                w = GUI_W - 24;
+                w = formWidth() - 24;
                 h = 16;
             }
             case VISIBILITY_ROW -> {
                 x = tx(ShopLayoutDebug.TabWidget.VISIBILITY_ROW, left + LABEL_X);
                 y = ty(ShopLayoutDebug.TabWidget.VISIBILITY_ROW, top + 138);
-                w = GUI_W - 24;
+                w = formWidth() - 24;
                 h = 20;
             }
             case DELETE_BUTTON -> {
@@ -481,14 +485,14 @@ public class TabEditDialog extends QShopScreen {
                 h = 16;
             }
             case SAVE_BUTTON -> {
-                x = tx(ShopLayoutDebug.TabWidget.SAVE_BUTTON, left + 128);
+                x = tx(ShopLayoutDebug.TabWidget.SAVE_BUTTON, left+(ShopSurface.active()?18+(formWidth()-30)/2:128));
                 y = ty(ShopLayoutDebug.TabWidget.SAVE_BUTTON, top + 154);
                 w = 110;
                 h = 16;
             }
             case CANCEL_BUTTON -> {
                 x = tx(ShopLayoutDebug.TabWidget.CANCEL_BUTTON, left + 12);
-                y = ty(ShopLayoutDebug.TabWidget.CANCEL_BUTTON, top + 176);
+                y = ty(ShopLayoutDebug.TabWidget.CANCEL_BUTTON, top+(ShopSurface.active()?formHeight()-48:176));
                 w = 226;
                 h = 16;
             }

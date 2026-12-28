@@ -13,8 +13,11 @@ import java.util.function.Consumer;
 /** Native QShop list for the Forge Requester picker; only filtered server rows reach it. */
 public final class RequesterShopListScreen extends QShopScreen {
     private static final int WIDTH = 244;
+    private int rosterWidth(){return ShopSurface.active()?304:WIDTH;}
     private static final int HEIGHT = 196;
+    private int rosterHeight(){return ShopSurface.active()?224:HEIGHT;}
     private static final int ROWS = 6;
+    private int rosterRows(){return ShopSurface.active()?7:ROWS;}
     private final List<RequesterShop> shops;
     private final Consumer<RequesterShop> onSelected;
     private final Runnable onCancel;
@@ -32,12 +35,12 @@ public final class RequesterShopListScreen extends QShopScreen {
         return new RequesterShopListScreen(shops, onSelected, onCancel);
     }
 
-    @Override protected int qshopContentWidth() { return WIDTH; }
-    @Override protected int qshopContentHeight() { return HEIGHT; }
+    @Override protected int qshopContentWidth() { return rosterWidth(); }
+    @Override protected int qshopContentHeight() { return rosterHeight(); }
 
-    private int pages() { return Math.max(1, (shops.size() + ROWS - 1) / ROWS); }
-    private int left() { return (width - WIDTH) / 2; }
-    private int top() { return (height - HEIGHT) / 2; }
+    private int pages() { return Math.max(1, (shops.size() + rosterRows() - 1) / rosterRows()); }
+    private int left() { return (width - rosterWidth()) / 2; }
+    private int top() { return (height - rosterHeight()) / 2; }
 
     @Override
     protected void init() {
@@ -50,8 +53,8 @@ public final class RequesterShopListScreen extends QShopScreen {
         int y = top();
         if(ShopSurface.active()) {
             var r=rosterLayout();
-            for(int i=0; i<ROWS && page*ROWS+i<shops.size(); i++) {
-                RequesterShop shop=shops.get(page*ROWS+i);
+            for(int i=0; i<rosterRows() && page*rosterRows()+i<shops.size(); i++) {
+                RequesterShop shop=shops.get(page*rosterRows()+i);
                 addRenderableWidget(new QButton(r.buttonX(),r.rowY(i),r.buttonW(),r.rowH(),
                         Component.literal(shop.displayName()),b->select(shop)));
             }
@@ -61,20 +64,20 @@ public final class RequesterShopListScreen extends QShopScreen {
             addRenderableWidget(new QButton(r.end()-70,r.footer(),70,20,Component.translatable("gui.cancel"),b->onClose()));
             return;
         }
-        for (int i = 0; i < ROWS && page * ROWS + i < shops.size(); i++) {
-            RequesterShop shop = shops.get(page * ROWS + i);
-            Component label = Component.literal(font.plainSubstrByWidth(shop.displayName(), WIDTH - 57));
+        for (int i = 0; i < rosterRows() && page * rosterRows() + i < shops.size(); i++) {
+            RequesterShop shop = shops.get(page * rosterRows() + i);
+            Component label = Component.literal(font.plainSubstrByWidth(shop.displayName(), rosterWidth() - 57));
             addRenderableWidget(Button.builder(label, b -> select(shop))
-                    .bounds(x + 33, y + 25 + i * 21, WIDTH - 43, 20).build());
+                    .bounds(x + 33, y + 25 + i * 21, rosterWidth() - 43, 20).build());
         }
         Button previous = addRenderableWidget(Button.builder(Component.literal("<"), b -> turn(-1))
-                .bounds(x + 10, y + HEIGHT - 32, 22, 20).build());
+                .bounds(x + 10, y + rosterHeight() - 32, 22, 20).build());
         Button next = addRenderableWidget(Button.builder(Component.literal(">"), b -> turn(1))
-                .bounds(x + 84, y + HEIGHT - 32, 22, 20).build());
+                .bounds(x + 84, y + rosterHeight() - 32, 22, 20).build());
         previous.active = page > 0;
         next.active = page + 1 < pages();
         addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
-                .bounds(x + WIDTH - 91, y + HEIGHT - 32, 81, 20).build());
+                .bounds(x + rosterWidth() - 91, y + rosterHeight() - 32, 81, 20).build());
     }
 
     /** One layout drives both rows (native picker callbacks) and item/page ink. */
@@ -84,19 +87,19 @@ public final class RequesterShopListScreen extends QShopScreen {
     }
     private Roster rosterLayout() {
         int p=ShopSurface.metric("contentPadding",8),gap=ShopSurface.metric("peerGap",3);
-        int footer=top()+HEIGHT-p-20, first=top()+p+16+gap;
-        int available=footer-gap-first, step=available/ROWS;
-        return new Roster(left()+p,left()+WIDTH-p,first,step,Math.max(12,step-gap),gap,footer);
+        int footer=top()+rosterHeight()-p-20, first=top()+p+16+gap;
+        int available=footer-gap-first, step=available/rosterRows();
+        return new Roster(left()+p,left()+rosterWidth()-p,first,step,Math.max(12,step-gap),gap,footer);
     }
     private void renderRoster(GuiGraphics g) {
         var r=rosterLayout();
-        ShopSurface.surface(g,"panel",left(),top(),WIDTH,HEIGHT,0);
+        ShopSurface.surface(g,"panel",left(),top(),rosterWidth(),rosterHeight(),0);
         ShopSurface.text(g,title,r.start(),top()+ShopSurface.metric("contentPadding",8),r.end()-r.start(),16,
                 "heading",false,ShopSurface.ink("text",0xffffffff));
         if(shops.isEmpty())ShopSurface.text(g,Component.translatable("qshop.requester.picker.empty"),
-                r.start(),top()+HEIGHT/2-9,r.end()-r.start(),18,"description",true,ShopSurface.ink("muted",0xffdddddd));
-        for(int i=0;i<ROWS && page*ROWS+i<shops.size();i++){
-            var icon=shops.get(page*ROWS+i).icon();
+                r.start(),top()+rosterHeight()/2-9,r.end()-r.start(),18,"description",true,ShopSurface.ink("muted",0xffdddddd));
+        for(int i=0;i<rosterRows() && page*rosterRows()+i<shops.size();i++){
+            var icon=shops.get(page*rosterRows()+i).icon();
             if(!icon.isEmpty())g.renderItem(icon,r.start(),r.rowY(i)+(r.rowH()-16)/2);
         }
         ShopSurface.text(g,Component.literal((page+1)+"/"+pages()),r.start()+22+r.gap(),r.footer(),28,20,
@@ -120,17 +123,17 @@ public final class RequesterShopListScreen extends QShopScreen {
         int x = left();
         int y = top();
         if(ShopSurface.active()){ renderRoster(g); super.renderContent(g,mouseX,mouseY,partialTick);return; }
-        g.fill(x, y, x + WIDTH, y + HEIGHT, 0xf0242127);
+        g.fill(x, y, x + rosterWidth(), y + rosterHeight(), 0xf0242127);
         g.drawCenteredString(font, title, width / 2, y + 8, 0xffffff);
         if (shops.isEmpty()) {
             g.drawCenteredString(font, Component.translatable("qshop.requester.picker.empty"),
                     width / 2, y + 84, 0xdedede);
         }
-        for (int i = 0; i < ROWS && page * ROWS + i < shops.size(); i++) {
-            var icon = shops.get(page * ROWS + i).icon();
+        for (int i = 0; i < rosterRows() && page * rosterRows() + i < shops.size(); i++) {
+            var icon = shops.get(page * rosterRows() + i).icon();
             if (!icon.isEmpty()) g.renderItem(icon, x + 12, y + 27 + i * 21);
         }
-        g.drawCenteredString(font, (page + 1) + "/" + pages(), x + 58, y + HEIGHT - 26, 0xffffff);
+        g.drawCenteredString(font, (page + 1) + "/" + pages(), x + 58, y + rosterHeight() - 26, 0xffffff);
         super.renderContent(g, mouseX, mouseY, partialTick);
     }
 

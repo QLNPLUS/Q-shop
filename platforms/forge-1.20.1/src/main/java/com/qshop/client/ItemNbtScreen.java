@@ -35,20 +35,26 @@ import java.util.function.Consumer;
 public class ItemNbtScreen extends QShopScreen {
 
     private static final int GUI_W = 332;
+    private int nbtWidth(){return ShopSurface.active()?366:GUI_W;}
     private static final int GUI_H = 248;
+    private int nbtHeight(){return ShopSurface.active()?286:GUI_H;}
 
     private static final int TREE_REL_X = 8;
     private static final int TREE_REL_Y = 56;
     private static final int TREE_W = 316;
+    private int treeWidth(){return ShopSurface.active()?350:TREE_W;}
     private static final int TREE_H = 152;
+    private int treeHeight(){return ShopSurface.active()?190:TREE_H;}
     private static final int ROW_H = 14;
     private static final int INDENT_PX = 12;
 
     private static final int TYPE_BAR_REL_X = 10;
     private static final int TYPE_BAR_REL_Y = 40;
     private static final int TYPE_CHIP_W = 25;
+    private int typeChipWidth(){return ShopSurface.active()?27:TYPE_CHIP_W;}
     private static final int TYPE_CHIP_H = 13;
     private static final int TYPE_CHIP_GAP = 1;
+    private int typeChipGap(){return ShopSurface.active()?2:TYPE_CHIP_GAP;}
 
     private static final int MODAL_W = 256;
     private static final int MODAL_H = 152;
@@ -120,19 +126,19 @@ public class ItemNbtScreen extends QShopScreen {
 
     @Override
     protected int qshopContentWidth() {
-        return GUI_W;
+        return nbtWidth();
     }
 
     @Override
     protected int qshopContentHeight() {
-        return GUI_H;
+        return nbtHeight();
     }
 
     @Override
     protected void init() {
         ShopLayoutDebug.beginScreen(ShopLayoutDebug.DebugScreen.ITEM_NBT);
-        this.left = (this.width - GUI_W) / 2;
-        this.top = (this.height - GUI_H) / 2;
+        this.left = (this.width - nbtWidth()) / 2;
+        this.top = (this.height - nbtHeight()) / 2;
         rebuildLayout();
     }
 
@@ -165,7 +171,7 @@ public class ItemNbtScreen extends QShopScreen {
         addRenderableWidget(modeToggleBtn);
 
         if (snbtMode) {
-            snbtBox = new MultilineTextBox(left + 10, top + 25, 312, 182, this.font);
+            snbtBox = new MultilineTextBox(left+10,top+25,ShopSurface.active()?nbtWidth()-20:312,ShopSurface.active()?220:182,this.font);
             snbtBox.setValue(snbtBuffer);
             addRenderableWidget(snbtBox);
             editBtn = addBtn = copyBtn = cutBtn = pasteBtn = deleteBtn = null;
@@ -203,11 +209,11 @@ public class ItemNbtScreen extends QShopScreen {
         }
 
         // 底部保存 / 取消 / 清空
-        addRenderableWidget(new QButton(left + 8, top + 225, 68, 16,
+        addRenderableWidget(new QButton(left+8,top+(ShopSurface.active()?nbtHeight()-23:225),ShopSurface.active()?(nbtWidth()-28)/3:68,16,
                 Component.translatable("qshop.nbt.btn_clear"), b -> clearAllNbt()));
-        addRenderableWidget(new QButton(left + 104, top + 225, 108, 16,
+        addRenderableWidget(new QButton(left+(ShopSurface.active()?14+(nbtWidth()-28)/3:104),top+(ShopSurface.active()?nbtHeight()-23:225),ShopSurface.active()?(nbtWidth()-28)/3:108,16,
                 Component.translatable("qshop.gui.save"), b -> save()));
-        addRenderableWidget(new QButton(left + 216, top + 225, 108, 16,
+        addRenderableWidget(new QButton(left+(ShopSurface.active()?20+2*((nbtWidth()-28)/3):216),top+(ShopSurface.active()?nbtHeight()-23:225),ShopSurface.active()?(nbtWidth()-28)/3:108,16,
                 Component.translatable("qshop.gui.cancel"), b -> back()));
 
         if (modalOpen) {
@@ -268,11 +274,11 @@ public class ItemNbtScreen extends QShopScreen {
     }
 
     private int modalX() {
-        return left + (GUI_W - MODAL_W) / 2;
+        return left + (nbtWidth() - MODAL_W) / 2;
     }
 
     private int modalY() {
-        return top + (GUI_H - MODAL_H) / 2;
+        return top + (nbtHeight() - MODAL_H) / 2;
     }
 
     private boolean modalParentIsCompound() {
@@ -555,7 +561,7 @@ public class ItemNbtScreen extends QShopScreen {
 
     private int maxTreeScroll() {
         int contentH = model.visibleNodes().size() * ROW_H + 4;
-        return Math.max(0, contentH - (TREE_H - 2));
+        return Math.max(0, contentH - (treeHeight() - 2));
     }
 
     private void clampScroll() {
@@ -572,7 +578,7 @@ public class ItemNbtScreen extends QShopScreen {
         }
         int itemTop = idx * ROW_H;
         int itemBottom = itemTop + ROW_H;
-        int viewH = TREE_H - 4;
+        int viewH = treeHeight() - 4;
         if (itemTop < treeScroll) {
             treeScroll = itemTop;
         } else if (itemBottom > treeScroll + viewH) {
@@ -630,7 +636,7 @@ public class ItemNbtScreen extends QShopScreen {
     }
 
     private int scrollbarX() {
-        return left + TREE_REL_X + TREE_W - 6;
+        return left + TREE_REL_X + treeWidth() - 6;
     }
 
     private int scrollbarY() {
@@ -638,7 +644,7 @@ public class ItemNbtScreen extends QShopScreen {
     }
 
     private int scrollbarH() {
-        return TREE_H - 4;
+        return treeHeight() - 4;
     }
 
     @Override
@@ -667,8 +673,8 @@ public class ItemNbtScreen extends QShopScreen {
             int barY = top + TYPE_BAR_REL_Y;
             if (mouseY >= barY && mouseY < barY + TYPE_CHIP_H) {
                 for (int i = 0; i < types.length; i++) {
-                    int cx = barX + i * (TYPE_CHIP_W + TYPE_CHIP_GAP);
-                    if (mouseX >= cx && mouseX < cx + TYPE_CHIP_W) {
+                    int cx = barX + i * (typeChipWidth() + typeChipGap());
+                    if (mouseX >= cx && mouseX < cx + typeChipWidth()) {
                         Node target = model.resolveAddTarget(selectedNode);
                         if (target.canAcceptChildType(types[i])) {
                             QShopSoundEffects.playButtonClick();
@@ -683,7 +689,7 @@ public class ItemNbtScreen extends QShopScreen {
             int treeX = left + TREE_REL_X;
             int treeY = top + TREE_REL_Y;
             if (isTreeScrollbarVisible()
-                    && mouseX >= scrollbarX() - 2 && mouseX <= treeX + TREE_W
+                    && mouseX >= scrollbarX() - 2 && mouseX <= treeX + treeWidth()
                     && mouseY >= scrollbarY() && mouseY <= scrollbarY() + scrollbarH()) {
                 draggingScrollbar = true;
                 updateScrollFromMouse(mouseY);
@@ -691,9 +697,9 @@ public class ItemNbtScreen extends QShopScreen {
             }
 
             // 树形节点区点击(展开/收起按钮 + 选中 + 双击编辑/折叠)
-            int contentRight = isTreeScrollbarVisible() ? scrollbarX() - 2 : treeX + TREE_W - 2;
+            int contentRight = isTreeScrollbarVisible() ? scrollbarX() - 2 : treeX + treeWidth() - 2;
             if (mouseX >= treeX + 1 && mouseX <= contentRight
-                    && mouseY >= treeY + 1 && mouseY <= treeY + TREE_H - 1) {
+                    && mouseY >= treeY + 1 && mouseY <= treeY + treeHeight() - 1) {
                 List<Node> vis = model.visibleNodes();
                 int relY = (int) Math.floor(mouseY - (treeY + 2) + treeScrollAnim);
                 int rowIdx = relY / ROW_H;
@@ -825,8 +831,8 @@ public class ItemNbtScreen extends QShopScreen {
         if (!snbtMode && delta != 0.0D) {
             int treeX = left + TREE_REL_X;
             int treeY = top + TREE_REL_Y;
-            if (mouseX >= treeX && mouseX <= treeX + TREE_W
-                    && mouseY >= treeY && mouseY <= treeY + TREE_H) {
+            if (mouseX >= treeX && mouseX <= treeX + treeWidth()
+                    && mouseY >= treeY && mouseY <= treeY + treeHeight()) {
                 int step = scrollDeltaPixels(delta, ROW_H * 2);
                 treeScroll = Mth.clamp(treeScroll - step, 0, maxTreeScroll());
                 return true;
@@ -968,7 +974,11 @@ public class ItemNbtScreen extends QShopScreen {
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        ShopTextures.panelNbt(g, left, top);
+        if(!ShopSurface.active())ShopTextures.panelNbt(g,left,top);
+        else{
+            ShopSurface.surface(g,"panel",left,top,nbtWidth(),nbtHeight(),0);
+            ShopSurface.surface(g,"divider_h",left+8,top+22,nbtWidth()-16,1,0);
+        }
 
         // 顶部物品图标、名称、数量
         if (!stack.isEmpty()) {
@@ -981,7 +991,7 @@ public class ItemNbtScreen extends QShopScreen {
 
         List<Component> hoverTip = null;
         if (snbtMode) {
-            ShopTextures.input(g, left + 8, top + 24, 316, 184, snbtBox != null && snbtBox.isFocused());
+            ShopTextures.input(g, left+8,top+24,ShopSurface.active()?nbtWidth()-16:316,ShopSurface.active()?222:184, snbtBox != null && snbtBox.isFocused());
         } else {
             hoverTip = renderTypeQuickBar(g, mouseX, mouseY);
             List<Component> treeTip = renderNbtTree(g, mouseX, mouseY);
@@ -1027,24 +1037,24 @@ public class ItemNbtScreen extends QShopScreen {
 
         for (int i = 0; i < types.length; i++) {
             NbtType t = types[i];
-            int cx = barX + i * (TYPE_CHIP_W + TYPE_CHIP_GAP);
+            int cx = barX + i * (typeChipWidth() + typeChipGap());
             boolean allowed = locked == null || t == locked;
-            boolean hovered = !modalOpen && mouseX >= cx && mouseX < cx + TYPE_CHIP_W
+            boolean hovered = !modalOpen && mouseX >= cx && mouseX < cx + typeChipWidth()
                     && mouseY >= barY && mouseY < barY + TYPE_CHIP_H;
 
             int bg = allowed ? (hovered ? 0xFF343B4A : 0xFF222630) : 0xFF1A1C22;
             int border = allowed ? (hovered ? (0xFF000000 | t.color()) : 0xFF3E4554) : 0xFF2A2D36;
-            if (!ShopSurface.surface(g,"button",cx,barY,TYPE_CHIP_W,TYPE_CHIP_H,ShopSurface.state(hovered,false,!allowed))) {
-                g.fill(cx, barY, cx + TYPE_CHIP_W, barY + TYPE_CHIP_H, border);
-                g.fill(cx + 1, barY + 1, cx + TYPE_CHIP_W - 1, barY + TYPE_CHIP_H - 1, bg);
+            if (!ShopSurface.surface(g,"button",cx,barY,typeChipWidth(),TYPE_CHIP_H,ShopSurface.state(hovered,false,!allowed))) {
+                g.fill(cx, barY, cx + typeChipWidth(), barY + TYPE_CHIP_H, border);
+                g.fill(cx + 1, barY + 1, cx + typeChipWidth() - 1, barY + TYPE_CHIP_H - 1, bg);
                 // 顶部 1px 类型特征色条
-                g.fill(cx + 1, barY + 1, cx + TYPE_CHIP_W - 1, barY + 2,
+                g.fill(cx + 1, barY + 1, cx + typeChipWidth() - 1, barY + 2,
                         allowed ? (0xFF000000 | t.color()) : 0xFF3B3F4A);
             }
 
             float scale = 0.72f;
             int tw = Math.round(this.font.width(t.badge()) * scale);
-            drawScaledText(g, t.badge(), cx + (TYPE_CHIP_W - tw) / 2, barY + 4, scale,
+            drawScaledText(g, t.badge(), cx + (typeChipWidth() - tw) / 2, barY + 4, scale,
                     allowed ? t.color() : 0x666B75);
 
             if (hovered) {
@@ -1067,10 +1077,10 @@ public class ItemNbtScreen extends QShopScreen {
         int treeY = top + TREE_REL_Y;
         // 深色凹槽外框
         if (!ShopSurface.active()) {
-            g.fill(treeX, treeY, treeX + TREE_W, treeY + TREE_H, 0xFF000000);
-            g.fill(treeX + 1, treeY + 1, treeX + TREE_W - 1, treeY + TREE_H - 1, 0xFF161920);
-            g.fill(treeX + 1, treeY + TREE_H - 1, treeX + TREE_W, treeY + TREE_H, 0xFF3E4452);
-            g.fill(treeX + TREE_W - 1, treeY + 1, treeX + TREE_W, treeY + TREE_H, 0xFF3E4452);
+            g.fill(treeX, treeY, treeX + treeWidth(), treeY + treeHeight(), 0xFF000000);
+            g.fill(treeX + 1, treeY + 1, treeX + treeWidth() - 1, treeY + treeHeight() - 1, 0xFF161920);
+            g.fill(treeX + 1, treeY + treeHeight() - 1, treeX + treeWidth(), treeY + treeHeight(), 0xFF3E4452);
+            g.fill(treeX + treeWidth() - 1, treeY + 1, treeX + treeWidth(), treeY + treeHeight(), 0xFF3E4452);
         }
 
         clampScroll();
@@ -1078,20 +1088,20 @@ public class ItemNbtScreen extends QShopScreen {
 
         List<Node> vis = model.visibleNodes();
         boolean hasBar = isTreeScrollbarVisible();
-        int innerW = hasBar ? TREE_W - 8 : TREE_W - 2;
+        int innerW = hasBar ? treeWidth() - 8 : treeWidth() - 2;
         List<Component> hoverTip = null;
 
-        ShopTextures.enableScissor(g, treeX + 1, treeY + 1, innerW, TREE_H - 2);
+        ShopTextures.enableScissor(g, treeX + 1, treeY + 1, innerW, treeHeight() - 2);
         for (int i = 0; i < vis.size(); i++) {
             Node node = vis.get(i);
             int rowY = Math.round(treeY + 2 + i * ROW_H - treeScrollAnim);
-            if (rowY + ROW_H <= treeY + 1 || rowY >= treeY + TREE_H - 1) {
+            if (rowY + ROW_H <= treeY + 1 || rowY >= treeY + treeHeight() - 1) {
                 continue;
             }
             boolean isSel = node == selectedNode;
             boolean isHover = !modalOpen
                     && mouseX >= treeX + 1 && mouseX < treeX + 1 + innerW
-                    && mouseY >= Math.max(treeY + 1, rowY) && mouseY < Math.min(treeY + TREE_H - 1, rowY + ROW_H);
+                    && mouseY >= Math.max(treeY + 1, rowY) && mouseY < Math.min(treeY + treeHeight() - 1, rowY + ROW_H);
 
             if (ShopSurface.active() && isSel) {
                 ShopSurface.surface(g,"selection",treeX+1,rowY,innerW,ROW_H,0);
@@ -1198,7 +1208,7 @@ public class ItemNbtScreen extends QShopScreen {
             if(!ShopSurface.surface(g,"track",sbX,sbY,4,sbH,0)) g.fill(sbX, sbY, sbX + 4, sbY + sbH, 0xFF232733);
             int max = maxTreeScroll();
             int totalH = vis.size() * ROW_H + 4;
-            int knobH = Math.max(16, Math.round(sbH * ((float) (TREE_H - 2) / Math.max(1, totalH))));
+            int knobH = Math.max(16, Math.round(sbH * ((float) (treeHeight() - 2) / Math.max(1, totalH))));
             int knobY = sbY + Math.round((sbH - knobH) * (treeScrollAnim / Math.max(1, max)));
             if(!ShopSurface.surface(g,"thumb",sbX,knobY,4,knobH,draggingScrollbar?com.qshop.client.presentation.ShopUi.PRESSED:0)) g.fill(sbX, knobY, sbX + 4, knobY + knobH, draggingScrollbar ? 0xFFFFD54F : 0xFF6B768C);
         }
@@ -1231,9 +1241,9 @@ public class ItemNbtScreen extends QShopScreen {
     }
 
     private void renderStatusBar(GuiGraphics g) {
-        int y = top + 212;
+        int y=top+(ShopSurface.active()?nbtHeight()-36:212);
         if(ShopSurface.active() && snbtMode && !(statusFeedback != null && System.currentTimeMillis()<statusFeedbackExpireMs)) {
-            if(ShopSurface.text(g,Component.translatable("qshop.nbt.snbt_hint"),left+10,y,GUI_W-20,11,
+            if(ShopSurface.text(g,Component.translatable("qshop.nbt.snbt_hint"),left+10,y,nbtWidth()-20,11,
                     "description",false,ShopSurface.ink("description",0xffcccccc)))return;
         }
         if (statusFeedback != null && System.currentTimeMillis() < statusFeedbackExpireMs) {
@@ -1251,8 +1261,8 @@ public class ItemNbtScreen extends QShopScreen {
         String leftText = path + " (" + typeName + ")";
         String rightHint = Component.translatable("qshop.nbt.shortcut_hint").getString();
         int rw = Math.round(this.font.width(rightHint) * 0.72f);
-        drawScaledText(g, rightHint, left + GUI_W - 10 - rw, y, 0.72f, 0xCCCCCC);
-        int maxLeft = Math.max(40, (int) ((GUI_W - 26 - rw) / 0.76f));
+        drawScaledText(g, rightHint, left + nbtWidth() - 10 - rw, y, 0.72f, 0xCCCCCC);
+        int maxLeft = Math.max(40, (int) ((nbtWidth() - 26 - rw) / 0.76f));
         drawScaledText(g, QText.clip(leftText, this.font, maxLeft).getString(), left + 10, y, 0.76f, 0xCCCCCC);
     }
 

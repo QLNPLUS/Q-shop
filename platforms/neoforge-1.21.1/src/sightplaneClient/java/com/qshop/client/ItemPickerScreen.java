@@ -43,10 +43,15 @@ public class ItemPickerScreen extends QShopScreen {
     }
 
     private static final int GUI_W = 250;
+    private int pickerWidth(){return ShopSurface.active()?310:GUI_W;}
     private static final int GUI_H = 214;
+    private int pickerHeight(){return ShopSurface.active()?290:GUI_H;}
     private static final int COLS = 8;
+    private int pickerCols(){return ShopSurface.active()?10:COLS;}
     private static final int ROWS = 5;
+    private int pickerRows(){return ShopSurface.active()?7:ROWS;}
     private static final int CELL = 28;
+    private int pickerCell(){return ShopSurface.active()?28:CELL;}
 
     private final Screen previous;
     private final Picker picker;
@@ -71,19 +76,19 @@ public class ItemPickerScreen extends QShopScreen {
 
     @Override
     protected int qshopContentWidth() {
-        return GUI_W;
+        return pickerWidth();
     }
 
     @Override
     protected int qshopContentHeight() {
-        return GUI_H;
+        return pickerHeight();
     }
 
     @Override
     protected void init() {
         ShopLayoutDebug.beginScreen(ShopLayoutDebug.DebugScreen.ITEM_PICKER);
-        this.left = (this.width - GUI_W) / 2;
-        this.top = (this.height - GUI_H) / 2;
+        this.left = (this.width - pickerWidth()) / 2;
+        this.top = (this.height - pickerHeight()) / 2;
         if (allItems.isEmpty()) {
             for (Item item : BuiltInRegistries.ITEM) {
                 if (item == Items.AIR) {
@@ -346,7 +351,7 @@ public class ItemPickerScreen extends QShopScreen {
         this.clearWidgets();
 
         // 顶行:模式切换(居中)+ 关闭(右);返回按钮在底部中间
-        addRenderableWidget(new QButton(px(ShopLayoutDebug.PickerWidget.MODE_BUTTON, left + 81),
+        addRenderableWidget(new QButton(px(ShopLayoutDebug.PickerWidget.MODE_BUTTON, left+(ShopSurface.active()?pickerWidth()-116:81)),
                 py(ShopLayoutDebug.PickerWidget.MODE_BUTTON, top + 6), 88, 14,
                 Component.translatable(allMode ? "qshop.gui.all_items" : "qshop.gui.inventory_items"), b -> {
                     allMode = !allMode;
@@ -357,16 +362,16 @@ public class ItemPickerScreen extends QShopScreen {
                     scrollAnim = 0;
                     refreshVisible();
                 }));
-        addRenderableWidget(new QIconButton(px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, left + GUI_W - 20),
+        addRenderableWidget(new QIconButton(px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, left + pickerWidth() - 20),
                 py(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, top + 6), ShopTextures.Icon.CLOSE, this::onClose));
-        addRenderableWidget(new QButton(px(ShopLayoutDebug.PickerWidget.BACK_BUTTON, left + 70),
-                py(ShopLayoutDebug.PickerWidget.BACK_BUTTON, top + 190), 110, 16,
+        addRenderableWidget(new QButton(px(ShopLayoutDebug.PickerWidget.BACK_BUTTON, left+(ShopSurface.active()?(pickerWidth()-110)/2:70)),
+                py(ShopLayoutDebug.PickerWidget.BACK_BUTTON, top+(ShopSurface.active()?pickerHeight()-24:190)), 110, 16,
                 Component.translatable("qshop.gui.back"), b -> onClose()));
 
         searchBox = new EditBox(this.font,
                 px(ShopLayoutDebug.PickerWidget.SEARCH_BOX, left + 14),
                 py(ShopLayoutDebug.PickerWidget.SEARCH_BOX, top + 28),
-                222, 14, Component.literal(""));
+                (ShopSurface.active()?pickerWidth()-28:222),14,Component.literal(""));
         searchBox.setMaxLength(40);
         searchBox.setBordered(false);
         searchBox.setValue(search);
@@ -434,27 +439,27 @@ public class ItemPickerScreen extends QShopScreen {
     }
 
     private int totalRows() {
-        return (int) Math.ceil(visible.size() / (float) COLS);
+        return (int) Math.ceil(visible.size() / (float) pickerCols());
     }
 
     /** 最大像素滚动量:允许平滑滚动到最后一行完整对齐 */
     private int maxScroll() {
-        return Math.max(0, totalRows() * CELL - ROWS * CELL);
+        return Math.max(0, totalRows() * pickerCell() - pickerRows() * pickerCell());
     }
 
     /** 由鼠标坐标计算悬浮/点击的条目序号,-1 表示不在网格视口内 */
     private int indexAt(double mouseX, double mouseY) {
         int gx = px(ShopLayoutDebug.PickerWidget.GRID, left + 13);
         int gy = py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
-        int viewW = COLS * CELL;
-        int viewH = ROWS * CELL;
+        int viewW = pickerCols() * pickerCell();
+        int viewH = pickerRows() * pickerCell();
         if (mouseX < gx || mouseX >= gx + viewW || mouseY < gy || mouseY >= gy + viewH) {
             return -1;
         }
-        int c = (int) Math.floor((mouseX - gx) / CELL);
-        int r = (int) Math.floor((mouseY - gy + scrollAnim) / CELL);
-        int index = r * COLS + c;
-        if (c < 0 || c >= COLS || r < 0 || index < 0 || index >= visible.size()) {
+        int c = (int) Math.floor((mouseX - gx) / pickerCell());
+        int r = (int) Math.floor((mouseY - gy + scrollAnim) / pickerCell());
+        int index = r * pickerCols() + c;
+        if (c < 0 || c >= pickerCols() || r < 0 || index < 0 || index >= visible.size()) {
             return -1;
         }
         return index;
@@ -505,7 +510,7 @@ public class ItemPickerScreen extends QShopScreen {
     }
 
     private int scrollbarX() {
-        return px(ShopLayoutDebug.PickerWidget.GRID, left + 13) + COLS * CELL + 2;
+        return px(ShopLayoutDebug.PickerWidget.GRID, left + 13) + pickerCols() * pickerCell() + 2;
     }
 
     private int scrollbarY() {
@@ -513,7 +518,7 @@ public class ItemPickerScreen extends QShopScreen {
     }
 
     private int scrollbarHeight() {
-        return ROWS * CELL;
+        return pickerRows() * pickerCell();
     }
 
     private boolean isOverScrollbar(double mouseX, double mouseY) {
@@ -580,7 +585,7 @@ public class ItemPickerScreen extends QShopScreen {
     protected boolean mouseScrolledContent(double mouseX, double mouseY, double deltaX, double deltaY) {
         int maxPx = maxScroll();
         if (maxPx > 0 && deltaY != 0.0D) {
-            int step = scrollDeltaPixels(deltaY, Math.max(10, CELL / 2));
+            int step = scrollDeltaPixels(deltaY, Math.max(10, pickerCell() / 2));
             int ns = Mth.clamp(scroll - step, 0, maxPx);
             if (ns != scroll) {
                 scroll = ns;
@@ -592,12 +597,13 @@ public class ItemPickerScreen extends QShopScreen {
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        ShopTextures.panelPicker(g,
+        if(ShopSurface.active())ShopSurface.surface(g,"panel",left,top,pickerWidth(),pickerHeight(),0);
+        else ShopTextures.panelPicker(g,
                 px(ShopLayoutDebug.PickerWidget.PANEL, left),
                 py(ShopLayoutDebug.PickerWidget.PANEL, top));
         if(ShopSurface.active()){
             int x=px(ShopLayoutDebug.PickerWidget.PANEL,left)+ShopSurface.metric("contentPadding",8);
-            int right=px(ShopLayoutDebug.PickerWidget.MODE_BUTTON,left+81)-ShopSurface.metric("peerGap",3);
+            int right=px(ShopLayoutDebug.PickerWidget.MODE_BUTTON,left+(ShopSurface.active()?pickerWidth()-116:81))-ShopSurface.metric("peerGap",3);
             ShopSurface.text(g,title,x,py(ShopLayoutDebug.PickerWidget.MODE_BUTTON,top+6),Math.max(0,right-x),14,
                     "heading",false,ShopSurface.ink("text",0xffffffff));
         }
@@ -610,32 +616,32 @@ public class ItemPickerScreen extends QShopScreen {
         ShopTextures.input(g,
                 px(ShopLayoutDebug.PickerWidget.SEARCH_BOX, left + 12),
                 py(ShopLayoutDebug.PickerWidget.SEARCH_BOX, top + 27),
-                226, 12, searchBox.isFocused());
+                (ShopSurface.active()?pickerWidth()-24:226),12,searchBox.isFocused());
 
         // 网格(手动渲染,像素平滑滚动;裁剪到网格视口)
         int gx = px(ShopLayoutDebug.PickerWidget.GRID, left + 13);
         int gy = py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
-        int viewH = ROWS * CELL;
+        int viewH = pickerRows() * pickerCell();
         int totalRows = totalRows();
-        int firstRow = Math.max(0, (int) Math.floor(scrollAnim / CELL));
-        int lastRow = Math.min(totalRows - 1, (int) Math.floor((scrollAnim + viewH) / CELL));
+        int firstRow = Math.max(0, (int) Math.floor(scrollAnim / pickerCell()));
+        int lastRow = Math.min(totalRows - 1, (int) Math.floor((scrollAnim + viewH) / pickerCell()));
         int hovered = indexAt(mouseX, mouseY);
-        ShopTextures.enableScissor(g, gx, gy, COLS * CELL, viewH);
+        ShopTextures.enableScissor(g, gx, gy, pickerCols() * pickerCell(), viewH);
         for (int r = firstRow; r <= lastRow; r++) {
-            int y = Math.round(gy + r * CELL - scrollAnim);
-            if (y + CELL <= gy || y >= gy + viewH) {
+            int y = Math.round(gy + r * pickerCell() - scrollAnim);
+            if (y + pickerCell() <= gy || y >= gy + viewH) {
                 continue;
             }
-            for (int c = 0; c < COLS; c++) {
-                int index = r * COLS + c;
+            for (int c = 0; c < pickerCols(); c++) {
+                int index = r * pickerCols() + c;
                 if (index < 0 || index >= visible.size()) {
                     continue;
                 }
                 ItemStack s = visible.get(index);
                 boolean hover = index == hovered;
-                ShopTextures.slot(g, gx + c * CELL, y, CELL - 2, CELL - 2, hover, false);
-                g.renderItem(s, gx + c * CELL + 5, y + 5);
-                g.renderItemDecorations(this.font, s, gx + c * CELL + 5, y + 5);
+                ShopTextures.slot(g, gx + c * pickerCell(), y, pickerCell() - 2, pickerCell() - 2, hover, false);
+                g.renderItem(s, gx + c * pickerCell() + 5, y + 5);
+                g.renderItemDecorations(this.font, s, gx + c * pickerCell() + 5, y + 5);
             }
         }
         ShopTextures.disableScissor(g);
@@ -677,24 +683,24 @@ public class ItemPickerScreen extends QShopScreen {
             case PANEL -> {
                 x = px(ShopLayoutDebug.PickerWidget.PANEL, left);
                 y = py(ShopLayoutDebug.PickerWidget.PANEL, top);
-                w = GUI_W;
-                h = GUI_H;
+                w = pickerWidth();
+                h = pickerHeight();
             }
             case MODE_BUTTON -> {
-                x = px(ShopLayoutDebug.PickerWidget.MODE_BUTTON, left + 81);
+                x = px(ShopLayoutDebug.PickerWidget.MODE_BUTTON, left+(ShopSurface.active()?pickerWidth()-116:81));
                 y = py(ShopLayoutDebug.PickerWidget.MODE_BUTTON, top + 6);
                 w = 88;
                 h = 14;
             }
             case CLOSE_BUTTON -> {
-                x = px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, left + GUI_W - 20);
+                x = px(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, left + pickerWidth() - 20);
                 y = py(ShopLayoutDebug.PickerWidget.CLOSE_BUTTON, top + 6);
                 w = 12;
                 h = 12;
             }
             case BACK_BUTTON -> {
-                x = px(ShopLayoutDebug.PickerWidget.BACK_BUTTON, left + 70);
-                y = py(ShopLayoutDebug.PickerWidget.BACK_BUTTON, top + 190);
+                x = px(ShopLayoutDebug.PickerWidget.BACK_BUTTON, left+(ShopSurface.active()?(pickerWidth()-110)/2:70));
+                y = py(ShopLayoutDebug.PickerWidget.BACK_BUTTON, top+(ShopSurface.active()?pickerHeight()-24:190));
                 w = 110;
                 h = 16;
             }
@@ -707,8 +713,8 @@ public class ItemPickerScreen extends QShopScreen {
             case GRID -> {
                 x = px(ShopLayoutDebug.PickerWidget.GRID, left + 13);
                 y = py(ShopLayoutDebug.PickerWidget.GRID, top + 46);
-                w = COLS * CELL;
-                h = ROWS * CELL;
+                w = pickerCols() * pickerCell();
+                h = pickerRows() * pickerCell();
             }
             default -> {
                 return;

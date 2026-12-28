@@ -30,6 +30,7 @@ public final class ShopSurfaceLayoutTest {
         }
         System.out.println("12 layout cases passed");
         fragmentProperties();
+        workspaceProperties();
         System.out.println("Modal occlusion: explicit fixtures, 3000 random cases and framebuffer zoom/rounding cases passed");
 
     }
@@ -112,6 +113,44 @@ public final class ShopSurfaceLayoutTest {
                     check(!visible.contains(x,y),"suppressed QA tab glyph crop");
             }
         }
+    }
+    private static void workspaceProperties(){
+        int cases=0;
+        for(int[] fs:new int[][]{{1920,1080},{1600,1000},{1280,960},{800,1200}})for(int scale=1;scale<=4;scale++){
+            var w=ShopSurfaceLayout.Store.create((fs[0]+scale-1)/scale,(fs[1]+scale-1)/scale,
+                    rounded(12,scale),rounded(6,scale),rounded(18,scale));
+            boolean compact=fs[0]<fs[1];
+            check(w.compact()==compact,"A wide/B stacked");
+            check(w.list().intersection(w.detail()).empty(),"detail/list are independent");
+            check(w.ledger().intersection(w.detail()).empty()&&w.ledger().intersection(w.list()).empty(),"fixed ledger outside panes");
+            check(w.gridY()+w.gridH()<=w.list().y1(),"whole-row list viewport");
+            check(w.gridX()+w.gridW()<=w.gridRailX(),"scroll rail does not cover rows");
+            for(int i=1;i<=3;i++)check(w.controlX(i-1)-w.controlX(i)-16==w.gap(),"header controls peer gap");
+            int[] widths={w.qtyPeer(),w.qtyPeer(),w.qtyInputW(),w.qtyPeer(),w.qtyPeer()};
+            for(int i=0;i<4;i++)check(w.qtyX(i)+widths[i]+w.qtyGap()==w.qtyX(i+1),"quantity row peer gap");
+            check(w.qtyInputW()>=32&&w.qtyX(4)+w.qtyPeer()==w.detailInnerX()+w.detailInnerW(),"quantity full real input width");
+            check(w.qtyRowY()+w.qtyH()<=w.sliderY()&&w.sliderY()+w.sliderH()<w.confirmY(),"quantity/slider/confirm separate");
+            check(w.detailContentY()+16+25<w.limitY(),"side list at least one full row");
+            for(float scroll:new float[]{0f,.25f,30.75f,w.tabMax(24,true)}){
+                for(int i=0;i<24;i++){
+                    int x=Math.max(w.tabX(i,scroll),w.tabs().x0()),end=Math.min(w.tabX(i,scroll)+w.tabW(),w.tabs().x1());
+                    if(x<end){
+                        check(w.tabAt(x,w.tabsY()+2,scroll,24)==i,"rendered first visible tab hit");
+                        check(w.tabAt(end-1,w.tabsY()+2,scroll,24)==i,"rendered last visible tab hit");
+                    }
+                }
+            }
+            cases++;
+        }
+        for(int cap:new int[]{0,1,2,3,99,10000,Integer.MAX_VALUE}){
+            for(long quantity:new long[]{Long.MIN_VALUE,-1,0,1,2,20,10000,Integer.MAX_VALUE,Long.MAX_VALUE}){
+                int bounded=ShopSurfaceLayout.boundedUnits(quantity,cap);
+                check(ShopSurfaceLayout.sliderUnits(ShopSurfaceLayout.sliderFraction(bounded,cap),cap)==bounded,
+                        "integer slider round-trip including empty range and huge counts");
+            }
+            check(ShopSurfaceLayout.sliderUnits(0,cap)==(cap>0?1:0)&&ShopSurfaceLayout.sliderUnits(1,cap)==cap,"real endpoints");
+        }
+        System.out.println("Workspace geometry: "+cases+" wide/compact GUI cases, native quantity endpoints and integer round trips passed");
     }
     private static void check(boolean pass,String label){if(!pass)throw new AssertionError(label);}
 }

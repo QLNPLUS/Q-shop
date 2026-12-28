@@ -187,6 +187,20 @@ public class ShopScreen extends QShopScreen {
     /** 滚轮判定时滑块纵向放宽量:覆盖 8px 轨道与比轨道高 6px 的滑块本体。 */
     private static final int TRADE_SLIDER_WHEEL_SLOP = 6;
     private int tradeIndex = -1;
+    private boolean tradeHistoryVisible,tradeAwaitingRefresh,workspaceTradePointer;
+    private int detailPayScroll,detailReceiveScroll,detailScrollDrag=-1;
+    private List<Component> detailHoverTooltip;
+    private static final int DETAIL_LINE_H=25;
+    private QButton tradeOneButton,tradeMinusButton,tradePlusButton,historyButton;
+    private String selectedTradeUuid="";
+    private int selectedTradeTab=-1;
+    private long selectedTradeQuote;
+    private boolean tradeModal(){return !ShopSurface.active()&&tradeIndex>=0;}
+    private boolean selectionValid(){
+        return tradeIndex>=0&&tradeIndex<data.entries.size()&&!selectedTradeUuid.isBlank()&&selectedTradeTab==activeServerTabIndex()
+                && selectedTradeUuid.equals(data.entries.get(tradeIndex).uuid)
+                && selectedTradeQuote==data.entries.get(tradeIndex).marketQuoteToken;
+    }
     private int tradeMaxUnits = 0;
     private int tradeStep = 1;
     private boolean tradeSyncing = false;
@@ -373,7 +387,7 @@ public class ShopScreen extends QShopScreen {
 
     @Override
     protected int qshopContentWidth() {
-        if(ShopSurface.active())return ShopSurfaceLayout.STORE_WIDTH;
+        if(ShopSurface.active())return workspace().width();
         return TAB_BAR_W + paneGap() + panelWidth();
     }
 
@@ -413,8 +427,8 @@ public class ShopScreen extends QShopScreen {
         if(ShopSurface.active()){
             var w=workspace();
             this.left=w.x();this.top=w.y();
-            cols=ShopSurfaceLayout.STORE_COLUMNS;rows=ShopSurfaceLayout.STORE_ROWS;
-            cellW=w.cellW();cellH=w.cellH();stepX=w.gridPitchX();stepY=w.gridPitchY();
+            cols=1;rows=w.rowCount();
+            cellW=w.cardW();cellH=w.cardH();stepX=w.gridW();stepY=w.rowPitch();
             visible=cols*rows;
             rebuildGridLayout();
             return;
@@ -551,9 +565,9 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int panelWidth() {
-        return ShopSurface.active()?ShopSurfaceLayout.STORE_WIDTH:wideLayout ? GUI_W_WIDE : GUI_W;
+        return ShopSurface.active()?workspace().width():wideLayout ? GUI_W_WIDE : GUI_W;
     }
-    private int panelHeight(){return ShopSurface.active()?ShopSurfaceLayout.STORE_HEIGHT:GUI_H;}
+    private int panelHeight(){return ShopSurface.active()?workspace().height():GUI_H;}
     private int workspaceTabX(int index){return workspace().tabX(index,tabScrollAnim);}
 
 
@@ -566,7 +580,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int gridX() {
-        if (ShopSurface.active()) return workspace().contentX();
+        if (ShopSurface.active()) return workspace().gridX();
         int base = gridMode == EntryGridLayout.Mode.SCROLLING
                 ? left + (wideLayout ? 8 : 11)
                 : panelX() + EntryGridLayout.centeredInset(panelWidth(), cols, stepX, cellW);
@@ -750,6 +764,7 @@ public class ShopScreen extends QShopScreen {
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if(ShopSurface.active()){renderWorkspace(g,mouseX,mouseY,partialTick);return;}
         // 仅使用 8x4 布局（已注释停用 7x3 面板）
         // if (wideLayout) {
         //     ShopTextures.panelWide(g, panelX(), panelY());
@@ -921,7 +936,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private void recordCellHit(CellItemHit hit){
-        if(!ShopSurface.active() || tradeIndex<0)cellItemHits.add(hit);
+        cellItemHits.add(hit);
     }
 
     private void drawGridCells(GuiGraphics g,int gx,int gy,int viewH,int hovered,int mouseX,int mouseY){
@@ -1264,6 +1279,91 @@ public class ShopScreen extends QShopScreen {
     }
 
     /** 左侧子商店 tab 栏:顶部商店名,中间可滚动的子商店列表,底部余额 */
+    private void renderWorkspace(GuiGraphics g,int mouseX,int mouseY,float partialTick){
+        if(tradeIndex>=0&&!selectionValid())closeTrade();
+        var w=workspace();var list=w.list();var detail=w.detail();
+        ShopSurfaceLayout.Occlusion behind=null;
+        if(menuIndex>=0||tabMenuIndex>=0){
+            var win=Minecraft.getInstance().getWindow();
+            var cut=ShopSurfaceLayout.Clip.box(menuIndex>=0?menuX:tabMenuX,menuIndex>=0?menuY:tabMenuY,MENU_W,MENU_H);
+            behind=new ShopSurfaceLayout.Occlusion(width,height,win.getWidth(),win.getHeight(),
+                    QShopScreenInput.renderScale(),win.getGuiScale(),cut);
+        }
+        final var mask=behind;
+        detailHoverTooltip=null;popupIconHits.clear();chartHoverTooltip=null;
+        drawWorkspaceHeader(g,mask,mouseX,mouseY);
+        drawBehind(g,mask,list,false,()->{
+            int x=list.x0(),y=list.y0(),cw=list.x1()-x;
+            ShopSurface.text(g,Component.translatable("qshop.gui.trade_item"),x,y,cw,13,"heading",false,ShopSurface.ink("text",0xffffffff));
+            ShopSurface.surface(g,"divider_h",x,y+17,cw,2,0);
+        });
+        drawBehind(g,mask,detail,false,()->{
+            ShopSurface.surface(g,"panel",detail.x0(),detail.y0(),detail.x1()-detail.x0(),detail.y1()-detail.y0(),0);
+            if(tradeIndex<0){
+                Component empty=Component.translatable(isRequesterPicker()?"qshop.gui.select":"qshop.gui.select");
+                if(tradeAwaitingRefresh)empty=Component.translatable("qshop.msg.market_syncing");
+                ShopSurface.text(g,empty,w.detailInnerX(),detail.y0()+12,w.detailInnerW(),26,"heading",false,ShopSurface.ink("muted",0xffcccccc));
+            }else if(tradeHistoryVisible&&hasTradePriceChart()){
+                ShopSurface.text(g,Component.translatable("qshop.gui.price_chart_title"),w.detailInnerX(),w.detailHeaderY(),w.detailInnerW()/2,16,"heading",false,ShopSurface.ink("text",0xffffffff));
+                drawTradePriceChart(g,data.entries.get(tradeIndex),tradeChartX(),tradeChartY(),mouseX,mouseY);
+            }else drawTradePanel(g,mouseX,mouseY);
+        });
+        if(tradeIndex>=0&&!tradeHistoryVisible&&selectionValid())
+            renderWorkspaceTradeSides(g,mask,data.entries.get(tradeIndex),mouseX,mouseY);
+        int gx=gridX(),gy=gridY(),viewH=gridViewportHeight();
+        int maximum=maxScroll();
+        scroll=Mth.clamp(scroll,0,maximum);
+        scrollAnim=smoothApproach(scrollAnim,scroll,frameDeltaSeconds(),16,.05f);
+        cellItemHits.clear();
+        PlacedCell hovered=mask==null?placedCellAt(mouseX,mouseY):null;
+        int hover=hovered==null?-1:hovered.entryIndex;
+        drawBehind(g,mask,ShopSurfaceLayout.Clip.box(gx,gy,cols*stepX,viewH),true,
+                ()->drawGridCells(g,gx,gy,viewH,hover,mouseX,mouseY));
+        if(data.entries.isEmpty())drawBehind(g,mask,list,false,()->ShopSurface.text(g,
+                Component.translatable("qshop.gui.empty"),gx,gy,w.gridW(),26,"body",true,ShopSurface.ink("muted",0xffcccccc)));
+        if(maximum>0){
+            int rail=w.gridRailX(),knob=Math.max(12,viewH*viewH/(viewH+maximum));
+            int offset=gy+Math.round((viewH-knob)*Mth.clamp(scrollAnim/maximum,0f,1f));
+            drawBehind(g,mask,ShopSurfaceLayout.Clip.box(rail-1,gy,5,viewH),false,()->{
+                ShopTextures.scrollTrack(g,rail,gy,viewH);ShopTextures.scrollKnob(g,rail-1,offset,knob);
+            });
+        }
+        if(searchActive&&searchBox!=null)
+            drawBehind(g,mask,ShopSurfaceLayout.Clip.box(searchBoxX(),searchBoxY(),searchBoxWidth(),SEARCH_BOX_H),false,
+                    ()->ShopTextures.input(g,searchBoxX(),searchBoxY(),searchBoxWidth(),SEARCH_BOX_H,searchBox.isFocused()));
+        renderWidgets(g,mouseX,mouseY,partialTick,false,mask);
+        renderWidgets(g,mouseX,mouseY,partialTick,true,mask);
+        if(mask==null&&!dragActive){
+            if(hovered!=null)renderCellTooltip(g,hovered.entryIndex,mouseX,mouseY);
+            else {
+                int tab=tabIndexAt(mouseX,mouseY);
+                if(tab>=0)renderQShopTooltip(g,tabTooltipLines(visibleTabs.get(tab)));
+                else if(tradeIndex>=0){
+                    if(tradeHistoryVisible&&chartHoverTooltip!=null)renderQShopTooltip(g,chartHoverTooltip);
+                    else if(detailHoverTooltip!=null)renderQShopTooltip(g,detailHoverTooltip);
+                    else for(PopupIconHit hit:popupIconHits)if(mouseX>=hit.x&&mouseX<hit.x+hit.w&&mouseY>=hit.y&&mouseY<hit.y+hit.h){
+                        renderQShopTooltip(g,hit.stack);break;
+                    }
+                }
+            }
+        }
+        if(dragActive&&pressedIndex>=0&&mask==null){
+            // Reorder still uses the original placed-entry index/server mapping.
+            PlacedCell target=placedCellAt(mouseX,mouseY);
+            if(target!=null){
+                int yy=Math.round(gy+target.row*stepY-scrollAnim);
+                drawBehind(g,null,ShopSurfaceLayout.Clip.box(gx,gy,cols*stepX,viewH),true,
+                        ()->ShopSurface.surface(g,"selection",gx,yy,cellW,cellH,0));
+            }
+        }
+        g.flush();
+        if(menuIndex>=0||tabMenuIndex>=0){
+            g.pose().pushPose();g.pose().translate(0,0,MENU_LAYER_Z);
+            try {if(menuIndex>=0)renderMenu(g,mouseX,mouseY);if(tabMenuIndex>=0)renderTabMenu(g,mouseX,mouseY);}
+            finally{g.flush();g.pose().popPose();}
+        }
+    }
+
     /** Single workspace with one title, action cluster, a search/ledger lane and
      * horizontal category strip. Every native hit test reads the same Store. */
     private void drawWorkspaceHeader(GuiGraphics g,ShopSurfaceLayout.Occlusion behind,int mouseX,int mouseY){
@@ -1275,8 +1375,8 @@ public class ShopScreen extends QShopScreen {
         drawBehind(g,behind,ShopSurfaceLayout.Clip.box(titleX,w.headerY(),titleW,20),false,()->{
             int x=titleX;
             if(!data.icon.isEmpty()){g.renderItem(data.icon,x,w.headerY());x+=18;}
-            if(!ShopSurface.plain(g,title,x,w.headerY(),Math.max(1,titleRight-x),18,"heading",false,ShopSurface.ink("text",0xffffffff)))
-                g.drawString(font,QText.clip(title,font,Math.max(1,titleRight-x)),x,w.headerY()+4,0xffffffff);
+            if(!ShopSurface.plain(g,title,x,w.headerY(),Math.max(1,titleRight-x-(editMode?15:0)),18,"heading",false,ShopSurface.ink("text",0xffffffff)))
+                g.drawString(font,QText.clip(title,font,Math.max(1,titleRight-x-(editMode?15:0))),x,w.headerY()+4,0xffffffff);
             if(editMode){
                 // The title is the inherited shop-settings action, not a second
                 // hidden control. Its settings glyph makes the hit explicit.
@@ -1291,19 +1391,22 @@ public class ShopScreen extends QShopScreen {
                 ShopSurface.plain(g,selected,w.contentX(),w.toolsY(),w.searchW(),14,"body",false,ShopSurface.ink("muted",0xffcccccc));
             });
         }
+        var ledger=w.ledger();
+        drawBehind(g,behind,ShopSurfaceLayout.Clip.box(ledger.x0(),ledger.y0()-1,w.contentW(),2),false,
+                ()->ShopSurface.surface(g,"divider_h",ledger.x0(),ledger.y0()-1,w.contentW(),2,0));
         Currency currency=isRequesterPicker()?null:displayCurrency();
         if(currency!=null){
             double value=data.balances.getOrDefault(currency.id,0D);
             String name=currency.displayNameText();
             Component full=Double.isFinite(value)?CurrencyDisplays.format(currency,currency.id,value,false,0,name):
                     Component.translatable("qshop.msg.cobbledollars_unavailable");
-            Component compact=Double.isFinite(value)?CurrencyDisplays.format(currency,currency.id,value,true,w.balanceW()-4,name):Component.literal("—");
-            drawBehind(g,behind,ShopSurfaceLayout.Clip.box(w.balanceX(),w.toolsY(),w.balanceW(),16),false,()->{
-                if(!ShopSurface.plain(g,compact,w.balanceX(),w.toolsY(),w.balanceW(),16,"body",true,ShopSurface.ink("text",0xffffffff)))
-                    g.drawCenteredString(font,QText.clip(compact,font,w.balanceW()),w.balanceX()+w.balanceW()/2,w.toolsY()+4,0xffffffff);
+            Component caption=Component.translatable("qshop.gui.balance").append(": ").append(full);
+            drawBehind(g,behind,ledger,false,()->{
+                if(!ShopSurface.plain(g,caption,ledger.x0(),ledger.y0(),ledger.x1()-ledger.x0(),20,"body",false,ShopSurface.ink("text",0xffffffff)))
+                    g.drawString(font,QText.clip(caption,font,ledger.x1()-ledger.x0()),ledger.x0(),ledger.y0()+5,0xffffffff);
             });
-            if(behind==null&&menuIndex<0&&tabMenuIndex<0&&mouseX>=w.balanceX()&&mouseX<w.contentRight()
-                    &&mouseY>=w.toolsY()&&mouseY<w.toolsY()+16)renderQShopTooltip(g,List.of(full));
+            if(behind==null&&menuIndex<0&&tabMenuIndex<0&&ShopSurfaceLayout.contains(ledger,mouseX,mouseY))
+                renderQShopTooltip(g,List.of(full));
         }
         tabScroll=Mth.clamp(tabScroll,0,maxTabScroll());
         tabScrollAnim=smoothApproach(tabScrollAnim,tabScroll,frameDeltaSeconds(),16.0f,0.05f);
@@ -1715,6 +1818,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private void applyActiveTabEntries() {
+        if(ShopSurface.active()&&tradeIndex>=0)closeTrade();
         if (activeTab < 0 || activeTab >= visibleTabs.size()) {
             data.entries = new ArrayList<>();
             rebuildGridLayout();
@@ -1901,7 +2005,7 @@ public class ShopScreen extends QShopScreen {
 
     /** 允许平滑滚动到最后一行完整对齐:最大像素滚动 = max(0, 内容总高度 - 视口高度) */
     private int maxScroll() {
-        return EntryGridLayout.maxScroll(totalGridRows, rows, stepY, cellH + 11, gridViewportHeight());
+        return EntryGridLayout.maxScroll(totalGridRows,rows,stepY,cellH+(ShopSurface.active()?0:11),gridViewportHeight());
     }
 
     private void drawCell(GuiGraphics g, PlacedCell pc, int x, int y, boolean hover, int mouseX, int mouseY, boolean noCount) {
@@ -1948,42 +2052,152 @@ public class ShopScreen extends QShopScreen {
         }
     }
 
+    private ShopSurfaceLayout.Clip detailSide(boolean pay){
+        var w=workspace();int gap=Math.max(6,w.gap()),half=(w.detailInnerW()-gap)/2;
+        int x=pay?w.detailInnerX():w.detailInnerX()+half+gap;
+        return ShopSurfaceLayout.Clip.box(x,tradeContentY()+16,pay?half:w.detailInnerW()-gap-half,
+                Math.max(1,tradeLimitY()-tradeContentY()-19));
+    }
+    private int detailLineCount(ClientShopEntry e,boolean pay){
+        int count=pay?e.payItems.size()+mergedCurrencyRows(e.payCurrencies).size():e.rewardItems.size()+mergedCurrencyRows(e.rewardCurrencies).size()+(e.commands.isEmpty()?0:1);
+        return Math.max(1,count);
+    }
+    private boolean startDetailScroll(double mx,double my){
+        if(!selectionValid()||tradeHistoryVisible)return false;
+        for(boolean pay:new boolean[]{true,false}){
+            var side=detailSide(pay);
+            int max=Math.max(0,detailLineCount(data.entries.get(tradeIndex),pay)*DETAIL_LINE_H-(side.y1()-side.y0()));
+            if(max>0&&mx>=side.x1()-6&&mx<side.x1()&&my>=side.y0()&&my<side.y1()){
+                detailScrollDrag=pay?0:1;updateDetailScroll(my);return true;
+            }
+        }
+        return false;
+    }
+    private void updateDetailScroll(double my){
+        if(detailScrollDrag<0||!selectionValid())return;
+        boolean pay=detailScrollDrag==0;var side=detailSide(pay);int h=side.y1()-side.y0();
+        int max=Math.max(0,detailLineCount(data.entries.get(tradeIndex),pay)*DETAIL_LINE_H-h);
+        int knob=Math.max(10,h*h/Math.max(1,h+max));
+        int value=(int)Math.round(Mth.clamp((my-side.y0()-knob/2.0)/Math.max(1,h-knob),0.0,1.0)*max);
+        if(pay)detailPayScroll=value;else detailReceiveScroll=value;
+    }
+
+    private boolean scrollWorkspaceAssets(double mouseX,double mouseY,double delta){
+        if(!selectionValid())return false;
+        for(boolean pay:new boolean[]{true,false}){
+            var side=detailSide(pay);
+            if(ShopSurfaceLayout.contains(side,mouseX,mouseY)){
+                int max=Math.max(0,detailLineCount(data.entries.get(tradeIndex),pay)*DETAIL_LINE_H-(side.y1()-side.y0()));
+                int scroll=pay?detailPayScroll:detailReceiveScroll;
+                scroll=Mth.clamp(scroll-scrollDeltaPixels(delta,DETAIL_LINE_H),0,max);
+                if(pay)detailPayScroll=scroll;else detailReceiveScroll=scroll;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void renderWorkspaceTradeSides(GuiGraphics g,ShopSurfaceLayout.Occlusion mask,ClientShopEntry e,int mouseX,int mouseY){
+        if(!e.dynamicQuoteReady)return;
+        for(boolean pay:new boolean[]{true,false}){
+            var side=detailSide(pay);int width=side.x1()-side.x0();
+            int raw=pay?detailPayScroll:detailReceiveScroll;
+            int max=Math.max(0,detailLineCount(e,pay)*DETAIL_LINE_H-(side.y1()-side.y0()));
+            int scroll=Mth.clamp(raw,0,max);
+            if(pay)detailPayScroll=scroll;else detailReceiveScroll=scroll;
+            Component label=Component.translatable(pay?"qshop.gui.pay_section":"qshop.gui.receive_section");
+            drawBehind(g,mask,ShopSurfaceLayout.Clip.box(side.x0(),side.y0()-15,width,14),false,()->{
+                ShopSurface.surface(g,pay?"icon:TRADE_PAY":"icon:TRADE_RECEIVE",side.x0(),side.y0()-12,11,11,0);
+                ShopSurface.text(g,label,side.x0()+15,side.y0()-15,width-15,14,"heading",false,ShopSurface.ink("text",0xffffffff));
+            });
+            int lane=max>0?6:0;
+            var content=new ShopSurfaceLayout.Clip(side.x0(),side.y0(),side.x1()-lane,side.y1());
+            drawBehind(g,mask,content,true,()->drawWorkspaceAssetRows(g,e,pay,content,scroll,mask==null,mouseX,mouseY));
+            if(max>0){
+                int h=side.y1()-side.y0(),thumb=Math.max(10,h*h/(h+max)),sy=side.y0()+(int)Math.round((h-thumb)*(scroll/(double)max));
+                drawBehind(g,mask,ShopSurfaceLayout.Clip.box(side.x1()-5,side.y0(),5,h),false,()->{
+                    ShopSurface.surface(g,"track",side.x1()-5,side.y0(),5,h,0);
+                    ShopSurface.surface(g,"thumb",side.x1()-5,sy,5,thumb,0);
+                });
+            }
+        }
+        var a=detailSide(true);
+        int divider=a.x1()+Math.max(1,workspace().gap()/2);
+        drawBehind(g,mask,ShopSurfaceLayout.Clip.box(divider,a.y0()-14,1,a.y1()-a.y0()+14),false,
+                ()->ShopSurface.surface(g,"divider_v",divider,a.y0()-14,1,a.y1()-a.y0()+14,0));
+    }
+    private void drawWorkspaceAssetRows(GuiGraphics g,ClientShopEntry e,boolean pay,ShopSurfaceLayout.Clip view,int scroll,
+                                        boolean allowHover,int mouseX,int mouseY){
+        List<ItemStack> items=pay?e.payItems:e.rewardItems;
+        List<CurrencyAmount> currencies=mergedCurrencyRows(pay?e.payCurrencies:e.rewardCurrencies);
+        int count=detailLineCount(e,pay),units=currentTradeUnits();
+        int x=view.x0(),width=view.x1()-x;
+        for(int i=0;i<count;i++){
+            int y=view.y0()+i*DETAIL_LINE_H-scroll;
+            if(y+DETAIL_LINE_H<=view.y0()||y>=view.y1())continue;
+            boolean hot=allowHover&&mouseX>=x&&mouseX<view.x1()&&mouseY>=Math.max(y,view.y0())&&mouseY<Math.min(y+DETAIL_LINE_H,view.y1());
+            if(i<items.size()){
+                ItemStack stack=items.get(i);
+                if(stack.isEmpty())continue;
+                g.renderItem(stack,x+1,y+4);
+                Component name=stack.getHoverName();
+                if(!ShopSurface.plain(g,name,x+21,y+1,width-23,11,"body",false,ShopSurface.ink("text",0xffffffff)))
+                    g.drawString(font,QText.clip(name,font,width-23),x+21,y+1,0xffffffff);
+                long total=(long)stack.getCount()*units;
+                Component countText=Component.literal(stack.getCount()+" × "+units+" = "+total);
+                ShopSurface.text(g,countText,x+21,y+13,width-23,11,"body",false,ShopSurface.ink("muted",0xffcccccc));
+                if(hot)popupIconHits.add(new PopupIconHit(x,Math.max(y,view.y0()),width,Math.min(y+DETAIL_LINE_H,view.y1())-Math.max(y,view.y0()),stack));
+            }else if(i<items.size()+currencies.size()){
+                CurrencyAmount ca=currencies.get(i-items.size());
+                Component per=formatCurrencyList(e,List.of(ca),pay,false,0,1);
+                Component total=units>0?formatCurrencyList(e,List.of(ca),pay,false,0,units):Component.literal("—");
+                if(!ShopSurface.plain(g,per,x+2,y+1,width-4,11,"body",false,ShopSurface.ink("text",0xffffffff)))
+                    g.drawString(font,QText.clip(per,font,width-4),x+2,y+1,0xffffffff);
+                Component totalText=Component.literal("×"+units+" = ").append(total);
+                if(!ShopSurface.plain(g,totalText,x+2,y+13,width-4,11,"body",false,ShopSurface.ink("muted",0xffcccccc)))
+                    g.drawString(font,QText.clip(totalText,font,width-4),x+2,y+13,0xffffffff);
+                if(hot)detailHoverTooltip=List.of(Component.translatable("qshop.gui.unit_price").append(": ").append(per),totalText);
+            }else if(!pay&&!e.commands.isEmpty()){
+                ShopSurface.surface(g,"icon:COMMAND",x+1,y+4,16,16,0);
+                Component cmds=Component.translatable("qshop.gui.tip_cmds").append(": "+e.commands.size());
+                ShopSurface.text(g,cmds,x+21,y+1,width-23,11,"body",false,ShopSurface.ink("text",0xffffffff));
+                ShopSurface.text(g,Component.translatable("qshop.gui.units").append(": "+units),x+21,y+13,width-23,11,"body",false,ShopSurface.ink("muted",0xffcccccc));
+            }else ShopSurface.text(g,pay?Component.translatable("qshop.gui.free"):Component.literal("—"),
+                    x+1,y+1,width-2,18,"body",false,ShopSurface.ink("muted",0xffcccccc));
+        }
+    }
+
     /** Real item and metadata, inline semantic action and unambiguous price direction. */
     private void drawWorkspaceCell(GuiGraphics g,PlacedCell pc,ClientShopEntry e,int x,int y,
                                    boolean hover,int mouseX,int mouseY,boolean noCount){
-        int w=cellTotalWidth(pc.colSpan),h=cellH;
-        ShopSurface.surface(g,"slot",x,y,w,h,ShopSurface.state(hover,false,!editMode&&!e.requirementsMet));
+        int w=cellTotalWidth(pc.colSpan),h=cellH,center=y+h/2;
+        boolean selected=tradeIndex==pc.entryIndex&&selectionValid();
+        ShopSurface.surface(g,"button",x,y,w,h,ShopSurface.state(hover,selected,!editMode&&!e.requirementsMet));
         ItemStack icon=cellIcon(e);
         ShopEntryType type=e.effectiveType();
         Component typeLabel=Component.translatable("qshop.type."+type.name());
         Component name=QText.name(e.displayName,null,icon.isEmpty()?typeLabel.getString():icon.getHoverName().getString());
-        int titleW=w-8-(editMode?14:0);
-        if(!ShopSurface.plain(g,name,x+4,y+2,titleW,9,"body",false,ShopSurface.ink("text",0xffffffff)))
-            g.drawString(font,QText.clip(name,font,titleW),x+4,y+2,0xffffffff);
-        int contentY=y+10,contentH=Math.max(16,h-21);
-        if(pc.colSpan>=2){
-            drawWideCellInterior(g,pc.entryIndex,e,x,contentY,w,contentH,noCount);
-        }else if(!icon.isEmpty()){
-            int ix=x+(w-16)/2,iy=contentY+Math.max(0,(contentH-16)/2);
+        int itemKinds=e.payItems.size()+e.rewardItems.size();
+        if(itemKinds>1)name=name.copy().append(" +"+(itemKinds-1));
+        int ix=x+6,iy=center-8;
+        if(!icon.isEmpty()){
             g.renderItem(icon,ix,iy);
             if(!noCount){g.renderItemDecorations(font,icon,ix,iy);recordCellHit(new CellItemHit(pc.entryIndex,ix,iy,16,16,icon));}
-        }else if(!e.payCurrencies.isEmpty()&&!e.rewardCurrencies.isEmpty()){
-            ShopSurface.surface(g,"icon:TRADE_EXCHANGE",x+(w-16)/2,contentY,16,16,0);
-        }
-        String glyph=switch(type){
-            case BUY -> "TRADE_RECEIVE";
-            case SELL -> "TRADE_PAY";
-            case BARTER -> "TRADE_EXCHANGE";
-            case COMMAND -> "COMMAND";
-        };
-        Component caption=typeLabel.copy().append(" · ").append(Component.translatable(
-                isPureSell(e)?"qshop.gui.receive_section":"qshop.gui.pay_section"));
-        int actionY=y+h-11;
-        boolean glyphDrawn=ShopSurface.surface(g,"icon:"+glyph,x+4,actionY,10,10,0);
-        int labelX=x+(glyphDrawn?17:4);
-        ShopSurface.text(g,caption,labelX,actionY,w-(labelX-x)-4,10,"body",false,ShopSurface.ink("muted",0xffcccccc));
-        int barY=y+h+1;
-        drawCellPriceBar(g,e,pc.colSpan,x+2,barY,barY+2,w-4);
+        }else ShopSurface.surface(g,"icon:TRADE_EXCHANGE",ix,iy,16,16,0);
+        String glyph=switch(type){case BUY->"TRADE_RECEIVE";case SELL->"TRADE_PAY";case BARTER->"TRADE_EXCHANGE";case COMMAND->"COMMAND";};
+        int right=x+w-(editMode?17:5),priceW=Math.max(42,w/4),priceX=right-priceW;
+        int labelX=x+26,actionX=Math.max(labelX+34,priceX-62);
+        if(!ShopSurface.plain(g,name,labelX,y+3,Math.max(1,actionX-labelX-4),13,"body",false,ShopSurface.ink("text",0xffffffff)))
+            g.drawString(font,QText.clip(name,font,Math.max(1,actionX-labelX-4)),labelX,y+5,0xffffffff);
+        ShopSurface.surface(g,"icon:"+glyph,actionX,center-8,12,12,0);
+        ShopSurface.text(g,typeLabel,actionX+14,y+3,Math.max(1,priceX-actionX-17),13,"body",false,ShopSurface.ink("text",0xffffffff));
+        int cap=ShopViewModel.limitCap(e.globalLimit,e.usedGlobal,e.playerLimit,e.usedPlayer);
+        Component limit=cap==Integer.MAX_VALUE?Component.translatable("qshop.gui.not_limited"):
+                Component.translatable("qshop.gui.max_trade_times").append(": "+Math.max(0,cap));
+        ShopSurface.text(g,limit,labelX,y+17,Math.max(1,priceX-labelX-4),11,"description",false,ShopSurface.ink("muted",0xffcccccc));
+        ShopSurface.text(g,Component.translatable(isPureSell(e)?"qshop.gui.receive_section":"qshop.gui.pay_section"),
+                priceX,y+2,priceW,12,"description",true,ShopSurface.ink("muted",0xffcccccc));
+        drawCellPriceBar(g,e,pc.colSpan,priceX,y+16,y+18,priceW);
         if(editMode){
             int tx=workspaceTrashX(x,w),ty=y+1,size=12;
             boolean hot=hover&&mouseX>=tx&&mouseX<tx+size&&mouseY>=ty&&mouseY<ty+size;
@@ -2440,7 +2654,7 @@ public class ShopScreen extends QShopScreen {
             }
             int cx = gx + pc.col * stepX;
             int cw = cellTotalWidth(pc.colSpan);
-            if (mouseX >= cx && mouseX < cx + cw && mouseY >= cy && mouseY < cy + stepY) {
+            if (mouseX >= cx && mouseX < cx + cw && mouseY >= cy && mouseY < cy + (ShopSurface.active()?cellH:stepY)) {
                 return pc;
             }
         }
@@ -2477,7 +2691,7 @@ public class ShopScreen extends QShopScreen {
             return true;
         }
         // 浮层在按下阶段关闭后，同一次鼠标序列仍由浮层消费，不能落到底层条目。
-        if (overlayPointerCapture && menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0) {
+        if (overlayPointerCapture && menuIndex < 0 && tabMenuIndex < 0 && !tradeModal()) {
             return true;
         }
         // 条目右键菜单打开时:只响应菜单按钮(透明度命中检测);菜单内空白不关闭
@@ -2532,7 +2746,22 @@ public class ShopScreen extends QShopScreen {
             return true;
         }
         // 交易悬浮窗打开时:只响应交易窗内的控件;面板内空白不关闭
-        if (tradeIndex >= 0) {
+        if(ShopSurface.active()&&ShopSurfaceLayout.contains(workspace().detail(),mouseX,mouseY)){
+            workspaceTradePointer=button==0;
+            if(searchBox!=null)searchBox.setFocused(false);
+            if(tradeUnitsBox!=null)tradeUnitsBox.setFocused(false);
+            if(button==0&&tradeIndex>=0){
+                if(startDetailScroll(mouseX,mouseY))return true;
+                for(var widget:List.copyOf(tradeWidgets))
+                    if(widget.visible&&widget.active&&widget.mouseClicked(mouseX,mouseY,button)){
+                        if(widget==tradeUnitsBox)tradeUnitsBox.setFocused(true);
+                        break;
+                    }
+            }
+            return true;
+        }
+        if(ShopSurface.active()&&tradeUnitsBox!=null)tradeUnitsBox.setFocused(false);
+        if (tradeModal()) {
             overlayPointerCapture = true;
             pressedIndex = -1;
             dragActive = false;
@@ -2696,14 +2925,19 @@ public class ShopScreen extends QShopScreen {
             }
             return true;
         }
-        if (overlayPointerCapture && menuIndex < 0 && tabMenuIndex < 0 && tradeIndex < 0) {
+        if (overlayPointerCapture && menuIndex < 0 && tabMenuIndex < 0 && !tradeModal()) {
             return true;
         }
         // 菜单打开时吞掉一切拖动;交易窗打开时只响应窗内控件
         if (menuIndex >= 0 || tabMenuIndex >= 0) {
             return true;
         }
-        if (tradeIndex >= 0) {
+        if(ShopSurface.active()&&workspaceTradePointer){
+            if(detailScrollDrag>=0){updateDetailScroll(mouseY);return true;}
+            for(var w:List.copyOf(tradeWidgets))if(w.visible&&w.active&&w!=tradeUnitsBox&&w.mouseDragged(mouseX,mouseY,button,dragX,dragY))break;
+            return true;
+        }
+        if (tradeModal()) {
             for (var w : tradeWidgets) {
                 // EditBox 独占拖拽(选择文本),会吞掉滑块的拖动,这里跳过它
                 if (w == tradeUnitsBox) {
@@ -2754,7 +2988,12 @@ public class ShopScreen extends QShopScreen {
             dragActive = false;
             return true;
         }
-        if (tradeIndex >= 0) {
+        if(ShopSurface.active()&&workspaceTradePointer){
+            workspaceTradePointer=false;detailScrollDrag=-1;
+            for(var w:List.copyOf(tradeWidgets))w.mouseReleased(mouseX,mouseY,button);
+            return true;
+        }
+        if (tradeModal()) {
             pressedIndex = -1;
             dragActive = false;
             for (var w : tradeWidgets) {
@@ -2942,7 +3181,13 @@ public class ShopScreen extends QShopScreen {
 
     @Override
     protected boolean mouseScrolledContent(double mouseX, double mouseY, double delta) {
-        if (menuIndex >= 0 || tabMenuIndex >= 0 || tradeIndex >= 0) {
+        if(ShopSurface.active()&&menuIndex<0&&tabMenuIndex<0&&ShopSurfaceLayout.contains(workspace().detail(),mouseX,mouseY)){
+            if(tradeIndex>=0&&!tradeHistoryVisible){
+                if(!scrollWorkspaceAssets(mouseX,mouseY,delta)&&!tradeAwaitingRefresh)handleTradeWheel(mouseX,mouseY,delta);
+            }
+            return true;
+        }
+        if (menuIndex >= 0 || tabMenuIndex >= 0 || tradeModal()) {
             // 交易窗打开时,滚轮在数量输入框/滑块上用于调节数量;其余浮层区域仍然吃掉滚轮(商店不滚动)
             if (tradeIndex >= 0) {
                 handleTradeWheel(mouseX, mouseY, delta);
@@ -3008,14 +3253,15 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int tradePanelW() {
-        return ShopSurface.active()?218:TRADE_W;
+        return ShopSurface.active()?workspace().detailWidth():TRADE_W;
     }
 
     private int tradePanelH() {
-        return ShopSurface.active()?194:TRADE_H;
+        return ShopSurface.active()?workspace().detail().y1()-workspace().detail().y0():TRADE_H;
     }
 
     private int tradeBasePanelY() {
+        if(ShopSurface.active())return workspace().detail().y0();
         return top + Math.max(4, (panelHeight() - tradePanelH()) / 2);
     }
 
@@ -3028,14 +3274,17 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int tradeChartX() {
+        if(ShopSurface.active())return workspace().detail().x0()+(tradePanelW()-CHART_W)/2;
         return ShopLayoutDebug.x(ShopLayoutDebug.TradeChartPopupWidget.CHART_PANEL, tradeChartBaseX());
     }
 
     private int tradeChartY() {
+        if(ShopSurface.active())return workspace().detailTabY()+20;
         return ShopLayoutDebug.y(ShopLayoutDebug.TradeChartPopupWidget.CHART_PANEL, tradeBasePanelY());
     }
 
     private int tradePanelBaseX() {
+        if(ShopSurface.active())return workspace().detail().x0();
         if (hasTradePriceChart()) {
             return ShopSurface.active()?ShopSurfaceLayout.tradeX(tradeChartX(),CHART_W,chartGap()):tradeChartBaseX() + CHART_W + chartGap();
         }
@@ -3051,51 +3300,63 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int tradeHeaderX() {
+        if(ShopSurface.active())return workspace().detailInnerX();
         return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.HEADER, tradePanelX() + 6);
     }
 
     private int tradeHeaderY() {
+        if(ShopSurface.active())return workspace().detailHeaderY();
         return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.HEADER, tradePanelY()+(ShopSurface.active()?8:4));
     }
 
     private int tradeContentX() {
+        if(ShopSurface.active())return workspace().detailInnerX();
         return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.CONTENT, tradePanelX() + 10);
     }
 
     private int tradeContentY() {
+        if(ShopSurface.active())return workspace().detailContentY();
         return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.CONTENT, tradePanelY()+(ShopSurface.active()?32:24));
     }
 
     private int tradeLimitX() {
+        if(ShopSurface.active())return workspace().detailInnerX();
         return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.LIMIT_INFO, tradePanelX() + 8);
     }
 
     private int tradeLimitY() {
+        if(ShopSurface.active())return workspace().limitY();
         return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.LIMIT_INFO, tradePanelY()+(ShopSurface.active()?105:89));
     }
 
     private int tradeQtyBoxX() {
+        if(ShopSurface.active())return workspace().qtyX(2);
         return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.QUANTITY_BOX,
                 tradePanelX() + (tradePanelW() - 60) / 2);
     }
 
     private int tradeQtyBoxY() {
+        if(ShopSurface.active())return workspace().qtyRowY();
         return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.QUANTITY_BOX, tradePanelY()+(ShopSurface.active()?130:112));
     }
 
     private int tradeSliderRowX() {
+        if(ShopSurface.active())return workspace().detailInnerX()+30;
         return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.SLIDER_ROW, tradePanelX() + 8);
     }
 
     private int tradeSliderRowY() {
+        if(ShopSurface.active())return workspace().sliderY();
         return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.SLIDER_ROW, tradePanelY()+(ShopSurface.active()?146:128));
     }
 
     private int tradeActionRowX() {
+        if(ShopSurface.active())return workspace().detailInnerX();
         return ShopLayoutDebug.tradePopupX(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.ACTION_BUTTONS, tradePanelX() + 10);
     }
 
     private int tradeActionRowY() {
+        if(ShopSurface.active())return workspace().confirmY();
         return ShopLayoutDebug.tradePopupY(hasTradePriceChart(), ShopLayoutDebug.TradePopupWidget.ACTION_BUTTONS,
                 tradePanelY() + tradePanelH() - 21);
     }
@@ -3192,9 +3453,11 @@ public class ShopScreen extends QShopScreen {
         pressedIndex = -1;
         dragActive = false;
         tradeIndex = entryIndex;
+        selectedTradeUuid=e.uuid==null?"":e.uuid;selectedTradeTab=activeServerTabIndex();selectedTradeQuote=e.marketQuoteToken;
         syncTradeDebugScreen();
         tradeMaxUnits = computeTradeMaxUnits(e);
         tradeStep = 1;
+        if(ShopSurface.active()){buildWorkspaceTradeWidgets();return;}
         int qtyX = tradeQtyBoxX();
         int qtyY = tradeQtyBoxY();
         int rowX = tradeSliderRowX();
@@ -3245,6 +3508,56 @@ public class ShopScreen extends QShopScreen {
         addTradeWidget(tradeCancelButton);
     }
 
+    private void buildWorkspaceTradeWidgets(){
+        var w=workspace();
+        tradeUnitsBox=new EditBox(font,w.qtyX(2)+2,w.qtyRowY()+3,w.qtyInputW()-4,12,Component.translatable("qshop.gui.units"));
+        tradeUnitsBox.setMaxLength(10);tradeUnitsBox.setFilter(value->value.matches("[0-9]{0,10}"));
+        tradeUnitsBox.setBordered(false);tradeUnitsBox.setValue(tradeMaxUnits>0?"1":"0");tradeUnitsBox.setResponder(v->onTradeBoxChanged());
+        addTradeWidget(tradeUnitsBox);
+        tradeSlider=new QSlider(w.detailInnerX()+30,w.sliderY(),w.detailInnerW()-60,w.sliderH(),this::onTradeSliderChanged);
+        tradeSlider.setValueInt(1,tradeSliderMax());addTradeWidget(tradeSlider);
+        tradeOneButton=new QButton(w.qtyX(0),w.qtyRowY(),w.qtyPeer(),w.qtyH(),Component.literal("1"),b->applyTradeUnits(1));addTradeWidget(tradeOneButton);
+        tradeMinusButton=new QButton(w.qtyX(1),w.qtyRowY(),w.qtyPeer(),w.qtyH(),Component.literal("−"),b->applyTradeUnits(Math.max(1,currentTradeUnits()-1)));addTradeWidget(tradeMinusButton);
+        tradePlusButton=new QButton(w.qtyX(3),w.qtyRowY(),w.qtyPeer(),w.qtyH(),Component.literal("+"),b->applyTradeUnits((int)Math.min((long)tradeMaxUnits,(long)currentTradeUnits()+1L)));addTradeWidget(tradePlusButton);
+        tradeMaxButton=new QButton(w.qtyX(4),w.qtyRowY(),w.qtyPeer(),w.qtyH(),Component.translatable("qshop.gui.max"),b->applyTradeUnits(tradeMaxUnits));addTradeWidget(tradeMaxButton);
+        tradeConfirmButton=QButton.tradeConfirmation(w.detailInnerX(),w.confirmY(),w.detailInnerW(),18,Component.translatable("qshop.gui.trade"),b->confirmTrade());addTradeWidget(tradeConfirmButton);
+        if(hasTradePriceChart()){
+            historyButton=new QButton(w.detailInnerX(),w.detailTabY(),w.detailInnerW(),16,Component.translatable("qshop.gui.price_chart_title"),b->{
+                tradeHistoryVisible=!tradeHistoryVisible;
+                if(tradeUnitsBox!=null)tradeUnitsBox.setFocused(false);
+                refreshWorkspaceQuantity();
+            });
+            addTradeWidget(historyButton);
+        }
+        refreshWorkspaceQuantity();
+    }
+
+    private void refreshWorkspaceQuantity(){
+        if(!ShopSurface.active()||tradeIndex<0)return;
+        boolean can=tradeMaxUnits>0&&!tradeAwaitingRefresh&&selectionValid()&&data.entries.get(tradeIndex).requirementsMet;
+        for(var w:tradeWidgets){
+            if(w==historyButton){w.visible=true;w.active=true;continue;}
+            w.visible=!tradeHistoryVisible;
+            w.active=can;
+        }
+        if(tradeUnitsBox!=null){
+            tradeUnitsBox.setEditable(can&&!tradeHistoryVisible);
+            if(tradeMaxUnits<=0&&!tradeAwaitingRefresh&&!"0".equals(tradeUnitsBox.getValue())){
+                tradeSyncing=true;tradeUnitsBox.setValue("0");tradeSyncing=false;
+            }
+        }
+        if(tradeSlider!=null)tradeSlider.active=can&&tradeMaxUnits>1;
+        if(tradeOneButton!=null)tradeOneButton.active=can&&currentTradeUnits()!=1;
+        if(tradeMinusButton!=null)tradeMinusButton.active=can&&currentTradeUnits()>1;
+        if(tradePlusButton!=null)tradePlusButton.active=can&&currentTradeUnits()<tradeMaxUnits;
+        if(tradeMaxButton!=null)tradeMaxButton.active=can&&currentTradeUnits()<tradeMaxUnits;
+        if(historyButton!=null)historyButton.setMessage(Component.translatable(tradeHistoryVisible?"qshop.gui.edit_tab_trade":"qshop.gui.price_chart_title"));
+        if(tradeConfirmButton!=null){
+            tradeConfirmButton.active=can&&tradeUnitsBox!=null&&!tradeUnitsBox.getValue().isBlank();
+            tradeConfirmButton.setMessage(Component.translatable(tradeAwaitingRefresh?"qshop.msg.market_syncing":"qshop.gui.trade"));
+        }
+    }
+
     private void addTradeWidget(AbstractWidget w) {
         tradeWidgets.add(w);
         addRenderableWidget(w);
@@ -3252,6 +3565,9 @@ public class ShopScreen extends QShopScreen {
 
     private void closeTrade() {
         tradeIndex = -1;
+        selectedTradeUuid="";selectedTradeTab=-1;tradeHistoryVisible=false;workspaceTradePointer=false;
+        detailPayScroll=detailReceiveScroll=0;detailScrollDrag=-1;detailHoverTooltip=null;
+        tradeOneButton=null;tradeMinusButton=null;tradePlusButton=null;historyButton=null;
         syncTradeDebugScreen();
         popupIconHits.clear();
         chartHoverTooltip = null;
@@ -3285,6 +3601,10 @@ public class ShopScreen extends QShopScreen {
             return;
         }
         // 输入框是主输入:按它算单位数后只同步滑块(保持输入框文本原样,不反向覆写)
+        if(ShopSurface.active()){
+            if(tradeUnitsBox.getValue().isBlank()){refreshWorkspaceQuantity();return;}
+            applyTradeUnits(tradeUnitsFromInput(tradeUnitsBox.getValue()));return;
+        }
         tradeSyncing = true;
         tradeSlider.setValueInt(tradeSliderValueForUnits(tradeUnitsFromInput(tradeUnitsBox.getValue())),
                 tradeSliderMax());
@@ -3395,6 +3715,23 @@ public class ShopScreen extends QShopScreen {
         if (tradeIndex < 0 || tradeIndex >= data.entries.size() || tradeMaxUnits <= 0) return;
         ClientShopEntry e = data.entries.get(tradeIndex);
         if (!e.dynamicQuoteReady || e.uuid == null || e.uuid.isBlank()) return;
+        if(ShopSurface.active()){
+            if(tradeAwaitingRefresh||!selectionValid()||tradeHistoryVisible||!e.requirementsMet||tradeUnitsBox==null||tradeUnitsBox.getValue().isBlank())return;
+            int available=computeTradeMaxUnits(e),units=currentTradeUnits();
+            if(available<=0||units<1||units>available){
+                tradeMaxUnits=available;
+                if(available>0)applyTradeUnits(Math.max(1,Math.min(available,units)));else refreshWorkspaceQuantity();
+                return;
+            }
+            // Capture the authority identity and block before emitting the one
+            // original protocol packet. Only a fresh server shop snapshot creates
+            // a new actionable screen; a stale second input cannot resend.
+            tradeAwaitingRefresh=true;refreshWorkspaceQuantity();
+            QShopNetwork.sendToServer(new TradePacket(new TradeRequest(data.shopId,serverTabIndex(activeTab),
+                    serverIndex(tradeIndex),units,e.uuid),e.marketQuoteToken,
+                    java.util.concurrent.ThreadLocalRandom.current().nextLong(1,Long.MAX_VALUE)));
+            return;
+        }
         int units = parseTradeInput(tradeUnitsBox == null ? TRADE_UNITS_DEFAULT : tradeUnitsBox.getValue());
         QShopNetwork.sendToServer(new TradePacket(new TradeRequest(data.shopId, serverTabIndex(activeTab),
                 serverIndex(tradeIndex), units, e.uuid),e.marketQuoteToken,
@@ -3418,6 +3755,7 @@ public class ShopScreen extends QShopScreen {
 
     /** 当前生效的交易单位数(输入框为空时按 1)。 */
     private int currentTradeUnits() {
+        if(ShopSurface.active()&&tradeMaxUnits<=0)return 0;
         return tradeUnitsFromInput(tradeUnitsBox == null ? TRADE_UNITS_DEFAULT : tradeUnitsBox.getValue());
     }
 
@@ -3426,12 +3764,17 @@ public class ShopScreen extends QShopScreen {
      * 因此 x10/x100/x1000 下"滚一格/拖一格"实际变化的是 10/100/1000 个单位。
      */
     private void applyTradeUnits(int units) {
+        if(ShopSurface.active()){
+            if(tradeAwaitingRefresh||tradeMaxUnits<=0)return;
+            units=ShopSurfaceLayout.boundedUnits(units,tradeMaxUnits);
+        }
         tradeSyncing = true;
         if (tradeUnitsBox != null) {
             tradeUnitsBox.setValue(String.valueOf(units));
         }
         tradeSlider.setValueInt(tradeSliderValueForUnits(units), tradeSliderMax());
         tradeSyncing = false;
+        if(ShopSurface.active())refreshWorkspaceQuantity();
     }
 
     /**
@@ -3603,11 +3946,11 @@ public class ShopScreen extends QShopScreen {
         int pw = tradePanelW();
         int px = tradePanelX();
         int py = tradePanelY();
-        if (hasTradePriceChart(e)) {
+        if (!ShopSurface.active()&&hasTradePriceChart(e)) {
             drawTradePriceChart(g, e, tradeChartX(), tradeChartY(), mouseX, mouseY);
         }
         if(!ShopSurface.active())ShopTextures.tradePanelComplex(g,px,py);
-        else ShopSurface.surface(g,"modal",px,py,pw,tradePanelH(),0);
+        // Active workspace already owns its independent detail pane.
         if (!e.dynamicQuoteReady) {
             drawCenteredClipped(g, Component.translatable("qshop.msg.market_syncing"), px + pw / 2, py + 62, pw - 12, 0xFFFFD54F);
             return;
@@ -3616,7 +3959,7 @@ public class ShopScreen extends QShopScreen {
         // 标题行:左侧图标+名称,右侧金色类型
         int hdrX = tradeHeaderX();
         int hdrY = tradeHeaderY();
-        int hdrW = pw - 12;
+        int hdrW = ShopSurface.active()?workspace().detailInnerW():pw-12;
         ShopEntryType entryType = e.effectiveType();
         Component typeLabel = Component.translatable("qshop.type." + entryType.name());
         int typeX = hdrX + hdrW - this.font.width(typeLabel);
@@ -3647,29 +3990,32 @@ public class ShopScreen extends QShopScreen {
         // 计算"获得"+"支付"总高度并在 62px 区域内垂直居中
         int contentX = tradeContentX();
         int contentY = tradeContentY();
-        if(ShopSurface.active())ShopSurface.surface(g,"divider_h",contentX,contentY-5,pw-20,1,0);
+        if(ShopSurface.active())ShopSurface.surface(g,"divider_h",contentX,contentY-3,workspace().detailInnerW(),1,0);
         Component receiveLabel = Component.translatable("qshop.gui.receive_section");
         Component payLabel = Component.translatable("qshop.gui.pay_section");
-        var columns = ShopPresentation.columns(pw - 20, font.width(receiveLabel), font.width(payLabel));
-        int rewH = measurePopupSideHeight(e.rewardItems, e.rewardCurrencies, hasCommands, pureCommandReward);
-        int payH = measurePopupSideHeight(e.payItems, e.payCurrencies, false, false);
-        int sideBudget=ShopSurface.active()?70:62;
-        int preferredGap=ShopSurface.metric("sectionGap",rewH + payH <= 54 ? 6 : 4);
-        int gap=ShopSurface.active()?Math.max(0,Math.min(preferredGap,sideBudget-rewH-payH)):preferredGap;
-        int startY=contentY+Math.max(0,(sideBudget-(rewH+gap+payH))/2);
+        if(!ShopSurface.active()){
+            var columns=ShopPresentation.columns(ShopSurface.active()?workspace().detailInnerW():pw-20,font.width(receiveLabel),font.width(payLabel));
+            int rewH = measurePopupSideHeight(e.rewardItems, e.rewardCurrencies, hasCommands, pureCommandReward);
+            int payH = measurePopupSideHeight(e.payItems, e.payCurrencies, false, false);
+            int sideBudget=ShopSurface.active()?Math.max(58,tradeLimitY()-contentY-3):62;
+            int preferredGap=ShopSurface.metric("sectionGap",rewH + payH <= 54 ? 6 : 4);
+            int gap=ShopSurface.active()?Math.max(0,Math.min(preferredGap,sideBudget-rewH-payH)):preferredGap;
+            int startY=contentY+Math.max(0,(sideBudget-(rewH+gap+payH))/2);
 
-        // 上方:玩家获得(Receive) —— 与 2×1 格子"上得下付"一致
-        drawPopupSideSection(g, e, false, contentX, startY, columns, receiveLabel,
-                e.rewardItems, e.rewardCurrencies, hasCommands, e.commands.size(), pureCommandReward,
-                units, mouseX, mouseY);
+            // 上方:玩家获得(Receive) —— 与 2×1 格子"上得下付"一致
+            drawPopupSideSection(g, e, false, contentX, startY, columns, receiveLabel,
+                    e.rewardItems, e.rewardCurrencies, hasCommands, e.commands.size(), pureCommandReward,
+                    units, mouseX, mouseY);
 
-        // 下方:玩家提供(Pay)
-        drawPopupSideSection(g, e, true, contentX, startY + rewH + gap, columns, payLabel,
-                e.payItems, e.payCurrencies, false, 0, false,
-                units, mouseX, mouseY);
+            // 下方:玩家提供(Pay)
+            drawPopupSideSection(g, e, true, contentX, startY + rewH + gap, columns, payLabel,
+                    e.payItems, e.payCurrencies, false, 0, false,
+                    units, mouseX, mouseY);
+
+        }
 
         // 限购 + 动态价格倍率徽标 + 最大可交易次数
-        int limitCx = tradeLimitX() + (pw - 16) / 2;
+        int limitCx=tradeLimitX()+(ShopSurface.active()?workspace().detailInnerW():pw-16)/2;
         int limitY = tradeLimitY();
         MutableComponent limitLine = buildLimitComponent(e).copy();
         Component dynBadge = dynamicMultiplierBadge(e);
@@ -3688,11 +4034,16 @@ public class ShopScreen extends QShopScreen {
         // 数量输入框
         int inputX = tradeQtyBoxX();
         int inputY = tradeQtyBoxY();
-        ShopTextures.input(g, inputX, inputY, 60, 12, tradeUnitsBox.isFocused());
+        if(ShopSurface.active()){
+            var w=workspace();
+            ShopSurface.surface(g,"input",inputX,inputY,w.qtyInputW(),w.qtyH(),tradeUnitsBox.isFocused()?ShopUi.FOCUSED:0);
+            ShopSurface.text(g,Component.literal(tradeMaxUnits>0?"1":"0"),w.detailInnerX(),w.sliderY(),16,w.sliderH(),"body",false,ShopSurface.ink("muted",0xffcccccc));
+            ShopSurface.text(g,Component.literal(Integer.toString(Math.max(0,tradeMaxUnits))),w.detailInnerX()+w.detailInnerW()-30,w.sliderY(),30,w.sliderH(),"body",true,ShopSurface.ink("muted",0xffcccccc));
+        }else ShopTextures.input(g,inputX,inputY,60,12,tradeUnitsBox.isFocused());
         String boxVal = tradeUnitsBox.getValue();
         if (boxVal == null || boxVal.isEmpty()) {
             drawCenteredClipped(g, Component.translatable("qshop.gui.units_hint"),
-                    inputX + 30, inputY + 1, 60, 0x808080);
+                    inputX+(ShopSurface.active()?workspace().qtyInputW():60)/2,inputY+1,ShopSurface.active()?workspace().qtyInputW():60,0x808080);
         }
     }
 
@@ -3702,7 +4053,7 @@ public class ShopScreen extends QShopScreen {
      */
     private void drawTradePriceChart(GuiGraphics g, ClientShopEntry e, int cx, int cy, int mouseX, int mouseY) {
         if(!ShopSurface.active())ShopTextures.priceChartPanel(g,cx,cy);
-        else ShopSurface.surface(g,"modal",cx,cy,CHART_W,tradePanelH(),0);
+        // Active history is an inline view in the one persistent detail pane.
 
         boolean isPaySide = e.pricingRule().paySide();
         int sign = e.pricingRule().sign(e.quotedPricing());
@@ -4136,13 +4487,35 @@ public class ShopScreen extends QShopScreen {
     void onWalletSync(java.util.Map<String, Double> balances) {
         data.balances.clear();
         data.balances.putAll(balances);
+        if(ShopSurface.active()&&selectionValid()&&!tradeAwaitingRefresh){
+            tradeMaxUnits=computeTradeMaxUnits(data.entries.get(tradeIndex));
+            if(tradeMaxUnits>0)applyTradeUnits(currentTradeUnits());
+            else refreshWorkspaceQuantity();
+        }
     }
 
     // ---------------- 渲染辅助 ----------------
 
     private void renderCellTooltip(GuiGraphics g, int index, int mouseX, int mouseY) {
-        if(ShopSurface.active() && tradeIndex>=0)return;
         ClientShopEntry e = data.entries.get(index);
+        if(ShopSurface.active()&&e.dynamicQuoteReady){
+            List<Component> lines=new ArrayList<>();
+            ItemStack icon=cellIcon(e);
+            lines.add(QText.name(e.displayName,null,icon.isEmpty()?Component.translatable("qshop.type."+e.effectiveType().name()).getString():icon.getHoverName().getString()));
+            if(e.description!=null&&!e.description.isBlank())lines.add(QText.name(e.description,null,e.description));
+            for(boolean pay:new boolean[]{true,false}){
+                lines.add(Component.translatable(pay?"qshop.gui.pay_section":"qshop.gui.receive_section").append(":"));
+                var items=pay?e.payItems:e.rewardItems;
+                var currencies=mergedCurrencyRows(pay?e.payCurrencies:e.rewardCurrencies);
+                for(var stack:items)lines.add(Component.literal("  "+stack.getCount()+" × ").append(stack.getHoverName()));
+                for(var amount:currencies)lines.add(Component.literal("  ").append(formatSingleCurrency(e,amount,pay,false,0,1)));
+                if(!pay&&!e.commands.isEmpty())lines.add(Component.translatable("qshop.gui.tip_cmds").append(": "+e.commands.size()));
+                if(pay&&items.isEmpty()&&currencies.isEmpty())lines.add(Component.translatable("qshop.gui.free"));
+            }
+            lines.add(buildLimitComponent(e));appendDynamicTooltipLines(lines,e);
+            renderQShopTooltip(g,lines);return;
+        }
+
         if (!e.dynamicQuoteReady) {
             renderQShopTooltip(g, List.of(Component.translatable("qshop.msg.market_syncing")));
             return;
@@ -4295,7 +4668,6 @@ public class ShopScreen extends QShopScreen {
 
     /** 悬停价格条:与下方价格条内容一一对应(纯出售显示完整收购价,多货币/多项时逐行换行) */
     private void renderPriceTooltip(GuiGraphics g, int index, int mouseX, int mouseY) {
-        if(ShopSurface.active() && tradeIndex>=0)return;
         ClientShopEntry e = data.entries.get(index);
         if (!e.dynamicQuoteReady) {
             renderQShopTooltip(g, List.of(Component.translatable("qshop.msg.market_syncing")));

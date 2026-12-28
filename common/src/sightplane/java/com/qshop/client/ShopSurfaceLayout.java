@@ -84,51 +84,87 @@ final class ShopSurfaceLayout {
         java.util.List<Clip> exposed(Clip logical){return visibleFragments(pixels(logical),covers);}
     }
 
-    static final int STORE_WIDTH=384, STORE_HEIGHT=300, STORE_COLUMNS=6, STORE_ROWS=4;
-    /** Replaces the narrow legacy left column + 8-wide grid with one workspace.
-     * Geometry remains native logical coordinates; the screen zoom scales the
-     * entire workspace, including its hit regions and real item models. */
-    record Store(int x,int y,int pad,int gap,int section){
-        int right(){return x+STORE_WIDTH;} int bottom(){return y+STORE_HEIGHT;}
+
+    static final int WIDE_WIDTH=500,WIDE_HEIGHT=370,COMPACT_WIDTH=318,COMPACT_HEIGHT=540;
+    /** Visually unified wide workspace; narrow windows arrange the same two
+     * functional panes vertically. All children share these committed bounds. */
+    record Store(int x,int y,int width,int height,int pad,int gap,int section,boolean compact){
+        int right(){return x+width;} int bottom(){return y+height;}
         int contentX(){return x+pad;} int contentRight(){return right()-pad;}
         int contentW(){return contentRight()-contentX();}
         int headerY(){return y+pad;} int controlX(int ordinal){return contentRight()-16-ordinal*(16+gap);}
         int toolsY(){return headerY()+20+gap;}
-        int balanceW(){return 106;} int balanceX(){return contentRight()-balanceW();}
-        int searchW(){return balanceX()-gap-contentX();}
-        int tabsY(){return toolsY()+16+section;}
+        int searchW(){return contentW();}
+        int tabsY(){return toolsY()+16+gap;}
         int tabH(){return 22;} int tabW(){return 84;} int tabPitch(){return tabW()+gap;}
         Clip tabs(){return Clip.box(contentX(),tabsY(),contentW(),tabH());}
         int tabRailY(){return tabsY()+tabH()+Math.max(1,gap/2);}
         int tabRailH(){return 4;}
         int tabX(int index,float scroll){return Math.round(contentX()+index*tabPitch()-scroll);}
-        int tabMax(int count,boolean canAdd){
-            int last=(count+(canAdd?1:0))*tabPitch()-gap;
-            return Math.max(0,last-contentW());
-        }
-        boolean withinTabs(double mx,double my){return mx>=contentX()&&mx<contentRight()&&my>=tabsY()&&my<tabsY()+tabH();}
+        int tabMax(int count,boolean canAdd){return Math.max(0,(count+(canAdd?1:0))*tabPitch()-gap-contentW());}
+        boolean withinTabs(double mx,double my){return contains(tabs(),mx,my);}
         int tabAt(double mx,double my,float scroll,int count){
             if(!withinTabs(mx,my))return -1;
-            // Rendered tab origins are rounded once; the exact same origin
-            // is used for hit testing, including fractional scroll edges.
-            for(int i=0;i<count;i++){
-                int px=tabX(i,scroll);
-                if(mx>=px&&mx<px+tabW())return i;
-            }
+            for(int i=0;i<count;i++){int px=tabX(i,scroll);if(mx>=px&&mx<px+tabW())return i;}
             return -1;
         }
-        int gridY(){return tabRailY()+tabRailH()+section;}
-        int gridPitchX(){return (contentW()-10)/STORE_COLUMNS;}
-        int gridPitchY(){return (bottom()-pad-gridY())/STORE_ROWS;}
-        int cellW(){return gridPitchX()-gap;} int cellH(){return gridPitchY()-11-Math.max(1,gap/2);}
-        int gridW(){return STORE_COLUMNS*gridPitchX();}
-        int gridH(){return STORE_ROWS*gridPitchY();}
-        int gridRailX(){return contentRight()-4;}
-        static Store create(int vw,int vh,int padding,int gap,int section){
-            // Reserve an addressable native layout even at small Minecraft GUI
-            // widths; QShop's own zoom clamps the 384x300 canvas to the viewport.
-            return new Store((vw-STORE_WIDTH)/2,(vh-STORE_HEIGHT)/2,Math.max(4,Math.min(12,padding)),
-                    Math.max(2,Math.min(6,gap)),Math.max(3,Math.min(12,section)));
+        int bodyY(){return tabRailY()+tabRailH()+section;}
+        Clip ledger(){return Clip.box(contentX(),bottom()-pad-20,contentW(),20);}
+        int bodyBottom(){return ledger().y0()-section;}
+        int detailWidth(){return compact?contentW():212;}
+        Clip detail(){
+            if(compact)return Clip.box(contentX(),bodyBottom()-240,contentW(),240);
+            return Clip.box(contentRight()-detailWidth(),bodyY(),detailWidth(),bodyBottom()-bodyY());
         }
+        Clip list(){
+            Clip d=detail();
+            return compact?new Clip(contentX(),bodyY(),contentRight(),d.y0()-section)
+                    :new Clip(contentX(),bodyY(),d.x0()-section,bodyBottom());
+        }
+        int gridX(){return list().x0();}
+        int gridY(){return list().y0()+22;}
+        int gridW(){return list().x1()-list().x0()-9;}
+        int rowPitch(){return 34+Math.max(1,gap/2);}
+        int rowCount(){return Math.max(1,(list().y1()-gridY())/rowPitch());}
+        int gridH(){return rowCount()*rowPitch();}
+        int cardW(){return gridW();} int cardH(){return rowPitch()-Math.max(2,gap);}
+        int gridRailX(){return list().x1()-4;}
+        int detailPad(){return Math.max(6,pad);}
+        int detailInnerX(){return detail().x0()+detailPad();}
+        int detailInnerW(){return detailWidth()-2*detailPad();}
+        int detailHeaderY(){return detail().y0()+detailPad();}
+        int detailTabY(){return detailHeaderY()+18;}
+        int detailTabsW(){return detailInnerW();}
+        int qtyRowY(){return detail().y1()-detailPad()-62;}
+        int qtyH(){return 16;} int qtyPeer(){return 25;} int qtyGap(){return Math.max(2,gap);}
+        int qtyInputW(){return detailInnerW()-4*(qtyPeer()+qtyGap());}
+        int qtyX(int ordinal){
+            int x=detailInnerX();
+            return switch(ordinal){case 0 -> x;case 1->x+qtyPeer()+qtyGap();
+                case 2->x+2*(qtyPeer()+qtyGap());
+                case 3->x+2*(qtyPeer()+qtyGap())+qtyInputW()+qtyGap();
+                case 4->x+3*(qtyPeer()+qtyGap())+qtyInputW()+qtyGap();
+                default->throw new IllegalArgumentException();};
+        }
+        int sliderY(){return qtyRowY()+19;} int sliderH(){return 15;}
+        int confirmY(){return detail().y1()-detailPad()-18;}
+        int detailContentY(){return detailTabY()+20;}
+        int limitY(){return qtyRowY()-24;}
+        static Store create(int vw,int vh,int padding,int gap,int section){
+            boolean compact=(long)vw*10<(long)vh*12;
+            int w=compact?COMPACT_WIDTH:WIDE_WIDTH,h=compact?COMPACT_HEIGHT:WIDE_HEIGHT;
+            return new Store((vw-w)/2,(vh-h)/2,w,h,Math.max(4,Math.min(10,padding)),
+                    Math.max(2,Math.min(6,gap)),Math.max(3,Math.min(8,section)),compact);
+        }
+    }
+    static boolean contains(Clip r,double mx,double my){return mx>=r.x0&&mx<r.x1&&my>=r.y0&&my<r.y1;}
+
+    static int boundedUnits(long value,int maximum){return maximum<=0?0:(int)Math.max(1L,Math.min(value,maximum));}
+    static double sliderFraction(int value,int maximum){return maximum<=1?0:(boundedUnits(value,maximum)-1.0)/(maximum-1.0);}
+    static int sliderUnits(double fraction,int maximum){
+        if(maximum<=0)return 0;
+        if(maximum==1)return 1;
+        if(!Double.isFinite(fraction))return 1;
+        return boundedUnits(1L+Math.round(Math.max(0.0,Math.min(1.0,fraction))*(maximum-1.0)),maximum);
     }
 }

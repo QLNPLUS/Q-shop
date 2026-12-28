@@ -20,10 +20,14 @@ import java.util.function.Consumer;
 public class ShopInfoDialog extends QShopScreen {
 
     private static final int GUI_W = 250;
+    private int formWidth(){return ShopSurface.active()?312:GUI_W;}
     private static final int GUI_H = 200;
+    private int formHeight(){return ShopSurface.active()?170:GUI_H;}
     private static final int LABEL_X = 12;
     private static final int CONTROL_X = 72;
+    private int controlX(){return ShopSurface.active()?104:CONTROL_X;}
     private static final int ITEM_ACTION_X = 94;
+    private int itemActionX(){return ShopSurface.active()?126:ITEM_ACTION_X;}
 
     private final OpenShopPacket data;
     /** 原始显示名（可能是 lang: 键或空）；编辑框显示本地化文本，未改动时存回原值 */
@@ -51,48 +55,48 @@ public class ShopInfoDialog extends QShopScreen {
 
     @Override
     protected int qshopContentWidth() {
-        return GUI_W;
+        return formWidth();
     }
 
     @Override
     protected int qshopContentHeight() {
-        return GUI_H;
+        return formHeight();
     }
 
     @Override
     protected void init() {
         ShopLayoutDebug.beginScreen(ShopLayoutDebug.DebugScreen.SHOP_INFO);
-        this.left = (this.width - GUI_W) / 2;
-        this.top = (this.height - GUI_H) / 2;
+        this.left = (this.width - formWidth()) / 2;
+        this.top = (this.height - formHeight()) / 2;
 
-        nameBox = new QEditBox(this.font, left + CONTROL_X + 2, top + 28, 164, 14, Component.literal("")).allowSectionSign();
+        nameBox = new QEditBox(this.font, left + controlX() + 2, top+(ShopSurface.active()?38:28), (ShopSurface.active()?formWidth()-controlX()-16:164),14,Component.literal("")).allowSectionSign();
         nameBox.setMaxLength(64);
         nameBox.setBordered(false);
         nameBox.setValue(nameStr);
         nameBox.setResponder(s -> nameStr = s == null ? "" : s);
         addRenderableWidget(nameBox);
 
-        addRenderableWidget(new QButton(left + ITEM_ACTION_X, top + 48, 46, 14,
+        addRenderableWidget(new QButton(left + itemActionX(), top+(ShopSurface.active()?61:48), 46, 14,
                 Component.translatable("qshop.gui.select"), b -> openPicker(s -> icon = s)));
-        iconEditButton = addRenderableWidget(new QButton(left + ITEM_ACTION_X + 50, top + 48, 46, 14,
+        iconEditButton = addRenderableWidget(new QButton(left + itemActionX() + 50, top+(ShopSurface.active()?61:48), 46, 14,
                 Component.translatable("qshop.gui.edit_item"), b -> openNbtEditor()));
         iconEditButton.active = !icon.isEmpty();
-        addRenderableWidget(new QButton(left + ITEM_ACTION_X + 100, top + 48, 44, 14,
+        addRenderableWidget(new QButton(left + itemActionX() + 100, top+(ShopSurface.active()?61:48), ShopSurface.active()?46:44,14,
                 Component.translatable("qshop.gui.clear"), b -> {
                     icon = ItemStack.EMPTY;
                     iconEditButton.active = false;
                 }));
 
-        currencyBox = new QEditBox(this.font, left + CONTROL_X + 2, top + 72, 164, 14, Component.literal(""));
+        currencyBox = new QEditBox(this.font, left + controlX() + 2, top+(ShopSurface.active()?84:72), (ShopSurface.active()?formWidth()-controlX()-16:164),14,Component.literal(""));
         currencyBox.setMaxLength(32);
         currencyBox.setBordered(false);
         currencyBox.setValue(currencyStr);
         currencyBox.setResponder(s -> currencyStr = s == null ? "" : s);
         addRenderableWidget(currencyBox);
 
-        addRenderableWidget(new QButton(left + 30, top + 106, 90, 16,
+        addRenderableWidget(new QButton(left+(ShopSurface.active()?12:30), top+(ShopSurface.active()?formHeight()-26:106),ShopSurface.active()?(formWidth()-30)/2:90,16,
                 Component.translatable("qshop.gui.save"), b -> save()));
-        addRenderableWidget(new QButton(left + 130, top + 106, 90, 16,
+        addRenderableWidget(new QButton(left+(ShopSurface.active()?18+(formWidth()-30)/2:130), top+(ShopSurface.active()?formHeight()-26:106),ShopSurface.active()?(formWidth()-30)/2:90,16,
                 Component.translatable("qshop.gui.cancel"), b -> back()));
     }
 
@@ -155,20 +159,25 @@ public class ShopInfoDialog extends QShopScreen {
 
     @Override
     protected void renderContent(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        ShopTextures.panelTab(g, left, top);
+        if(!ShopSurface.active())ShopTextures.panelTab(g,left,top);
+        else {
+            ShopSurface.surface(g,"panel",left,top,formWidth(),formHeight(),0);
+            ShopSurface.surface(g,"divider_h",left+12,top+26,formWidth()-24,1,0);
+            ShopSurface.surface(g,"divider_h",left+12,top+formHeight()-32,formWidth()-24,1,0);
+        }
 
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.edit_shop"), left + LABEL_X, top + 8, 0xFFFFFF,left+GUI_W-6,"heading");
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.shop_name"), left + LABEL_X, top + 29, 0xFFFFFF,left+GUI_W-6,"body");
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_icon"), left + LABEL_X, top + 51, 0xFFFFFF,left+GUI_W-6,"body");
-        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.shop_currency"), left + LABEL_X, top + 73, 0xFFFFFF,left+GUI_W-6,"body");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.edit_shop"), left + LABEL_X, top + 8, 0xFFFFFF,left+formWidth()-6,"heading");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.shop_name"), left + LABEL_X, top+(ShopSurface.active()?39:29), 0xFFFFFF,left+formWidth()-6,"body");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.tab_icon"), left + LABEL_X, top+(ShopSurface.active()?64:51), 0xFFFFFF,left+formWidth()-6,"body");
+        ShopSurface.form(this,g,this.font,Component.translatable("qshop.gui.shop_currency"), left + LABEL_X, top+(ShopSurface.active()?85:73), 0xFFFFFF,left+formWidth()-6,"body");
 
         // 图标(不画 slot 背景)
         if (!icon.isEmpty()) {
-            g.renderItem(icon, left + CONTROL_X + 2, top + 48);
+            g.renderItem(icon,left+controlX()+2,top+(ShopSurface.active()?61:48));
         }
 
-        ShopTextures.input(g, left + CONTROL_X, top + 27, 168, 12, nameBox.isFocused());
-        ShopTextures.input(g, left + CONTROL_X, top + 71, 168, 12, currencyBox.isFocused());
+        ShopTextures.input(g, left + controlX(), top+(ShopSurface.active()?37:27), (ShopSurface.active()?formWidth()-controlX()-12:168),12,nameBox.isFocused());
+        ShopTextures.input(g, left + controlX(), top+(ShopSurface.active()?83:71), (ShopSurface.active()?formWidth()-controlX()-12:168),12,currencyBox.isFocused());
 
         // 可用货币提示
         if (!data.currencies.isEmpty()) {
@@ -176,13 +185,13 @@ public class ShopInfoDialog extends QShopScreen {
                     .map(c -> c.id)
                     .collect(java.util.stream.Collectors.joining(", "));
             ShopSurface.form(this,g,this.font,Component.literal(Component.translatable("qshop.gui.available").getString() + ": " + hint),
-                    left + LABEL_X, top + 89, 0xFFFFFF,left+GUI_W-6,"description");
+                    left + LABEL_X, top+(ShopSurface.active()?105:89), 0xFFFFFF,left+formWidth()-6,"description");
         }
 
         ShopTextures.renderWidgets(this, g, mouseX, mouseY, partialTick);
 
-        if (!icon.isEmpty() && mouseX >= left + CONTROL_X && mouseX < left + CONTROL_X + 20
-                && mouseY >= top + 48 && mouseY < top + 68) {
+        if (!icon.isEmpty() && mouseX >= left + controlX() && mouseX < left + controlX() + 20
+                && mouseY>=top+(ShopSurface.active()?61:48)&&mouseY<top+(ShopSurface.active()?81:68)) {
             renderQShopTooltip(g, icon);
         }
     }
