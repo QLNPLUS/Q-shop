@@ -23,7 +23,7 @@ final class SightplanePresentation {
     private static final MethodHandles.Lookup LOOKUP=MethodHandles.publicLookup();
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
-        fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow;
+        fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow;
     private final Object theme,field,vertical,horizontal,pack,paneStyle,headStyle;
     private Object font,sceneGlass,heading;
     private final Map<String,Object> glyphs=new HashMap<>();
@@ -56,6 +56,8 @@ final class SightplanePresentation {
         scaleCtor=ctor("UiScale",double.class);
         headMeasure=method("UiSectionHeaderPainter","measure",r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"));
         headPaint=method("UiSectionHeaderPainter","paint",g,type("UiSectionHeader$Plan"),t);
+        headMeasureBelow=method("UiSectionHeaderPainter","measureBelow",r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"));
+        headPaintBelow=method("UiSectionHeaderPainter","paintBelow",g,type("UiSectionHeader$BelowPlan"),t);
         headClose=method("UiSectionHeaderPainter","close");
         headStyle=type("UiSectionHeader$Style").getMethod("section").invoke(null);
         rect=ctor("UiGeometry$Rect",i,i,i,i);
@@ -122,6 +124,13 @@ final class SightplanePresentation {
         if(heading==null)heading=headCtor.invoke();
         Optional<?> plan=(Optional<?>)headMeasure.invoke(heading,rect.invoke(x,y,w,h),rects(controls),label,scaleCtor.invoke(effective),headStyle);
         return plan.isPresent()&&(boolean)headPaint.invoke(heading,g,plan.get(),theme);
+    }
+    boolean panelHeader(GuiGraphics g,Component label,int x,int y,int w,int h,double localScale,int[] controls) throws Throwable {
+        double effective=Minecraft.getInstance().getWindow().getGuiScale()*localScale;
+        if(w<1||h<1||!Double.isFinite(effective)||effective<1||controls.length%4!=0)return false;
+        if(heading==null)heading=headCtor.invoke();
+        Optional<?> plan=(Optional<?>)headMeasureBelow.invoke(heading,rect.invoke(x,y,w,h),rects(controls),label,scaleCtor.invoke(effective),headStyle);
+        return plan.isPresent()&&(boolean)headPaintBelow.invoke(heading,g,plan.get(),theme);
     }
     int metric(String role,int fallback){return metric(role,fallback,1);}
     int metric(String role,int fallback,double localScale){Integer px=pixels.get(role);return px==null?fallback:ShopUi.space(px,localScale,1);}

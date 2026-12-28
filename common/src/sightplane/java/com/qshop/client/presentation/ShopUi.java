@@ -92,6 +92,11 @@ public final class ShopUi {
         if(!enabled())return null;
         try{return driver.inputField(font,x,y,w,h,label,capGui);}catch(Throwable e){failed(e);return null;}
     }
+    /** Formal below-rule title, input is the one-time resolved content band. */
+    public static boolean panelHeader(GuiGraphics g,Component label,int x,int y,int w,int h,double localScale,int[] trailingRectTuples){
+        if(!enabled()||trailingRectTuples==null)return false;
+        try{return driver.panelHeader(g,label,x,y,w,h,localScale,trailingRectTuples);}catch(Throwable e){failed(e);return false;}
+    }
     public static void closeScreen(){
         if(driver!=null)try{driver.closeScreen();}catch(Throwable e){failed(e);}
     }
