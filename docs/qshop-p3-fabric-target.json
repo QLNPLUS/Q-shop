@@ -45,7 +45,7 @@
   },
   "optionalQuestAndScriptProviders": {
     "kubejsPlugin": "com.qshop.kubejs.QShopKubeJSPlugin",
-    "suggests": { "ftbquests": "*", "kubejs": "*" },
+    "suggests": { "ftbquests": "*", "kubejs": "*", "cobbledollars": "1.5.2+1.20.1" },
     "ftbClasses": ["QShopFtb", "QShopMoneyTask", "QShopMoneyReward"]
   },
   "automatedTests": [

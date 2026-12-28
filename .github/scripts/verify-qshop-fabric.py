@@ -34,7 +34,7 @@ FORBIDDEN_OLD_METADATA = frozenset(("META-INF/mods.toml", "META-INF/neoforge.mod
 PLUGIN_FILE = "kubejs.plugins.txt"
 FABRIC_COMPAT = {
     "kubejsPlugin": "com.qshop.kubejs.QShopKubeJSPlugin",
-    "suggests": {"ftbquests": "*", "kubejs": "*"},
+    "suggests": {"ftbquests": "*", "kubejs": "*", "cobbledollars": "1.5.2+1.20.1"},
     "ftbClasses": ["QShopFtb", "QShopMoneyTask", "QShopMoneyReward"],
 }
 FOREIGN_PACKAGE_PREFIXES = ("net/minecraft/", "net/fabricmc/", "net/minecraftforge/", "net/neoforged/")
