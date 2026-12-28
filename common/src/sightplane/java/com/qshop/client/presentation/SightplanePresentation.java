@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Optional;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.EditBox;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -21,7 +23,7 @@ final class SightplanePresentation {
     private static final MethodHandles.Lookup LOOKUP=MethodHandles.publicLookup();
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
-        fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor;
+        fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor;
     private final Object theme,field,vertical,horizontal,pack,paneStyle,headStyle;
     private Object font,sceneGlass,heading;
     private final Map<String,Object> glyphs=new HashMap<>();
@@ -49,6 +51,7 @@ final class SightplanePresentation {
         paneStyle=constant("UiPanelBackdrop$Style","DEFAULT");
         tooltip=method("UiTooltip","draw",g,Font.class,List.class,i,i,i,i);
         headCtor=ctor("UiSectionHeaderPainter");
+        textFieldCtor=ctor("UiTextField",Font.class,r,Component.class,Supplier.class,i);
         scaleCtor=ctor("UiScale",double.class);
         headMeasure=method("UiSectionHeaderPainter","measure",r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"));
         headPaint=method("UiSectionHeaderPainter","paint",g,type("UiSectionHeader$Plan"),t);
@@ -104,6 +107,10 @@ final class SightplanePresentation {
         if(sceneGlass==null)sceneGlass=paneCtor.invoke();
         paneDraw.invoke(sceneGlass,g,shapes,width,height,paneStyle);
         return true;
+    }
+    EditBox inputField(Font font,int x,int y,int w,int h,Component label,int capGui) throws Throwable {
+        if(w<10||h<10||capGui<1)return null;
+        return (EditBox)textFieldCtor.invoke(font,rect.invoke(x,y,w,h),label,(Supplier<Object>)()->theme,capGui);
     }
     boolean tooltip(GuiGraphics g,Font font,List<Component> values,int mx,int my,int w,int h) throws Throwable {
         return (boolean)tooltip.invoke(g,font,values,mx,my,w,h);

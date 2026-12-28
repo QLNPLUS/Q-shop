@@ -86,6 +86,11 @@ public final class ShopUi {
         if(!enabled())return false;
         try{return driver.text(g,label,x,y,w,h,role,centered,argb,localScale);}catch(Throwable e){failed(e);return false;}
     }
+    /** Construct the library's real native EditBox; all caller responders/focus semantics stay native. */
+    public static net.minecraft.client.gui.components.EditBox inputField(net.minecraft.client.gui.Font font,int x,int y,int w,int h,Component label,int capGui){
+        if(!enabled())return null;
+        try{return driver.inputField(font,x,y,w,h,label,capGui);}catch(Throwable e){failed(e);return null;}
+    }
     public static void closeScreen(){
         if(driver!=null)try{driver.closeScreen();}catch(Throwable e){failed(e);}
     }
