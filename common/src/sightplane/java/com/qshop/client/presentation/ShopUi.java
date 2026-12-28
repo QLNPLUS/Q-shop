@@ -187,6 +187,10 @@ public final class ShopUi {
         if(!enabled())return null;
         try{return driver.inspectorLines(receipt,rowY);}catch(Throwable e){failed(e);return null;}
     }
+    public static int[] fillPeers(int x,int y,int w,int h,int count,int gap,int minimum){
+        if(!enabled())return null;
+        try{return driver.fillPeers(x,y,w,h,count,gap,minimum);}catch(Throwable e){failed(e);return null;}
+    }
     public static int[] anchoredRow(int x,int y,int w,int h,int gap,int[] min,int[] preferred,int[] max,int[] flags,int[] heights){
         if(!enabled())return null;
         try{return driver.anchoredRow(x,y,w,h,gap,min,preferred,max,flags,heights);}catch(Throwable e){failed(e);return null;}
