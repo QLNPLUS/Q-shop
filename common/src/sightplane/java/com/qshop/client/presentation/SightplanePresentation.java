@@ -16,7 +16,7 @@ final class SightplanePresentation {
     private static final MethodHandles.Lookup LOOKUP=MethodHandles.publicLookup();
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
-        fontCtor,measure,write,description,close;
+        fontCtor,measure,write,description,close,workspace;
     private final Object theme,field,vertical,horizontal,pack;
     private Object font;
     private final Map<String,Object> glyphs=new HashMap<>();
@@ -36,6 +36,7 @@ final class SightplanePresentation {
         Class<?> r=type("UiGeometry$Rect"),t=type("HoloTheme"),ax=type("UiScrollModel$Axis"),g=GuiGraphics.class,i=int.class,b=boolean.class;
         // Compatibility boundary: surface1 form layout and physically aligned dividers.
         method("UiFormRow","resolve",type("UiScale"),i,i);
+        workspace=method("UiContainerWorkspace","fit",i,i,i,i,i,i,i,i,i,i,i,i);
         rect=ctor("UiGeometry$Rect",i,i,i,i);
         theme=type("HoloTheme").getMethod("defaults").invoke(null);
         button=method("UiButton","buttonFace",g,r,t,b,b,b,b);
@@ -52,6 +53,8 @@ final class SightplanePresentation {
         pack=constant("IconPack","CARBON"); Class<?> shapes=type("UiGlyph$Shape");
         glyph=method("UiGlyph","draw",g,type("IconPack"),shapes,r,i);
         for(Object s:shapes.getEnumConstants())glyphs.put(((Enum<?>)s).name().toLowerCase(Locale.ROOT),s);
+        for(String required:new String[]{"trade_receive","trade_pay","trade_exchange","command","trash"})
+            if(!glyphs.containsKey(required))throw new NoSuchFieldException(required);
         fontCtor=ctor("UiTypography"); close=method("UiTypography","close");
         measure=method("UiTypography","measure",Component.class,i,i);
         write=method("UiTypography","draw",g,Component.class,i,i,i,i,i);
@@ -64,6 +67,9 @@ final class SightplanePresentation {
             pixels.put(kv[0],(Integer)spacing.getClass().getMethod(kv[1]).invoke(spacing));
         for(String[] kv:new String[][]{{"heading","HEADING_CAP_PX"},{"body","BODY_CAP_PX"},{"description","DESCRIPTION_CAP_PX"},
             {"lineHeight","DESCRIPTION_LINE_HEIGHT_PX"},{"hairline","HAIRLINE_PX"}})pixels.put(kv[0],token(kv[1]));
+    }
+    int[] workspace(int width,int height,int groups,int columns,int rows,int pitch,int titleH,int captionH,int pad,int gutter,int gap,int outer) throws Throwable {
+        return (int[])workspace.invoke(width,height,groups,columns,rows,pitch,titleH,captionH,pad,gutter,gap,outer);
     }
     int metric(String role,int fallback){Integer px=pixels.get(role);return px==null?fallback:ShopUi.space(px,1,1);}
     int ink(String role,int fallback){return inks.getOrDefault(role,fallback);}

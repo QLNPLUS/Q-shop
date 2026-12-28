@@ -49,6 +49,15 @@ public final class ShopUi {
         double scale=net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale()*localScale;
         return Math.max(minimum,(int)Math.round(physicalPixels/Math.max(.25,scale)));
     }
+    /** Pure native workspace geometry from the verified optional library. See UiContainerWorkspace.fit.
+     * Returns null if the library is unavailable or the genuine slot geometry cannot fit.
+     * No Minecraft Slot or transaction is ever obtained here. */
+    public static int[] workspace(int width,int height,int groupCount,int groupCols,int groupRows,int pitch,
+                                  int titleH,int captionH,int pad,int gutter,int gap,int outer){
+        if(!enabled())return null;
+        try{return driver.workspace(width,height,groupCount,groupCols,groupRows,pitch,titleH,captionH,pad,gutter,gap,outer);}
+        catch(Throwable e){failed(e);return null;}
+    }
     public static void closeScreen(){
         if(driver!=null)try{driver.closeScreen();}catch(Throwable e){failed(e);}
     }
