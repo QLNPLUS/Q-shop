@@ -167,7 +167,7 @@ dependencies {
 }
 
 jar {
-    archiveFileName = "qshop-forge-1.20.1-${project.version}-sightplane-ui2-panel3.jar"
+    archiveFileName = "qshop-forge-1.20.1-${project.version}-sightplane-ui2-panel4.jar"
     manifest {
         attributes([
                 "Specification-Title"     : "qshop",

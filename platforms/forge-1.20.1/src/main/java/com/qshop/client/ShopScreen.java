@@ -2509,7 +2509,7 @@ public class ShopScreen extends QShopScreen {
         ItemStack icon=cellIcon(e);
         ShopEntryType type=e.effectiveType();
         Component typeLabel=Component.translatable("qshop.type."+type.name());
-        Component name=QText.name(e.displayName,null,icon.isEmpty()?typeLabel.getString():icon.getHoverName().getString());
+        Component name=ShopSurface.authoredName(e.displayName,icon.isEmpty()?typeLabel:icon.getHoverName());
         int itemKinds=e.payItems.size()+e.rewardItems.size();
         if(itemKinds>1)name=name.copy().append(" +"+(itemKinds-1));
         int ix=x+6,iy=center-8;
@@ -4436,11 +4436,11 @@ public class ShopScreen extends QShopScreen {
             drawExchangeSymbol(g, hdrX, hdrY);
             titleX = hdrX + 18;
         }
-        String fallbackTitle = !headIcon.isEmpty()
+        Component fallbackTitle = !headIcon.isEmpty()
                 && !(entryType == ShopEntryType.COMMAND && e.displayItem.isEmpty() && e.rewardItems.isEmpty())
-                ? headIcon.getHoverName().getString()
-                : typeLabel.getString();
-        Component titleC = QText.name(e.displayName, null, fallbackTitle);
+                ? headIcon.getHoverName()
+                : typeLabel;
+        Component titleC = ShopSurface.authoredName(e.displayName,fallbackTitle);
         int titleMaxW = Math.max(0, typeX - titleX - 4);
         if (!ShopSurface.plain(g,titleC,titleX,hdrY,titleMaxW,15,"heading",false,ShopSurface.ink("text",0xffffffff)))
             g.drawString(this.font, QText.clip(titleC, this.font, titleMaxW), titleX, hdrY + 3, 0xFFFFFF);
@@ -4560,7 +4560,9 @@ public class ShopScreen extends QShopScreen {
         if (pts.isEmpty()) {
             pts.add(curMult);
         }
-        if (pts.size() == 1) {
+        // A singleton is the actual current sample, never a manufactured earlier
+        // history observation. Keep the original fallback geometry untouched.
+        if (pts.size() == 1 && !ShopSurface.active()) {
             pts.add(pts.get(0));
         }
 
@@ -4601,20 +4603,23 @@ public class ShopScreen extends QShopScreen {
             for (int dx = plotBoxX + 1; dx < plotBoxX + plotBoxW-1; dx += 4) {
                 g.fill(dx, baseY, Math.min(plotBoxX + plotBoxW, dx + 2), baseY + 1, baseArgb);
             }
-            drawScaledString(g, Component.literal("100%"), plotBoxX + plotBoxW-17, Math.max(plotBoxY + 1, baseY - 6), 0.55f, baseRgb);
+            if(!ShopSurface.text(g,Component.literal("100%"),plotBoxX+1,Math.max(plotBoxY+1,baseY-10),plotBoxW-4,9,"body_right",false,baseRgb))
+                drawScaledString(g, Component.literal("100%"), plotBoxX + plotBoxW-17, Math.max(plotBoxY + 1, baseY - 6), 0.55f, baseRgb);
         }
 
         // Y 轴上下限刻度标签(浅灰色)
-        drawScaledString(g, Component.literal(CurrencyMath.formatNumber(yMax * 100.0D, 0) + "%"),
-                plotBoxX + 2, plotBoxY + 1, 0.55f, 0xCCCCCC);
-        drawScaledString(g, Component.literal(CurrencyMath.formatNumber(yMin * 100.0D, 0) + "%"),
-                plotBoxX + 2, plotBoxY + plotBoxH-6, 0.55f, 0xCCCCCC);
+        Component highAxis=Component.literal(CurrencyMath.formatNumber(yMax*100.0D,0)+"%");
+        Component lowAxis=Component.literal(CurrencyMath.formatNumber(yMin*100.0D,0)+"%");
+        if(!ShopSurface.text(g,highAxis,plotBoxX+2,plotBoxY+1,plotBoxW-4,9,"body",false,0xCCCCCC))
+            drawScaledString(g,highAxis,plotBoxX+2,plotBoxY+1,0.55f,0xCCCCCC);
+        if(!ShopSurface.text(g,lowAxis,plotBoxX+2,plotBoxY+plotBoxH-9,plotBoxW-4,9,"body",false,0xCCCCCC))
+            drawScaledString(g,lowAxis,plotBoxX+2,plotBoxY+plotBoxH-6,0.55f,0xCCCCCC);
 
         int n = pts.size();
         int[] sx = new int[n];
         int[] sy = new int[n];
         for (int i = 0; i < n; i++) {
-            sx[i] = plotX + (int) Math.round(i * (double) plotW / (double) Math.max(1, n - 1));
+            sx[i] = n == 1 ? plotX + plotW : plotX + (int) Math.round(i * (double) plotW / (double) Math.max(1, n - 1));
             double norm = (pts.get(i) - yMin) / Math.max(1e-6D, yMax - yMin);
             sy[i] = plotY + plotH - (int) Math.round(Mth.clamp((float) norm, 0f, 1f) * plotH);
         }
@@ -4980,7 +4985,7 @@ public class ShopScreen extends QShopScreen {
         if(ShopSurface.active()&&e.dynamicQuoteReady){
             List<Component> lines=new ArrayList<>();
             ItemStack icon=cellIcon(e);
-            lines.add(QText.name(e.displayName,null,icon.isEmpty()?Component.translatable("qshop.type."+e.effectiveType().name()).getString():icon.getHoverName().getString()));
+            lines.add(ShopSurface.authoredName(e.displayName,icon.isEmpty()?Component.translatable("qshop.type."+e.effectiveType().name()):icon.getHoverName()));
             if(e.description!=null&&!e.description.isBlank())lines.add(QText.name(e.description,null,e.description));
             for(boolean pay:new boolean[]{true,false}){
                 lines.add(Component.translatable(pay?"qshop.gui.pay_section":"qshop.gui.receive_section").append(":"));

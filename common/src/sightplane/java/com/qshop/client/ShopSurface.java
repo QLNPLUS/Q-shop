@@ -37,7 +37,8 @@ final class ShopSurface {
     private static boolean header(GuiGraphics g,Component label,int x,int y,int w,int h,int[] controls,boolean below){
         // The shared header painter owns its own native scissor; don't nest it
         // within an existing parent-owned raw scissor (e.g. scroll/modal cut).
-        if(!active()||!unstyled(label)||org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST))return false;
+        // Formal headers support authored styles via the shared below-style planner; inline compatibility retains its plain-only guard.
+        if(!active()||(!below&&!unstyled(label))||org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST))return false;
         var pose=g.pose();var m=pose.last().pose();
         double scale=m.m00(),tx=m.m30(),ty=m.m31();
         if(!(scale>0)||Math.abs(m.m11()-scale)>.001||Math.abs(m.m01())>.001||Math.abs(m.m10())>.001)return false;
@@ -63,6 +64,13 @@ final class ShopSurface {
         int l=(int)Math.round(x*scale+tx),t=(int)Math.round(y*scale+ty);
         int r=(int)Math.round((x+w)*scale+tx),b=(int)Math.round((y+h)*scale+ty);
         return new int[]{l,t,Math.max(0,r-l),Math.max(0,b-t)};
+    }
+    /** Keep actual ItemStack name components, including authored style,
+     * whenever an explicit trade name is absent. The stock route retains
+     * its original QLang/QText string fallback. */
+    static Component authoredName(String raw,Component fallback){
+        if(active()&&(raw==null||raw.isEmpty()))return fallback.copy();
+        return com.qshop.util.QText.name(raw,null,fallback.getString());
     }
     /** A native component with authored color/style spans stays native (currency names,
      * user shop titles, item metadata); a plain caption uses the common library font. */
