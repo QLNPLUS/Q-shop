@@ -1529,7 +1529,7 @@ public class ShopScreen extends QShopScreen {
      * full-width lower rule as the canonical library header. */
     private void paintWorkspaceHeading(GuiGraphics g,Component heading,ShopSurfaceLayout.Clip band,int titleH,int[] controls){
         int x=band.x0(),y=band.y0(),w=band.x1()-x,h=band.y1()-y;
-        if(ShopSurface.panelHeader(g,Component.literal(heading.getString()),x,y,w,h,controls))return;
+        if(ShopSurface.panelHeader(g,heading,x,y,w,h,controls))return;
         int right=band.x1();
         for(int i=0;i+3<controls.length;i+=4)right=Math.min(right,controls[i]-workspace().gap());
         int room=Math.max(1,right-x);
