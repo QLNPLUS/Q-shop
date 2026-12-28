@@ -115,33 +115,78 @@ public final class ShopSurfaceLayoutTest {
         }
     }
     private static void workspaceProperties(){
-        int cases=0;
+        int cases=0,zoomCases=0;
         for(int[] fs:new int[][]{{1920,1080},{1600,1000},{1280,960},{800,1200}})for(int scale=1;scale<=4;scale++){
-            var w=ShopSurfaceLayout.Store.create((fs[0]+scale-1)/scale,(fs[1]+scale-1)/scale,
-                    rounded(12,scale),rounded(6,scale),rounded(18,scale));
-            boolean compact=fs[0]<fs[1];
-            check(w.compact()==compact,"A wide/B stacked");
-            check(w.list().intersection(w.detail()).empty(),"detail/list are independent");
-            check(w.ledger().intersection(w.detail()).empty()&&w.ledger().intersection(w.list()).empty(),"fixed ledger outside panes");
-            check(w.gridY()+w.gridH()<=w.list().y1(),"whole-row list viewport");
-            check(w.gridX()+w.gridW()<=w.gridRailX(),"scroll rail does not cover rows");
-            for(int i=1;i<=3;i++)check(w.controlX(i-1)-w.controlX(i)-16==w.gap(),"header controls peer gap");
-            int[] widths={w.qtyPeer(),w.qtyPeer(),w.qtyInputW(),w.qtyPeer(),w.qtyPeer()};
-            for(int i=0;i<4;i++)check(w.qtyX(i)+widths[i]+w.qtyGap()==w.qtyX(i+1),"quantity row peer gap");
-            check(w.qtyInputW()>=32&&w.qtyX(4)+w.qtyPeer()==w.detailInnerX()+w.detailInnerW(),"quantity full real input width");
-            check(w.qtyRowY()+w.qtyH()<=w.sliderY()&&w.sliderY()+w.sliderH()<w.confirmY(),"quantity/slider/confirm separate");
-            check(w.detailContentY()+16+25<w.limitY(),"side list at least one full row");
-            for(float scroll:new float[]{0f,.25f,30.75f,w.tabMax(24,true)}){
-                for(int i=0;i<24;i++){
-                    int x=Math.max(w.tabX(i,scroll),w.tabs().x0()),end=Math.min(w.tabX(i,scroll)+w.tabW(),w.tabs().x1());
-                    if(x<end){
-                        check(w.tabAt(x,w.tabsY()+2,scroll,24)==i,"rendered first visible tab hit");
-                        check(w.tabAt(end-1,w.tabsY()+2,scroll,24)==i,"rendered last visible tab hit");
+            int vw=(fs[0]+scale-1)/scale,vh=(fs[1]+scale-1)/scale;
+            double fit=Math.min((fs[0]/(double)scale-16)/ShopSurfaceLayout.baseWidth(vw,vh),
+                (fs[1]/(double)scale-16)/ShopSurfaceLayout.baseHeight(vw,vh));
+            for(double zoom:new double[]{fit*.6,fit*.81,fit}){
+                double actual=scale*zoom;
+                int pad=physical(16,actual),vp=physical(12,actual),peer=physical(6,actual),pane=physical(28,actual);
+                var w=ShopSurfaceLayout.Store.create(vw,vh,pad,vp,peer,physical(18,actual),pane,physical(20,actual),physical(1,actual),(int)Math.ceil((27.0+scale)/actual));
+                boolean compact=fs[0]<fs[1];
+                check(w.compact()==compact,"A wide/B stacked");
+                check(w.pad()==pad&&w.verticalPad()==vp&&w.gap()==peer&&w.gutter()==pane,"normal desktop target spacing, no compact fallback: "+java.util.Arrays.toString(fs)+" GUI"+scale+" zoom="+zoom+" requested "+pad+"/"+peer+"/"+pane+" actual "+w);
+                check(w.listFrame().intersection(w.detailFrame()).empty(),"detail/list are independent");
+                check(w.ledgerFrame().intersection(w.detailFrame()).empty()&&w.ledgerFrame().intersection(w.listFrame()).empty(),"fixed ledger outside panes");
+                for(var frame:new ShopSurfaceLayout.Clip[]{w.headerFrame(),w.listFrame(),w.detailFrame(),w.ledgerFrame()}){
+                    var inner=w.inside(frame);
+                    check(inner.x0()-frame.x0()==pad&&frame.x1()-inner.x1()==pad
+                            &&inner.y0()-frame.y0()==vp&&frame.y1()-inner.y1()==vp,"four equal physical padding targets");
+                }
+                check(w.listFrame().y0()-w.headerFrame().y1()==pane&&w.ledgerFrame().y0()-w.detailFrame().y1()==pane,"vertical pane gutters");
+                check((compact?w.detailFrame().y0()-w.listFrame().y1():w.detailFrame().x0()-w.listFrame().x1())==pane,"independent whole-pane gutter");
+                for(var band:new ShopSurfaceLayout.Clip[]{w.headerBand(),w.listHeader(),w.detailHeader()}){
+                    check((band.y1()-band.y0())*actual>=20+6+1,"real minimum below-title band");
+                    // Rule's X0/X1 share the full content width; the native
+                    // shared UiSectionHeader below plan paints exactly 1 pixel
+                    // at yBottomPx-1, independent of trailing controls.
+                    var physical=ShopSurfaceLayout.rasterize(band,vw,vh,zoom,scale);
+                    check(physical.y1()-physical.y0()>=27,"native physical title band");
+                    check(physical.x1()-physical.x0()>0,"full content width rule");
+                }
+                check(w.tabsY()-w.headerBand().y1()==peer&&w.columnsY()-w.listHeader().y1()==peer
+                    &&w.detailTabY()-w.detailHeader().y1()==peer,"title-to-content peer spacing");
+                check(w.headerBand().x0()==w.contentX()&&w.headerBand().x1()==w.contentRight()
+                    &&w.listHeader().x0()==w.list().x0()&&w.listHeader().x1()==w.list().x1()
+                    &&w.detailHeader().x0()==w.detail().x0()&&w.detailHeader().x1()==w.detail().x1(),"full lower line aligned to each content rect");
+                check(w.gridY()+w.gridH()<=w.list().y1(),"whole-row list viewport");
+                check(w.gridX()+w.gridW()+w.gap()<=w.gridRailX()&&w.gridRailX()+4==w.list().x1(),"scroll lane inside content not padding");
+                for(int i=1;i<=3;i++)check(w.controlX(i-1)-w.controlX(i)-16==w.gap(),"header controls peer gap");
+                check(w.controlY()+16<=w.headerBand().y1()-w.hairline()&&w.tabLeft().x1()+peer==w.tabs().x0()&&w.tabs().x1()+peer==w.tabRight().x0(),"control never intersects lower rule");
+                int[] widths={w.qtyPeer(),w.qtyStep(),w.qtyInputW(),w.qtyStep(),w.qtyPeer()};
+                for(int i=0;i<4;i++)check(w.qtyX(i)+widths[i]+w.qtyGap()==w.qtyX(i+1),"quantity row peer gap");
+                check(w.qtyInputW()>=44&&w.qtyX(4)+w.qtyPeer()==w.detailInnerX()+w.detailInnerW(),"quantity full real input width");
+                check(w.qtyRowY()+w.qtyH()+peer==w.sliderY()&&w.sliderY()+w.sliderH()+peer==w.confirmY(),"quantity/slider/confirm separate");
+                check(w.confirmY()+18==w.detail().y1(),"confirm bottom uses exact panel content inset");
+                var pay=w.assetSide(true);var get=w.assetSide(false);
+                check(pay.x0()==w.detail().x0()&&get.x1()==w.detail().x1()
+                    &&get.x0()-pay.x1()==w.assetGap()&&pay.y1()-pay.y0()>=25
+                    &&pay.y1()+peer==w.limitY(),"asset columns aligned with actual full content and independent scrolling");
+                var chart=w.chart();
+                check(chart.x0()==w.detail().x0()&&chart.x1()==w.detail().x1()&&chart.y0()==w.detailTabY()&&chart.y1()==w.detail().y1()
+                    &&w.chartPlotH()>45&&w.chartPlotY()+w.chartPlotH()+peer==w.chartStatsY()
+                    &&w.chartFooterY()+22==chart.y1(),"chart matches detail content and lower status row");
+                // Native rounding may quantize positions to whole GUI units;
+                // physical gap tolerance at most one actual logical pixel.
+                var lf=ShopSurfaceLayout.rasterize(w.listFrame(),vw,vh,zoom,scale);
+                var df=ShopSurfaceLayout.rasterize(w.detailFrame(),vw,vh,zoom,scale);
+                int physicalGutter=compact?df.y0()-lf.y1():df.x0()-lf.x1();
+                check(Math.abs(physicalGutter-28)<=Math.ceil(actual)+1,"physical gutter target");
+                for(float scroll:new float[]{0f,.25f,30.75f,w.tabMax(24,true)}){
+                    for(int i=0;i<24;i++){
+                        int x=Math.max(w.tabX(i,scroll),w.tabs().x0()),end=Math.min(w.tabX(i,scroll)+w.tabW(),w.tabs().x1());
+                        if(x<end){
+                            check(w.tabAt(x,w.tabsY()+2,scroll,24)==i,"rendered first visible tab hit");
+                            check(w.tabAt(end-1,w.tabsY()+2,scroll,24)==i,"rendered last visible tab hit");
+                        }
                     }
                 }
+                zoomCases++;
             }
             cases++;
         }
+        System.out.println("Formal panel content geometry: "+zoomCases+" native+local zoom cases");
         for(int cap:new int[]{0,1,2,3,99,10000,Integer.MAX_VALUE}){
             for(long quantity:new long[]{Long.MIN_VALUE,-1,0,1,2,20,10000,Integer.MAX_VALUE,Long.MAX_VALUE}){
                 int bounded=ShopSurfaceLayout.boundedUnits(quantity,cap);
@@ -155,13 +200,11 @@ public final class ShopSurfaceLayoutTest {
         for(int[] fs:new int[][]{{534,334},{320,240},{300,500},{427,320}}){
             var w=ShopSurfaceLayout.Store.create(fs[0],fs[1],4,2,6);
             double zoom=Math.min((fs[0]-16.0)/w.width(),(fs[1]-16.0)/w.height());
-            var list=w.list();var detail=w.detail();var ledger=w.ledger();
-            int[] nativeRects=ShopSurfaceLayout.screenRects(fs[0],fs[1],zoom,new int[]{
-                    w.x(),w.y(),w.width(),w.bodyY()-w.y()-Math.max(1,w.section()/2),
-                    w.x(),list.y0(),(w.compact()?w.right():list.x1())-w.x(),list.y1()-list.y0(),
-                    w.compact()?w.x():detail.x0(),detail.y0(),w.right()-(w.compact()?w.x():detail.x0()),detail.y1()-detail.y0(),
-                    w.x(),ledger.y0()-Math.max(1,w.pad()/2),w.width(),w.bottom()-ledger.y0()+Math.max(1,w.pad()/2)
-            });
+            int[] logical=new int[16];int idx=0;
+            for(var rect:new ShopSurfaceLayout.Clip[]{w.headerFrame(),w.listFrame(),w.detailFrame(),w.ledgerFrame()}){
+                logical[idx++]=rect.x0();logical[idx++]=rect.y0();logical[idx++]=rect.x1()-rect.x0();logical[idx++]=rect.y1()-rect.y0();
+            }
+            int[] nativeRects=ShopSurfaceLayout.screenRects(fs[0],fs[1],zoom,logical);
             check(nativeRects.length==16,"four actual backdrop rectangles");
             var rects=new java.util.ArrayList<ShopSurfaceLayout.Clip>();
             for(int i=0;i<nativeRects.length;i+=4){
@@ -173,5 +216,6 @@ public final class ShopSurfaceLayoutTest {
         }
         System.out.println("Workspace geometry: "+cases+" wide/compact GUI cases, real glass screen mapping, native quantity endpoints and integer round trips passed");
     }
+    private static int physical(int px,double scale){return Math.max(1,(int)Math.round(px/scale));}
     private static void check(boolean pass,String label){if(!pass)throw new AssertionError(label);}
 }

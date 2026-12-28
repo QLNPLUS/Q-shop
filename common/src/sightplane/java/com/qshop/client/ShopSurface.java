@@ -29,6 +29,12 @@ final class ShopSurface {
         return Double.isFinite(scale)&&scale>0?scale:1;
     }
     static boolean header(GuiGraphics g,Component label,int x,int y,int w,int h,int[] controls){
+        return header(g,label,x,y,w,h,controls,false);
+    }
+    static boolean panelHeader(GuiGraphics g,Component label,int x,int y,int w,int h,int[] controls){
+        return header(g,label,x,y,w,h,controls,true);
+    }
+    private static boolean header(GuiGraphics g,Component label,int x,int y,int w,int h,int[] controls,boolean below){
         // The shared header painter owns its own native scissor; don't nest it
         // within an existing parent-owned raw scissor (e.g. scroll/modal cut).
         if(!active()||!unstyled(label)||org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST))return false;
@@ -49,7 +55,8 @@ final class ShopSurface {
         try{
             pose.translate(-tx/scale,-ty/scale,0);
             pose.scale((float)(1/scale),(float)(1/scale),1);
-            return ShopUi.sectionHeader(g,label,header[0],header[1],header[2],header[3],1,trailing);
+            return below?ShopUi.panelHeader(g,label,header[0],header[1],header[2],header[3],1,trailing)
+                    :ShopUi.sectionHeader(g,label,header[0],header[1],header[2],header[3],1,trailing);
         }finally{g.flush();pose.popPose();}
     }
     private static int[] transformRect(int x,int y,int w,int h,double scale,double tx,double ty){
@@ -60,7 +67,7 @@ final class ShopSurface {
     /** A native component with authored color/style spans stays native (currency names,
      * user shop titles, item metadata); a plain caption uses the common library font. */
     static boolean plain(GuiGraphics g,Component label,int x,int y,int w,int h,String role,boolean center,int color) {
-        if (!active() || !unstyled(label)) return false;
+        if (!active()) return false;
         return text(g,label,x,y,w,h,role,center,color);
     }
     private static boolean unstyled(Component c) {

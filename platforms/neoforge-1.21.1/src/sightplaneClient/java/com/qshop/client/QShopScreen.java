@@ -42,6 +42,10 @@ public abstract class QShopScreen extends Screen {
     }
     protected final boolean qshopGlassPainted(){return screenGlassPainted;}
 
+    /** Consumers can resolve new geometry before drawing and before native input.
+     * The default keeps every original QShop screen unchanged. */
+    protected void resolveContentGeometry(double scale) {}
+
     private int[] actualGlassRects(double scale){
         return ShopSurfaceLayout.screenRects(width,height,scale,qshopGlassRects());
     }
@@ -61,6 +65,7 @@ public abstract class QShopScreen extends Screen {
         lastFrameNanos = now;
 
         double scale = QShopScreenInput.renderScale();
+        resolveContentGeometry(scale);
         screenGlassPainted=ShopSurface.active()&&ShopUi.panelGlass(graphics,width,height,actualGlassRects(scale));
         int logicalMouseX = QShopScreenInput.toLogicalCoordinate(mouseX, width);
         int logicalMouseY = QShopScreenInput.toLogicalCoordinate(mouseY, height);
@@ -145,6 +150,7 @@ public abstract class QShopScreen extends Screen {
 
     @Override
     public final boolean mouseClicked(double mouseX, double mouseY, int button) {
+        resolveContentGeometry(QShopScreenInput.renderScale());
         return mouseClickedContent(toLogicalCoordinate(mouseX, width),
                 toLogicalCoordinate(mouseY, height), button);
     }
@@ -157,6 +163,7 @@ public abstract class QShopScreen extends Screen {
     public final boolean mouseDragged(double mouseX, double mouseY, int button,
                                       double dragX, double dragY) {
         double scale = QShopScreenInput.renderScale();
+        resolveContentGeometry(scale);
         return mouseDraggedContent(toLogicalCoordinate(mouseX, width),
                 toLogicalCoordinate(mouseY, height), button, dragX / scale, dragY / scale);
     }
@@ -168,6 +175,7 @@ public abstract class QShopScreen extends Screen {
 
     @Override
     public final boolean mouseReleased(double mouseX, double mouseY, int button) {
+        resolveContentGeometry(QShopScreenInput.renderScale());
         return mouseReleasedContent(toLogicalCoordinate(mouseX, width),
                 toLogicalCoordinate(mouseY, height), button);
     }
@@ -179,8 +187,10 @@ public abstract class QShopScreen extends Screen {
     @Override
     public final boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
         if (QShopScreenInput.handleScaleWheel(deltaY, Screen.hasShiftDown())) {
+            resolveContentGeometry(QShopScreenInput.renderScale());
             return true;
         }
+        resolveContentGeometry(QShopScreenInput.renderScale());
         return mouseScrolledContent(toLogicalCoordinate(mouseX, width),
                 toLogicalCoordinate(mouseY, height), deltaX, deltaY);
     }
