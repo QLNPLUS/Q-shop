@@ -16,7 +16,7 @@ final class SightplanePresentation {
     private static final MethodHandles.Lookup LOOKUP=MethodHandles.publicLookup();
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
-        fontCtor,measure,write,description,close,workspace;
+        fontCtor,measure,write,description,close,workspace,slider;
     private final Object theme,field,vertical,horizontal,pack;
     private Object font;
     private final Map<String,Object> glyphs=new HashMap<>();
@@ -37,6 +37,7 @@ final class SightplanePresentation {
         // Compatibility boundary: surface1 form layout and physically aligned dividers.
         method("UiFormRow","resolve",type("UiScale"),i,i);
         workspace=method("UiContainerWorkspace","fit",i,i,i,i,i,i,i,i,i,i,i,i);
+        slider=method("UiNumberSlider","paintTrack",g,r,t,double.class,b,b,b,b,i);
         rect=ctor("UiGeometry$Rect",i,i,i,i);
         theme=type("HoloTheme").getMethod("defaults").invoke(null);
         button=method("UiButton","buttonFace",g,r,t,b,b,b,b);
@@ -70,6 +71,10 @@ final class SightplanePresentation {
     }
     int[] workspace(int width,int height,int groups,int columns,int rows,int pitch,int titleH,int captionH,int pad,int gutter,int gap,int outer) throws Throwable {
         return (int[])workspace.invoke(width,height,groups,columns,rows,pitch,titleH,captionH,pad,gutter,gap,outer);
+    }
+    boolean slider(GuiGraphics g,int x,int y,int w,int h,double fraction,boolean focused,boolean hot,boolean dragging,boolean active,int inset) throws Throwable {
+        slider.invoke(g,rect.invoke(x,y,w,h),theme,fraction,focused,hot,dragging,active,inset);
+        return true;
     }
     int metric(String role,int fallback){Integer px=pixels.get(role);return px==null?fallback:ShopUi.space(px,1,1);}
     int ink(String role,int fallback){return inks.getOrDefault(role,fallback);}

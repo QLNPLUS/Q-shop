@@ -58,6 +58,13 @@ public final class ShopUi {
         try{return driver.workspace(width,height,groupCount,groupCols,groupRows,pitch,titleH,captionH,pad,gutter,gap,outer);}
         catch(Throwable e){failed(e);return null;}
     }
+    /** Render the existing numeric slider according to actual widget geometry. */
+    public static boolean slider(GuiGraphics g,int x,int y,int w,int h,double fraction,boolean focused,
+                                 boolean hot,boolean dragging,boolean active,int inset){
+        if(!enabled())return false;
+        try{return driver.slider(g,x,y,w,h,fraction,focused,hot,dragging,active,inset);}
+        catch(Throwable e){failed(e);return false;}
+    }
     public static void closeScreen(){
         if(driver!=null)try{driver.closeScreen();}catch(Throwable e){failed(e);}
     }
