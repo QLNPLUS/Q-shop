@@ -422,7 +422,7 @@ public class ShopScreen extends QShopScreen {
         int groupWidth = TAB_BAR_W + paneGap() + width;
         int groupLeft = (this.width - groupWidth) / 2;
         // left stores the panel origin; include the tab bar in the centered group.
-        this.left = groupLeft + TAB_BAR_W + paneGap();
+        this.left = ShopSurface.active()?ShopSurfaceLayout.panelX(this.width,TAB_BAR_W,width,paneGap()):groupLeft + TAB_BAR_W + paneGap();
         this.top = (this.height - GUI_H) / 2;
         // 8x4:略缩小格子和行距，保留 200px 面板高度，并为滚动条留出右侧空间。
         cols = 8;
@@ -441,6 +441,8 @@ public class ShopScreen extends QShopScreen {
             stepY = 44;
         }
         */
+        if (ShopSurface.active())rows=ShopSurfaceLayout.rows(top,GUI_H,headerInset(),
+                ShopSurface.metric("peerGap",2),stepY,cellH+11);
         visible = cols * rows;
         rebuildGridLayout();
     }
@@ -552,6 +554,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int gridX() {
+        if (ShopSurface.active()) return panelX()+(panelWidth()-cols*stepX)/2;
         int base = gridMode == EntryGridLayout.Mode.SCROLLING
                 ? left + (wideLayout ? 8 : 11)
                 : panelX() + EntryGridLayout.centeredInset(panelWidth(), cols, stepX, cellW);
@@ -559,14 +562,19 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int gridY() {
+        // The optional search field lives within the same header; never move its hitbox
+        // underneath a newly drawn panel-local caption. Leave the full four-row grid below.
+        if (ShopSurface.active())return ShopSurfaceLayout.gridTop(panelY(),headerInset(),ShopSurface.metric("peerGap",2));
         return ShopLayoutDebug.y(ShopLayoutDebug.Widget.GRID, top + (wideLayout ? 37 : 40));
     }
 
     private int gridViewportHeight() {
+        if(ShopSurface.active())return Math.min(rows*stepY,panelY()+GUI_H-headerInset()-gridY());
         return wideLayout ? GUI_H - 37 : rows * stepY;
     }
 
     private int tabBarX() {
+        if(ShopSurface.active())return ShopSurfaceLayout.tabX(panelX(),TAB_BAR_W,paneGap());
         return ShopLayoutDebug.x(ShopLayoutDebug.Widget.TAB_BAR, left - TAB_BAR_W - paneGap());
     }
 
@@ -575,9 +583,13 @@ public class ShopScreen extends QShopScreen {
     }
 
     // A compact header owns one physical-inset budget. Reserve search-field/slot space below.
-    private int headerInset(){return Math.min(6,Math.max(2,ShopSurface.metric("contentPadding",4)));}
+    private int liveHeaderRight(){
+        return Math.min(Math.min(searchButtonX(),closeButtonX()),view.editingAllowed()?
+                (editMode?Math.min(editButtonX(),addButtonX()):editButtonX()):Integer.MAX_VALUE);
+    }
+    private int headerInset(){return ShopSurfaceLayout.headerInset(ShopSurface.metric("contentPadding",4));}
     private int headerControl(int ordinal,int legacyFromRight){
-        return left+panelWidth()-(ShopSurface.active()?headerInset()+16+ordinal*(16+ShopSurface.metric("peerGap",2)):legacyFromRight);
+        return ShopSurface.active()?ShopSurfaceLayout.headerX(panelX(),panelWidth(),headerInset(),ShopSurface.metric("peerGap",2),ordinal):left+panelWidth()-legacyFromRight;
     }
     private int layoutButtonX() {
         return ShopLayoutDebug.x(ShopLayoutDebug.Widget.LAYOUT_BUTTON, left + panelWidth() - 38);
@@ -593,18 +605,21 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int searchButtonY() {
-        return ShopLayoutDebug.y(ShopLayoutDebug.Widget.SEARCH_BUTTON, top + (ShopSurface.active()?headerInset():6));
+        return ShopLayoutDebug.y(ShopLayoutDebug.Widget.SEARCH_BUTTON, ShopSurface.active()?ShopSurfaceLayout.headerY(panelY(),headerInset()):top+6);
     }
 
     private int searchBoxX() {
+        if(ShopSurface.active())return panelX()+headerInset();
         return ShopLayoutDebug.x(ShopLayoutDebug.Widget.SEARCH_BOX, left + 8);
     }
 
     private int searchBoxY() {
+        if(ShopSurface.active())return panelY()+headerInset()+(16-SEARCH_BOX_H)/2;
         return ShopLayoutDebug.y(ShopLayoutDebug.Widget.SEARCH_BOX, top + 22);
     }
 
     private int searchBoxWidth() {
+        if(ShopSurface.active())return Math.max(1,liveHeaderRight()-ShopSurface.metric("peerGap",2)-searchBoxX());
         return panelWidth() - 70 - SEARCH_BOX_WIDTH_REDUCTION;
     }
 
@@ -613,7 +628,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int closeButtonY() {
-        return ShopLayoutDebug.y(ShopLayoutDebug.Widget.CLOSE_BUTTON, top + (ShopSurface.active()?headerInset():6));
+        return ShopLayoutDebug.y(ShopLayoutDebug.Widget.CLOSE_BUTTON, ShopSurface.active()?ShopSurfaceLayout.headerY(panelY(),headerInset()):top+6);
     }
 
     private int addButtonX() {
@@ -621,7 +636,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int addButtonY() {
-        return ShopLayoutDebug.y(ShopLayoutDebug.Widget.ADD_BUTTON, top + (ShopSurface.active()?headerInset():6));
+        return ShopLayoutDebug.y(ShopLayoutDebug.Widget.ADD_BUTTON, ShopSurface.active()?ShopSurfaceLayout.headerY(panelY(),headerInset()):top+6);
     }
 
     private int editButtonX() {
@@ -629,7 +644,7 @@ public class ShopScreen extends QShopScreen {
     }
 
     private int editButtonY() {
-        return ShopLayoutDebug.y(ShopLayoutDebug.Widget.EDIT_BUTTON, top + (ShopSurface.active()?headerInset():6));
+        return ShopLayoutDebug.y(ShopLayoutDebug.Widget.EDIT_BUTTON, ShopSurface.active()?ShopSurfaceLayout.headerY(panelY(),headerInset()):top+6);
     }
 
     private void layout() {
@@ -729,9 +744,9 @@ public class ShopScreen extends QShopScreen {
         // }
         ShopTextures.panelWide(g, panelX(), panelY());
 
-        if(ShopSurface.active()){
+        if(ShopSurface.active()&&!searchActive){
             int inset=headerInset(), x=panelX()+inset, y=panelY()+inset;
-            int right=Math.min(Math.min(searchButtonX(),closeButtonX()),view.editingAllowed()?(editMode?Math.min(editButtonX(),addButtonX()):editButtonX()):Integer.MAX_VALUE);
+            int right=liveHeaderRight();
             Component caption=title;
             if(activeTab>=0 && activeTab<visibleTabs.size()){
                 String name=visibleTabs.get(activeTab).name;
@@ -2767,7 +2782,7 @@ public class ShopScreen extends QShopScreen {
 
     private int tradePanelBaseX() {
         if (hasTradePriceChart()) {
-            return tradeChartBaseX() + CHART_W + chartGap();
+            return ShopSurface.active()?ShopSurfaceLayout.tradeX(tradeChartX(),CHART_W,chartGap()):tradeChartBaseX() + CHART_W + chartGap();
         }
         return left + (panelWidth() - tradePanelW()) / 2;
     }
@@ -3449,7 +3464,8 @@ public class ShopScreen extends QShopScreen {
         int deltaColor = Math.abs(deltaPct) < 0.05D ? flatRgb : (deltaPct > 0D ? upRgb : downRgb);
         int deltaW = this.font.width(deltaText);
         Component chartTitle = Component.translatable("qshop.gui.price_chart_title");
-        g.drawString(this.font, QText.clip(chartTitle, this.font, Math.max(20, hdrW - 4 - deltaW)),
+        if(!ShopSurface.text(g,chartTitle,hdrX,hdrY-2,Math.max(20,hdrW-4-deltaW),13,"heading",false,ShopSurface.ink("text",0xffffffff)))
+            g.drawString(this.font, QText.clip(chartTitle, this.font, Math.max(20, hdrW - 4 - deltaW)),
                 hdrX, hdrY, 0xFFFFFF);
         g.drawString(this.font, deltaText, hdrX + hdrW - deltaW, hdrY, deltaColor);
 
@@ -3685,7 +3701,8 @@ public class ShopScreen extends QShopScreen {
         int contentW = columns.contentWidth();
 
         if (pureCommandReward) {
-            g.drawString(this.font, QText.clip(label, this.font, columns.labelWidth()), x, y + 5, 0xCCCCCC);
+            if(!ShopSurface.text(g,label,x,y + 5-2,columns.labelWidth(),13,"body",false,ShopSurface.ink("description",0xffcccccc)))
+                g.drawString(this.font, QText.clip(label, this.font, columns.labelWidth()), x, y + 5, 0xCCCCCC);
             ItemStack cmdIcon = new ItemStack(net.minecraft.world.item.Items.COMMAND_BLOCK);
             g.renderItem(cmdIcon, contentX + 1, y + 1);
             if (units > 1) {
@@ -3708,7 +3725,8 @@ public class ShopScreen extends QShopScreen {
 
         boolean hasItems = !items.isEmpty();
         int labelY = hasItems ? y + 5 : y + 1;
-        g.drawString(this.font, QText.clip(label, this.font, columns.labelWidth()), x, labelY, 0xCCCCCC);
+        if(!ShopSurface.text(g,label,x,labelY-2,columns.labelWidth(),13,"body",false,ShopSurface.ink("description",0xffcccccc)))
+                g.drawString(this.font, QText.clip(label, this.font, columns.labelWidth()), x, labelY, 0xCCCCCC);
 
         if (hasItems) {
             int maxShow = Math.min(ShopPresentation.MAX_ITEMS, items.size());
