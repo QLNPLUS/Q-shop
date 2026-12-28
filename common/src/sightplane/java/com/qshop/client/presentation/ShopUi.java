@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
  * Never obtains a menu/stack/wallet and never handles a packet or a click. An absent,
  * incompatible or disabled renderer leaves the caller's existing screen untouched. */
 public final class ShopUi {
-    public static final int HOVER=1, SELECTED=2, DISABLED=4, FOCUSED=8, PRESSED=16, LOCKED=32;
+    public static final int HOVER=1, SELECTED=2, DISABLED=4, FOCUSED=8, PRESSED=16, LOCKED=32, ROW_ALTERNATE=64, CONFLICT=128;
     private static SightplanePresentation driver;
     private static boolean checked;
     private static String availability="absent";

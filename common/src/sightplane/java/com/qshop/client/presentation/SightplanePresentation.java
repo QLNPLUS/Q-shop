@@ -23,7 +23,7 @@ final class SightplanePresentation {
     private static final MethodHandles.Lookup LOOKUP=MethodHandles.publicLookup();
     private static final Runnable NO_EXTRA_BLUR=()->{};
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
-        fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor;
+        fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow;
     private final Object theme,field,vertical,horizontal,pack,paneStyle,headStyle;
     private Object font,sceneGlass,heading;
     private final Map<String,Object> glyphs=new HashMap<>();
@@ -52,6 +52,7 @@ final class SightplanePresentation {
         tooltip=method("UiTooltip","draw",g,Font.class,List.class,i,i,i,i);
         headCtor=ctor("UiSectionHeaderPainter");
         textFieldCtor=ctor("UiTextField",Font.class,r,Component.class,Supplier.class,i);
+        listRow=method("UiModalSurface","listRow",g,r,Component.class,i,b,b,b,type("UiScale"),type("UiTypography"),t);
         scaleCtor=ctor("UiScale",double.class);
         headMeasure=method("UiSectionHeaderPainter","measure",r,Collection.class,Component.class,type("UiScale"),type("UiSectionHeader$Style"));
         headPaint=method("UiSectionHeaderPainter","paint",g,type("UiSectionHeader$Plan"),t);
@@ -162,6 +163,11 @@ final class SightplanePresentation {
             case "modal" -> popup.invoke(g,r,theme);
             case "backdrop" -> backdrop.invoke(g,w,h,theme,NO_EXTRA_BLUR);
             case "button","tab" -> button.invoke(g,r,theme,active,hot,pressed||on,focus);
+            case "listRow" -> {
+                double actualScale=Math.max(1,scale*Math.abs(g.pose().last().pose().m00()));
+                listRow.invoke(g,r,Component.empty(),(flags&ShopUi.ROW_ALTERNATE)!=0?1:0,on,hot&&active,
+                    (flags&ShopUi.CONFLICT)!=0,scaleCtor.invoke(actualScale),typography(),theme);
+            }
             case "input" -> input.invoke(g,r,theme,focus,active);
             case "slot" -> {tile.invoke(g,r,theme); if(hot&&active)g.fill(x,y,x+w,y+h,ink("hover",0));if(on||focus)outline.invoke(g,r,ink("accent",-1));if(!active)frame.invoke(g,r,ink("muted",-1));}
             case "checkbox" -> {input.invoke(g,r,theme,hot||focus,active); if(on)text(g,Component.literal("✓"),x,y,w,h,"body",true,ink(active?"accent":"muted",-1));}
