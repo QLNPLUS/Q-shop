@@ -55,10 +55,11 @@ public final class Platform26Checks {
                     && files.contains(fabric ? "qshop.classtweaker" : "META-INF/accesstransformer.cfg"),
                     "Missing module, adapter or resource");
             String api = text(jar, "com/qshop/api/QShopAddonApi.class");
-            check(api.charAt(6) == 0 && api.charAt(7) == 69, "Expected Java 25 bytecode");
+            check(api.charAt(6) == 0 && api.charAt(7) == (game.startsWith("1.21.") ? 65 : 69), "Wrong Java bytecode level");
+            boolean oldInventory = Set.of("1.21.4","1.21.5","1.21.8").contains(game) && !fabric;
             check(api.contains(fabric ? "net/fabricmc/fabric/api/transfer/v1/storage/Storage"
-                            : "net/neoforged/neoforge/transfer/ResourceHandler")
-                    && !api.contains("neoforge/items/IItemHandler"), "Wrong inventory ABI");
+                            : oldInventory ? "net/neoforged/neoforge/items/IItemHandler" : "net/neoforged/neoforge/transfer/ResourceHandler")
+                    && api.contains("neoforge/items/IItemHandler") == oldInventory, "Wrong inventory ABI");
             System.out.println("QSHOP_PLATFORM_OK " + jarName + ": 7 shared suites + archive, "
                     + files.size() + " entries");
         }

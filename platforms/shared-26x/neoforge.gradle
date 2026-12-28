@@ -2,7 +2,8 @@ version = mod_version
 group = mod_group_id
 base { archivesName = "${mod_id}-neoforge-${minecraft_version}" }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+def javaLevel = minecraft_version.startsWith('1.21.') ? 21 : 25
+java.toolchain.languageVersion = JavaLanguageVersion.of(javaLevel)
 
 def qshopSharedResources = file('../../common/src/main/resources')
 
@@ -105,6 +106,6 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 25
+    options.release = javaLevel
 }
 apply from: '../shared-26x/sources.gradle'

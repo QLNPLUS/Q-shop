@@ -2,7 +2,9 @@
 
 QShop 是一个服务器商店模组，支持买卖、以物换物和币币兑换，可在游戏内编辑条目、配置货币与限购。动态价格按实际成交份数统计；[条目定价与随机市场说明](docs/entry-pricing-v2.md) · [联动市场开发说明](docs/linked-markets-v2.md)。
 
-当前开发目标 **QShop 2.3.2（未发布）** 覆盖六个平台，每个目标独立打包。客户端和服务器请使用同一目标、同一版本的 JAR。 · [English](README_EN.md)
+[QShop 2.4.1 与 Requester、Sell Box 的 12 组新增构建目标和验收说明](docs/qshop-suite-ports.md)
+
+下表保留 QShop 2.3.2 的六个平台记录，每个目标独立打包。客户端和服务器请使用同一目标、同一版本的 JAR。 · [English](README_EN.md)
 
 ## 功能清单
 

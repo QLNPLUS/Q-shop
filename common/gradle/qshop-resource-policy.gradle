@@ -1,8 +1,5 @@
 // P1: identical assets live in common, never in a platform resource overlay.
 def qshopOverlays = [
-    'neoforge-26.2': ['META-INF/neoforge.mods.toml', 'META-INF/accesstransformer.cfg'],
-    'neoforge-26.3': ['META-INF/neoforge.mods.toml', 'META-INF/accesstransformer.cfg'],
-    'neoforge-26.4': ['META-INF/neoforge.mods.toml', 'META-INF/accesstransformer.cfg'],
     'forge-1.20.1': [
         'META-INF/mods.toml', 'qshop-cobbledollars.mixins.json',
         'META-INF/services/dev.latvian.mods.kubejs.KubeJSPlugin'
@@ -12,13 +9,18 @@ def qshopOverlays = [
     'fabric-1.20.1': ['fabric.mod.json', 'qshop-cobbledollars.mixins.json'],
     'fabric-1.21.1': ['fabric.mod.json', 'qshop.accesswidener', 'qshop-cobbledollars.mixins.json']
 ]
+def nativeTargets = ['1.21.4', '1.21.5', '1.21.8', '1.21.10', '1.21.11', '26.2', '26.3', '26.4', '26.4.1']
+        .collect { 'neoforge-' + it }
+nativeTargets.each { target ->
+    qshopOverlays[target] = ['META-INF/neoforge.mods.toml', 'META-INF/accesstransformer.cfg']
+}
 def qshopExpectedOverlay = [
     'config/qshop/currencies.json',
     'config/qshop/shops/starter.json',
     'kubejs.plugins.txt',
     'pack.mcmeta'
 ] + (qshopOverlays[projectDir.name] ?: [])
-if (projectDir.name in ['fabric-1.21.1', 'neoforge-26.2', 'neoforge-26.3', 'neoforge-26.4']) {
+if (projectDir.name == 'fabric-1.21.1' || projectDir.name in nativeTargets) {
     qshopExpectedOverlay = qshopExpectedOverlay.findAll { it != 'kubejs.plugins.txt' }
 }
 if (!qshopOverlays.containsKey(projectDir.name)) {

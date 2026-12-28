@@ -13,17 +13,18 @@ def compileChecks = tasks.register('compileQshopCoreChecks', JavaCompile) {
     destinationDirectory.set(classesDir)
     options.encoding = 'UTF-8'
     options.release.set(17)
-    javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) })
+    javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(minecraft_version.startsWith("1.21.") ? 21 : 25) })
 }
-def archive = tasks.named('jar').flatMap { it.archiveFile }
+def archiveTask = projectDir.name.startsWith('fabric-1.21.') ? 'remapJar' : 'jar'
+def archive = tasks.named(archiveTask).flatMap { it.archiveFile }
 def checks = tasks.register('qshopPlatformChecks', JavaExec) {
     group = 'verification'
     description = 'Run the Java 17 core tests and verify the loader-specific QShop archive.'
-    dependsOn compileChecks, tasks.named('jar')
+    dependsOn compileChecks, tasks.named(archiveTask)
     inputs.file(archive)
     classpath = files(classesDir)
     mainClass = 'com.qshop.verification.Platform26Checks'
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(minecraft_version.startsWith("1.21.") ? 21 : 25) })
     enableAssertions = true
     args archive.get().asFile.absolutePath, projectDir.name.split('-')[0], minecraft_version, project.version
 }
@@ -31,7 +32,7 @@ tasks.named('check') { dependsOn checks }
 
 // Check actual compile inputs, after SDL and (26.4) render ABI generation.
 // A raw comparison on a newly added widget must not silently bypass the adapter.
-if (minecraft_version != '26.2') {
+if (minecraft_version.startsWith('26.') && minecraft_version != '26.2') {
     def effectiveSources = tasks.named('compileJava', JavaCompile)
     def nativeChecks = tasks.register('qshopNativeInputChecks') {
         group = 'verification'
