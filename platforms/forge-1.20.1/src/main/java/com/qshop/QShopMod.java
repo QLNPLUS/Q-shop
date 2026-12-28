@@ -33,6 +33,8 @@ public class QShopMod {
         SOUND_EVENTS.register(FMLJavaModLoadingContext.get().getModEventBus());
         QShopNetwork.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, QShopCommonConfig.SPEC, "qshop-common.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, com.qshop.config.ShopClientUiConfig.SPEC, "qshop-client.toml");
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) com.qshop.client.presentation.UiPlatform.register();
         // FTB Quests 可选集成:未安装时静默跳过(内部有 NoClassDefFoundError 保护)
         QShopFtb.register();
     }

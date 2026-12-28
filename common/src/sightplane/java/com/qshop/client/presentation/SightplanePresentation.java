@@ -1,0 +1,116 @@
+package com.qshop.client.presentation;
+
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+
+/** Public UI Lib surface consumer. Resolve optional types just once; never bundle
+ * its classes, require the host mod, or expose an optional type in our public ABI. */
+final class SightplanePresentation {
+    private static final String PKG="dev.sightplane.ui.";
+    private static final MethodHandles.Lookup LOOKUP=MethodHandles.publicLookup();
+    private static final Runnable NO_EXTRA_BLUR=()->{};
+    private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
+        fontCtor,measure,write,description,close;
+    private final Object theme,field,vertical,horizontal,pack;
+    private Object font;
+    private final Map<String,Object> glyphs=new HashMap<>();
+    private final Map<String,Integer> inks=new HashMap<>(), pixels=new HashMap<>();
+    private static Class<?> type(String name) throws ClassNotFoundException {
+        return Class.forName(PKG+name,false,SightplanePresentation.class.getClassLoader());
+    }
+    private static MethodHandle method(String cls,String name,Class<?>... args) throws ReflectiveOperationException {
+        return LOOKUP.unreflect(type(cls).getMethod(name,args));
+    }
+    private static Object constant(String cls,String name) throws ReflectiveOperationException {return type(cls).getField(name).get(null);}
+    private static int token(String key) throws ReflectiveOperationException {return type("UiTokens").getField(key).getInt(null);}
+    private static MethodHandle ctor(String cls,Class<?>...args) throws ReflectiveOperationException {
+        return LOOKUP.unreflectConstructor(type(cls).getConstructor(args));
+    }
+    SightplanePresentation() throws ReflectiveOperationException {
+        Class<?> r=type("UiGeometry$Rect"),t=type("HoloTheme"),ax=type("UiScrollModel$Axis"),g=GuiGraphics.class,i=int.class,b=boolean.class;
+        // Compatibility boundary: surface1 form layout and physically aligned dividers.
+        method("UiFormRow","resolve",type("UiScale"),i,i);
+        rect=ctor("UiGeometry$Rect",i,i,i,i);
+        theme=type("HoloTheme").getMethod("defaults").invoke(null);
+        button=method("UiButton","buttonFace",g,r,t,b,b,b,b);
+        input=method("UiButton","inputFace",g,r,t,b);
+        panel=method("UiPanel","draw",g,r,type("UiPanel$Surface"),t,type("SlotFrost"),b);
+        field=constant("UiPanel$Surface","FIELD"); popup=method("UiPopup","draw",g,r,t);
+        backdrop=method("HoloUi","backdrop",g,i,i,t,Runnable.class);
+        tile=method("HoloUi","tile",g,r,t); outline=method("HoloUi","selectionOutline",g,r,i);
+        frame=method("HoloUi","hairlineFrame",g,r,i);
+        divider=method("UiDivider","paint",g,r,ax,t,double.class,b,b,b);
+        horizontal=constant("UiScrollModel$Axis","HORIZONTAL"); vertical=constant("UiScrollModel$Axis","VERTICAL");
+        rail=method("UiScrollbar","paintRail",g,r,t,double.class,ax);
+        thumb=method("UiScrollbar","paintThumb",g,r,r,t,double.class,b,b,ax);
+        pack=constant("IconPack","CARBON"); Class<?> shapes=type("UiGlyph$Shape");
+        glyph=method("UiGlyph","draw",g,type("IconPack"),shapes,r,i);
+        for(Object s:shapes.getEnumConstants())glyphs.put(((Enum<?>)s).name().toLowerCase(Locale.ROOT),s);
+        fontCtor=ctor("UiTypography"); close=method("UiTypography","close");
+        measure=method("UiTypography","measure",Component.class,i,i);
+        write=method("UiTypography","draw",g,Component.class,i,i,i,i,i);
+        description=method("UiTypography","drawDescription",g,Component.class,i,i,i,i,i,i,i);
+        for(String[] kv:new String[][]{{"text","TEXT"},{"body","TEXT"},{"muted","MUTED_TEXT"},{"description","DESCRIPTION_TEXT"},
+            {"accent","ACCENT"},{"error","CONFLICT"},{"border","PANEL_BORDER"},{"divider","RULE"},{"hover","HOVER"}})inks.put(kv[0],token(kv[1]));
+        Object spacing=constant("UiSpacing","DEFAULT");
+        for(String[] kv:new String[][]{{"outerMargin","outerMarginPx"},{"peerGap","controlRowGapPx"},{"sectionGap","sectionGapPx"},
+            {"contentPadding","contentPaddingPx"},{"paneGap","panelGutterPx"}})
+            pixels.put(kv[0],(Integer)spacing.getClass().getMethod(kv[1]).invoke(spacing));
+        for(String[] kv:new String[][]{{"heading","HEADING_CAP_PX"},{"body","BODY_CAP_PX"},{"description","DESCRIPTION_CAP_PX"},
+            {"lineHeight","DESCRIPTION_LINE_HEIGHT_PX"},{"hairline","HAIRLINE_PX"}})pixels.put(kv[0],token(kv[1]));
+    }
+    int metric(String role,int fallback){Integer px=pixels.get(role);return px==null?fallback:ShopUi.space(px,1,1);}
+    int ink(String role,int fallback){return inks.getOrDefault(role,fallback);}
+    private Object typography() throws Throwable {if(font==null)font=fontCtor.invoke();return font;}
+    void closeScreen() throws Throwable {Object f=font;font=null;if(f!=null)close.invoke(f);}
+    boolean text(GuiGraphics g,Component label,int x,int y,int w,int h,String role,boolean center,int argb) throws Throwable {
+        if(w<1||h<1||label==null||label.getString().isBlank())return true;
+        boolean prose="description".equals(role);
+        int cap=Math.min(h,metric("heading".equals(role)?"heading":prose?"description":"body",8));
+        int color=(argb&0xff000000)==0?argb|0xff000000:argb;
+        if(prose){
+            int line=Math.max(cap,metric("lineHeight",cap+1));
+            int lines=Math.max(1,(h-cap)/line+1);
+            int used=(int)description.invoke(typography(),g,label,x,y+(lines==1?(h-cap)/2:0),cap,line,w,lines,color);
+        }else{
+            int wx=center?(int)measure.invoke(typography(),label,cap,w):0;
+            int used=(int)write.invoke(typography(),g,label,x+(center?(w-wx)/2:0),y+(h-cap)/2,cap,w,color);
+        }
+        return true;
+    }
+    boolean draw(GuiGraphics g,String role,int x,int y,int w,int h,int flags) throws Throwable {
+        if(w<=0||h<=0)return true;
+        Object r=rect.invoke(x,y,w,h);
+        boolean hot=(flags&ShopUi.HOVER)!=0,on=(flags&ShopUi.SELECTED)!=0,active=(flags&(ShopUi.DISABLED|ShopUi.LOCKED))==0,
+            focus=(flags&ShopUi.FOCUSED)!=0,pressed=(flags&ShopUi.PRESSED)!=0;
+        double scale=Minecraft.getInstance().getWindow().getGuiScale();
+        switch(role){
+            case "panel" -> panel.invoke(g,r,field,theme,null,false);
+            case "modal" -> popup.invoke(g,r,theme);
+            case "backdrop" -> backdrop.invoke(g,w,h,theme,NO_EXTRA_BLUR);
+            case "button","tab" -> button.invoke(g,r,theme,active,hot,pressed||on,focus);
+            case "input" -> input.invoke(g,r,theme,focus);
+            case "slot" -> {tile.invoke(g,r,theme); if(hot&&active)g.fill(x,y,x+w,y+h,ink("hover",0));if(on||focus)outline.invoke(g,r,ink("accent",-1));if(!active)frame.invoke(g,r,ink("muted",-1));}
+            case "checkbox" -> {input.invoke(g,r,theme,hot||focus); if(on)text(g,Component.literal("✓"),x,y,w,h,"body",true,ink("accent",-1));}
+            case "selection" -> outline.invoke(g,r,ink("accent",-1));
+            case "divider_h","divider_v" -> divider.invoke(g,r,role.equals("divider_h")?vertical:horizontal,theme,scale,false,false,false);
+            case "track","track_h" -> rail.invoke(g,r,theme,scale,role.endsWith("_h")?horizontal:vertical);
+            case "thumb","thumb_h" -> thumb.invoke(g,r,r,theme,scale,hot,pressed,role.endsWith("_h")?horizontal:vertical);
+            default -> {
+                if(!role.startsWith("icon:"))return false;
+                String id=role.substring(5).toLowerCase(Locale.ROOT);
+                Object shape=glyphs.get(id);
+                if(shape!=null){glyph.invoke(g,pack,shape,r,ink(!active?"muted":hot||on?"accent":"text",-1));}
+                else {String label=switch(id){case "close"->"×";case "add","plus"->"+";case "minus"->"−";default->null;};
+                    if(label==null)return false;
+                    return text(g,Component.literal(label),x,y,w,h,"body",true,ink(hot||on?"accent":"text",-1));}
+            }
+        }return true;
+    }
+}

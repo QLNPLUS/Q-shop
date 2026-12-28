@@ -1,4 +1,11 @@
 {
+  "qshop.ui.settings.title": "Shop appearance",
+  "qshop.ui.auto": "Automatic",
+  "qshop.ui.off": "Use original",
+  "qshop.ui.status.active": "Sightplane UI Library is active.",
+  "qshop.ui.status.off": "Using the original shop interface.",
+  "qshop.ui.status.absent": "No Sightplane UI Library. Using the original interface.",
+  "qshop.ui.status.incompatible": "Incompatible UI library. Using the original interface.",
   "qshop.gui.close_before_commands": "Close shop before running commands",
   "qshop.currency.cobbledollars_native": "CobbleDollars",
   "qshop.msg.cobbledollars_unavailable": "CobbleDollars is unavailable for this trade (requires an online account and exact whole amounts).",

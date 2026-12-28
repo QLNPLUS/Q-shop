@@ -167,7 +167,7 @@ dependencies {
 }
 
 jar {
-    archiveFileName = "qshop-forge-1.20.1-${project.version}.jar"
+    archiveFileName = "qshop-forge-1.20.1-${project.version}-sightplane-ui1.jar"
     manifest {
         attributes([
                 "Specification-Title"     : "qshop",
@@ -200,6 +200,7 @@ def qshopCommonDir = file('../../common')
 sourceSets.main.java {
     srcDir new File(qshopCommonDir, 'src/main/java')
     srcDir new File(qshopCommonDir, 'src/platformCompat/java')
+    srcDir new File(qshopCommonDir, 'src/sightplane/java')
 }
 
 def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',

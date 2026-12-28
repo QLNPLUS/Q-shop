@@ -1,4 +1,11 @@
 {
+  "qshop.ui.settings.title": "商店界面",
+  "qshop.ui.auto": "自动启用",
+  "qshop.ui.off": "使用原界面",
+  "qshop.ui.status.active": "正在使用 Sightplane UI Lib。",
+  "qshop.ui.status.off": "已关闭增强界面，使用原有商店界面。",
+  "qshop.ui.status.absent": "未安装 Sightplane UI Lib，使用原有商店界面。",
+  "qshop.ui.status.incompatible": "UI Lib 不兼容，已回退到原有商店界面。",
   "qshop.gui.close_before_commands": "关闭界面后运行指令",
   "qshop.currency.cobbledollars_native": "CobbleDollars",
   "qshop.msg.cobbledollars_unavailable": "这笔交易无法使用 CobbleDollars：需要在线账户，余额及金额须为允许范围内的整数。",

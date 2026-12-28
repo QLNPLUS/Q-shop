@@ -128,7 +128,7 @@ tasks.named('processResources').configure {
 }
 
 jar {
-    archiveFileName = "${mod_id}-neoforge-1.21.1-${mod_version}.jar"
+    archiveFileName = "${mod_id}-neoforge-1.21.1-${mod_version}-sightplane-ui1.jar"
     manifest {
         attributes([
                 'Specification-Title'     : mod_id,
@@ -162,6 +162,7 @@ def qshopCommonDir = file('../../common')
 sourceSets.main.java {
     srcDir new File(qshopCommonDir, 'src/main/java')
     srcDir new File(qshopCommonDir, 'src/platformCompat/java')
+    srcDir new File(qshopCommonDir, 'src/sightplane/java')
 }
 
 def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',

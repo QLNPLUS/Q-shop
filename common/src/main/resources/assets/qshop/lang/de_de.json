@@ -1,4 +1,11 @@
 {
+  "qshop.ui.settings.title": "Shop-Oberfläche",
+  "qshop.ui.auto": "Automatisch",
+  "qshop.ui.off": "Original nutzen",
+  "qshop.ui.status.active": "Sightplane UI Library ist aktiv.",
+  "qshop.ui.status.off": "Die ursprüngliche Oberfläche wird verwendet.",
+  "qshop.ui.status.absent": "Keine Sightplane UI Library. Originaloberfläche aktiv.",
+  "qshop.ui.status.incompatible": "Inkompatible UI Library. Originaloberfläche aktiv.",
   "qshop.gui.close_before_commands": "Laden vor der Befehlsausführung schließen",
   "qshop.requester.picker.shops": "Shop für den Requester wählen",
   "qshop.requester.picker.empty": "Keine verfügbaren Angebote",

@@ -48,3 +48,11 @@ mandatory=false
 versionRange="[2001.4,)"
 ordering="AFTER"
 side="BOTH"
+
+# Presentation only: a present but older API is handled by an in-game fallback.
+[[dependencies.qshop]]
+modId="sightplane_ui"
+mandatory=false
+versionRange="[0,)"
+ordering="AFTER"
+side="CLIENT"

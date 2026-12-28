@@ -51,3 +51,11 @@ type="optional"
 versionRange="[${ftb_quests_version},)"
 ordering="AFTER"
 side="BOTH"
+
+# Presentation only: a present but older API is handled by an in-game fallback.
+[[dependencies.qshop]]
+modId="sightplane_ui"
+type="optional"
+versionRange="[0,)"
+ordering="AFTER"
+side="CLIENT"
