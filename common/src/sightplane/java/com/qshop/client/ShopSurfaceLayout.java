@@ -54,12 +54,12 @@ final class ShopSurfaceLayout {
         /** Actual shared trailing receipts. V2 owners must commit all native
          * button geometry, not infer y/width from a title band afterward. */
         Store withHeaderButtons(int[] top,int[] history,boolean readonly){
-            if(top==null||top.length!=16||(!readonly&&(history==null||history.length!=4)))return null;
+            if(top==null||(top.length!=8&&top.length!=16)||(!readonly&&(history==null||history.length!=4)))return null;
             return new Store(a,top,history);
         }
         Clip headerButton(int ordinal){
-            if(headerButtons==null||ordinal<0||ordinal>3)throw new IllegalStateException("Missing committed formal button");
-            int at=4*(3-ordinal);return Clip.box(headerButtons[at],headerButtons[at+1],headerButtons[at+2],headerButtons[at+3]);
+            if(headerButtons==null||ordinal<0||ordinal>=headerButtons.length/4)throw new IllegalStateException("Missing committed formal button");
+            int at=headerButtons.length-4*(1+ordinal);return Clip.box(headerButtons[at],headerButtons[at+1],headerButtons[at+2],headerButtons[at+3]);
         }
         Clip historyButton(){
             if(historyButton==null)throw new IllegalStateException("Readonly inspector has no history action");

@@ -664,7 +664,7 @@ public class ShopScreen extends QShopScreen {
             committed=committed.withReadonlyAssets(plan);
         }
         if(committed!=null){
-            int[] sizes=new int[4];java.util.Arrays.fill(sizes,committed.controlH());
+            int[] sizes=new int[view.editingAllowed()?4:2];java.util.Arrays.fill(sizes,committed.controlH());
             int[] top=ShopUi.formalTrailing(ShopViewport.pack(committed.headerBand()),committed.titleHeight(),committed.gap(),sizes,sizes);
             boolean readonly=readonlyRequesterPicker();
             int historyWidth=readonly?0:Math.max(72,ShopUi.textWidth(Component.translatable("qshop.gui.price_chart_title"),"button",scale)+2*committed.gap());
