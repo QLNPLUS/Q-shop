@@ -129,6 +129,8 @@ final class SightplanePresentation {
     }
     boolean text(GuiGraphics g,Component label,int x,int y,int w,int h,String role,boolean center,int argb,double localScale) throws Throwable {
         if(w<1||h<1||label==null||label.getString().isBlank())return true;
+        boolean right=role.endsWith("_right");
+        if(right)role=role.substring(0,role.length()-6);
         boolean prose="description".equals(role);
         int cap=Math.min(h,metric("heading".equals(role)?"heading":prose?"description":"body",8,localScale));
         int color=(argb&0xff000000)==0?argb|0xff000000:argb;
@@ -137,8 +139,8 @@ final class SightplanePresentation {
             int lines=Math.max(1,(h-cap)/line+1);
             int used=(int)description.invoke(typography(),g,label,x,y+(lines==1?(h-cap)/2:0),cap,line,w,lines,color);
         }else{
-            int wx=center?(int)measure.invoke(typography(),label,cap,w):0;
-            int used=(int)write.invoke(typography(),g,label,x+(center?(w-wx)/2:0),y+(h-cap)/2,cap,w,color);
+            int wx=(center||right)?(int)measure.invoke(typography(),label,cap,w):0;
+            int used=(int)write.invoke(typography(),g,label,x+(right?Math.max(0,w-wx):center?(w-wx)/2:0),y+(h-cap)/2,cap,w,color);
         }
         return true;
     }
