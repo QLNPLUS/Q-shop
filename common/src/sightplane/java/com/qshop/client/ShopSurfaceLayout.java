@@ -42,10 +42,29 @@ final class ShopSurfaceLayout {
      * pane, scroll, row, tab or quantity geometry is invented here. */
     static final class Store{
         private final int[] a;
+        private final int[] headerButtons,historyButton;
         static Store fromReceipt(int[] receipt){
             return receipt==null||receipt.length!=32+35*4||(receipt[0]!=1&&receipt[0]!=2)?null:new Store(receipt);
         }
-        private Store(int[] receipt){a=receipt.clone();}
+        private Store(int[] receipt){this(receipt,null,null);}
+        private Store(int[] receipt,int[] headerButtons,int[] historyButton){
+            a=receipt.clone();this.headerButtons=headerButtons==null?null:headerButtons.clone();
+            this.historyButton=historyButton==null?null:historyButton.clone();
+        }
+        /** Actual shared trailing receipts. V2 owners must commit all native
+         * button geometry, not infer y/width from a title band afterward. */
+        Store withHeaderButtons(int[] top,int[] history,boolean readonly){
+            if(top==null||top.length!=16||(!readonly&&(history==null||history.length!=4)))return null;
+            return new Store(a,top,history);
+        }
+        Clip headerButton(int ordinal){
+            if(headerButtons==null||ordinal<0||ordinal>3)throw new IllegalStateException("Missing committed formal button");
+            int at=4*(3-ordinal);return Clip.box(headerButtons[at],headerButtons[at+1],headerButtons[at+2],headerButtons[at+3]);
+        }
+        Clip historyButton(){
+            if(historyButton==null)throw new IllegalStateException("Readonly inspector has no history action");
+            return Clip.box(historyButton[0],historyButton[1],historyButton[2],historyButton[3]);
+        }
         /** A read-only offer binding has the same inspector root, title,
          * columns and action footer. The shared panel planner supplies an
          * extended actual body after removing the quantity/slider/limit
@@ -60,11 +79,11 @@ final class ShopSurfaceLayout {
                 int at=32+slot*4;
                 b[at]=r.x0();b[at+1]=r.y0();b[at+2]=r.x1()-r.x0();b[at+3]=body.y1()-r.y0();
             }
-            return new Store(b);
+            return new Store(b,headerButtons,historyButton);
         }
         int[] receipt(){return a;}
-        @Override public boolean equals(Object other){return other instanceof Store s&&java.util.Arrays.equals(a,s.a);}
-        @Override public int hashCode(){return java.util.Arrays.hashCode(a);}
+        @Override public boolean equals(Object other){return other instanceof Store s&&java.util.Arrays.equals(a,s.a)&&java.util.Arrays.equals(headerButtons,s.headerButtons)&&java.util.Arrays.equals(historyButton,s.historyButton);}
+        @Override public int hashCode(){return 31*(31*java.util.Arrays.hashCode(a)+java.util.Arrays.hashCode(headerButtons))+java.util.Arrays.hashCode(historyButton);}
         private Clip r(int n){int k=32+n*4;return Clip.box(a[k],a[k+1],a[k+2],a[k+3]);}
         int x(){return r(0).x0();} int y(){return r(0).y0();}
         int right(){return r(0).x1();}int bottom(){return r(0).y1();}
@@ -77,9 +96,7 @@ final class ShopSurfaceLayout {
         Clip headerFrame(){return r(1);}Clip headerContent(){return r(2);}Clip headerBand(){return r(3);}
         int contentX(){return headerContent().x0();}int contentRight(){return headerContent().x1();}int contentW(){return contentRight()-contentX();}
         int headerY(){return headerBand().y0();}
-        int controlY(){return headerY()+(titleHeight()-controlH())/2;}
-        int controlX(int ordinal){return contentRight()-controlH()-ordinal*(controlH()+gap());}
-        int toolsY(){return controlY();}int searchW(){return contentW();}
+        int searchW(){return contentW();}
         Clip tabs(){return r(4);}Clip tabLeft(){return r(5);}Clip tabRight(){return r(6);}Clip tabRail(){return r(7);}
         int tabsY(){return tabs().y0();}int tabH(){return a[15];}int tabW(){return a[16];}
         int tabPitch(){return tabW()+gap();}int tabArrowW(){return tabH();}int tabsWidth(){return tabs().x1()-tabs().x0();}
@@ -94,7 +111,6 @@ final class ShopSurfaceLayout {
         int detailWidth(){return detailFrame().x1()-detailFrame().x0();}int detailPad(){return pad();}
         int detailInnerX(){return detail().x0();}int detailInnerW(){return detail().x1()-detail().x0();}
         int detailHeaderY(){return detailHeader().y0();}
-        int historyY(){return detailHeaderY()+(titleHeight()-controlH())/2;}
         int detailTabY(){return detailItem().y0();}int detailTabsW(){return detailInnerW();}
         Clip limits(){return r(18);}int limitY(){return limits().y0();}int limitH(){return a[30];}
         Clip quantity(int ordinal){return r(19+ordinal);}

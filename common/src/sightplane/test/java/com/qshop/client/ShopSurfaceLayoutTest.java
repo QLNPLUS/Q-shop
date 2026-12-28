@@ -55,7 +55,11 @@ public final class ShopSurfaceLayoutTest {
         check(w.equals(ShopSurfaceLayout.Store.fromReceipt(receipt)),"stable receipt comparison");
         receipt[0]=2;receipt[12]=21;receipt[13]=26;receipt[14]=16;
         var v2=ShopSurfaceLayout.Store.fromReceipt(receipt);
-        check(v2!=null&&v2.titleHeight()==21&&v2.headingBandH()==26&&v2.controlY()==v2.headerY()+2,"V2 exact title-row versus rule band");
+        check(v2!=null&&v2.titleHeight()==21&&v2.headingBandH()==26,"V2 exact title-row versus rule band");
+        int[] topControls={8,13,16,16,26,13,16,16,44,13,16,16,62,13,16,16},history={66,13,35,16};
+        var exact=v2.withHeaderButtons(topControls,history,false);
+        check(exact!=null&&exact.headerButton(0).equals(clip(62,13,16,16))&&exact.headerButton(3).equals(clip(8,13,16,16))&&exact.historyButton().equals(clip(66,13,35,16)),"native top/history widgets consume exact shared x,y,w,h");
+        check(v2.withHeaderButtons(new int[0],history,false)==null,"missing actual native bound refuses V2");
         receipt[0]=0;check(ShopSurfaceLayout.Store.fromReceipt(receipt)==null,"unknown receipt version rejected");
         for(int cap:new int[]{0,1,2,3,99,10000,Integer.MAX_VALUE}){
             for(long quantity:new long[]{Long.MIN_VALUE,-1,0,1,2,20,10000,Integer.MAX_VALUE,Long.MAX_VALUE}){
