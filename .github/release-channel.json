@@ -2,7 +2,7 @@
   "schema": 1,
   "state": "staged",
   "verified_source": "7b5313ca7a94f45c645ca9e33bb8e970490ed29d",
-  "tested_manifest_sha256": "1bead8cf320e4d985e0bc9f0d5a3be20e9cfdfbf1e0d45220a344af0e6974a7c",
+  "tested_manifest_sha256": "4185a1297fce29957a86e534ad6c0727e9e3f7c9da3ea73c2256cc50c219479e",
   "verified_assets": {
     "qshop-forge-1.20.1-2.4.2-beta.1.jar": "eaba1a4fcc5d3da6bbd8ab2b25693dc2628f9b16f8bf95d4b0665a5f295357bb",
     "qshop-neoforge-1.21.1-2.4.2-beta.1.jar": "5fd22d4555a1e069617c4505aa5af7bdd1cfa32adf118afd784bf894ab1b1fbd"
