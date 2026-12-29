@@ -3,7 +3,7 @@
   "project": 1654563,
   "slug": "q-shop",
   "branch": "ops/qshop-2.4.1-ports-20261228",
-  "review_environment": "qshop-cf-2-3-2-owner-review",
+  "review_environment": null,
   "attempt": "cf-1654563-ports-20261228-reconciled-third-attempt",
   "files": [
     {

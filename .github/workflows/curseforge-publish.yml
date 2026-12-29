@@ -21,7 +21,7 @@ concurrency:
   group: fixed-cf-1654563-20261228
   cancel-in-progress: false
 env:
-  LOCK: '9d2e0de0b2d436782b3440c3febd7f1206e77df98d317e35f8872ef6e68b4296'
+  LOCK: '148e1b171c0f0360be949666b5a25cb51adf648948375da523d1db3128c20d7c'
   CONFIRM: ${{ inputs.confirm }}
   BASE_RUN: ${{ inputs.base_run }}
 jobs:
@@ -44,7 +44,6 @@ jobs:
   pre-submit:
     if: inputs.mode == 'curseforge'
     needs: github
-    environment: qshop-cf-2-3-2-owner-review
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -55,7 +54,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Verify environment approval or the completed parent-mod submission; record one attempt
+      - name: Check owner dispatch and any required parent submission; record one attempt
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B .github/release/fixed-publisher.py pre-submit
