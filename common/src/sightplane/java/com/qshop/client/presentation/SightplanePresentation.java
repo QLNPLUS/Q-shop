@@ -22,7 +22,7 @@ import net.minecraft.util.FormattedCharSequence;
 final class SightplanePresentation {
     private static final String PKG="dev.sightplane.ui.";
     private static final MethodHandles.Lookup LOOKUP=MethodHandles.publicLookup();
-    private static final Runnable NO_EXTRA_BLUR=()->{};
+    // The root painter owns platform blur and the configurable single world shade.
     private final MethodHandle rect,button,input,tile,outline,frame,popup,panel,backdrop,divider,rail,thumb,glyph,
         fontCtor,measure,write,description,close,workspace,slider,paneCtor,paneDraw,paneClose,tooltip,headCtor,headMeasure,headPaint,headClose,scaleCtor,textFieldCtor,listRow,headMeasureBelow,headPaintBelow,headMeasureBelowStyled,headPaintBelowStyled,styledRows,styledMeasure,styledDraw,styledLine,scrollTabs,expandSearch,searchProgress,quantityGroup,readoutMeasure,readoutDraw,
         densityCandidates,densityCandidatesGui,controlHeight,headingCap,descriptionLineHeight,panelPlan,formRows,inspectorBase,inspectorFit,inspectorDescription,inspectorAsset,inspectorAssetScroll,inspectorDescriptionScroll,inspectorLines,scrollModelCtor,scrollThumb,scrollOffset,rectX,rectY,rectW,rectH,equalPeers,anchoredRow,fillPeers,projectRect,screenRects,subtractRects,inverse,formWorkspace,captionRow,fixedGrid,fontRequested,fontTokens,fontProjected,headerBandProjected,nearestFit,headStyleFactory;
@@ -104,7 +104,10 @@ final class SightplanePresentation {
         input=method("UiButton","inputFace",g,r,t,b,b);
         panel=method("UiPanel","draw",g,r,type("UiPanel$Surface"),t,type("SlotFrost"),b);
         field=constant("UiPanel$Surface","FIELD"); popup=method("UiPopup","draw",g,r,t);
-        backdrop=method("HoloUi","backdrop",g,i,i,t,Runnable.class);
+        // The previous R6 library must not pass the new world-background ABI gate.
+        // Host wraps external top-window painting with the same library overlay scope.
+        backdrop=method("UiWorldBackdrop","paint",g,i,i);
+        method("UiWorldBackdrop","overlay",Runnable.class);
         tile=method("HoloUi","tile",g,r,t); outline=method("HoloUi","selectionOutline",g,r,i);
         frame=method("HoloUi","hairlineFrame",g,r,i);
         divider=method("UiDivider","paint",g,r,ax,t,double.class,b,b,b);
@@ -458,7 +461,7 @@ final class SightplanePresentation {
         switch(role){
             case "panel" -> panel.invoke(g,r,field,theme,null,false);
             case "modal" -> popup.invoke(g,r,theme);
-            case "backdrop" -> backdrop.invoke(g,w,h,theme,NO_EXTRA_BLUR);
+            case "backdrop" -> backdrop.invoke(g,w,h);
             case "button","tab" -> button.invoke(g,r,theme,active,hot,pressed||on,focus);
             case "listRow" -> {
                 double actualScale=Math.max(1,scale*Math.abs(g.pose().last().pose().m00()));

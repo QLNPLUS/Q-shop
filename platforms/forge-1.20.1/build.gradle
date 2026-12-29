@@ -15,7 +15,7 @@ plugins {
 
 apply plugin: 'org.spongepowered.mixin'
 
-version = '2.4.1'
+version = '2.4.2-beta.1'
 
 mixin {
     add sourceSets.main, 'qshop-cobbledollars.refmap.json'
@@ -167,7 +167,7 @@ dependencies {
 }
 
 jar {
-    archiveFileName = "qshop-forge-1.20.1-${project.version}-sightplane-ui2-formal1r3-input1.jar"
+    archiveFileName = "qshop-forge-1.20.1-${project.version}.jar"
     manifest {
         attributes([
                 "Specification-Title"     : "qshop",

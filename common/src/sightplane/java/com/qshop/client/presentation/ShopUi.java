@@ -21,13 +21,15 @@ public final class ShopUi {
         if(!checked) probe();
         return driver!=null;
     }
+    /** Addons require this capability rather than old presentation-only enabled(). */
+    public static boolean worldBackdropEnabled(){return enabled();}
     private static void probe(){
         checked=true;
         if(!UiPlatform.libraryInstalled()){availability="absent";return;}
         try{
             driver=new SightplanePresentation();
             availability="active";
-            QShopMod.LOGGER.info("[QShop presentation] Sightplane public surface API verified.");
+            QShopMod.LOGGER.info("[QShop presentation] Sightplane public surface and unified world backdrop API verified.");
         }catch(ReflectiveOperationException|RuntimeException|LinkageError e){failed(e);}
     }
     private static void failed(Throwable e){

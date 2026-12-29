@@ -1537,7 +1537,7 @@ public class ItemNbtScreen extends QShopScreen {
 
     private List<Component> renderModal(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         // 半透明遮罩
-        g.fill(-this.width, -this.height, this.width * 2, this.height * 2, 0x99000000);
+        if(!ShopSurface.active())g.fill(-this.width, -this.height, this.width * 2, this.height * 2, 0x99000000);
         if(modalForm!=null)return renderFormalModal(g,mouseX,mouseY,partialTick);
         int mx = modalX();
         int my = modalY();
