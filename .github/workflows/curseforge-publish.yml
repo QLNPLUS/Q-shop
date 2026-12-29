@@ -21,7 +21,7 @@ concurrency:
   group: fixed-cf-1654563-20261228
   cancel-in-progress: false
 env:
-  LOCK: '22421ccfc057e259bf75dc7cfb58e242ca7ed814a2a0b71fa63955dce688aaee'
+  LOCK: 'df9b72c3c80e221fb0d5244ec7f9fdd1ba6eddded2d07d246c50ed10fb508b53'
   CONFIRM: ${{ inputs.confirm }}
   BASE_RUN: ${{ inputs.base_run }}
 jobs:
@@ -61,7 +61,7 @@ jobs:
         run: python3 -B .github/release/fixed-publisher.py pre-submit
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cf-1654563-ports-20261228-first-attempt
+          name: cf-1654563-ports-20261228-reconciled-second-attempt
           path: submission-attempt.json
           if-no-files-found: error
           overwrite: false
@@ -85,9 +85,11 @@ jobs:
           CF_PROJECT: ${{ vars.CURSEFORGE_PROJECT_ID }}
         run: python3 -B .github/release/fixed-publisher.py submit
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always() && hashFiles('submission-receipts.json') != ''
+        if: always() && (hashFiles('submission-receipts.json') != '' || hashFiles('submission-error.json') != '')
         with:
           name: receipt-1654563-${{ github.run_id }}
-          path: submission-receipts.json
+          path: |
+            submission-receipts.json
+            submission-error.json
           if-no-files-found: error
           retention-days: 90
