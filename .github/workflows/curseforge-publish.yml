@@ -1,27 +1,20 @@
-name: Shade1 RC-B fixed two-file CurseForge beta (core)
+name: Automated verified CurseForge release (core)
 on:
+  push:
+    branches: ["ops/cf-auto-release"]
+    paths: [".github/release-channel.json"]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Exact public neutral Shade1 prerelease tag
-        required: true
-        type: string
-      loader:
-        description: Confirm the fixed two-target batch with all
-        required: true
-        type: choice
-        options: [all]
 
 permissions: {}
 concurrency:
-  group: curseforge-1654563-shade1
+  group: curseforge-publish-1654563
   cancel-in-progress: false
-env:
-  EXPECTED_TAG: '${{ inputs.tag }}'
-  EXPECTED_BATCH: '${{ inputs.loader }}'
 jobs:
   preflight:
-    if: github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/ops/qshop-shade1-2.4.2-beta.1-20261229' && github.run_attempt == 1
+    outputs:
+      ready: '${{ steps.check.outputs.ready }}'
+      marker: '${{ steps.check.outputs.marker }}'
+    if: github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/ops/cf-auto-release' && github.actor_id == '92414532' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -32,17 +25,18 @@ jobs:
         with:
           ref: '${{ github.sha }}'
           persist-credentials: false
-      - name: Verify frozen source, exact prerelease metadata and bytes, attempt ledger and CF duplicates
+      - id: check
+        name: Verify frozen source, exact prerelease metadata and bytes, attempt ledger and CF duplicates
         env:
           GH_READ_TOKEN: '${{ github.token }}'
-        run: python3 -B .github/scripts/shade1-release.py preflight
+        run: python3 -B .github/scripts/shade1-release.py channel
 
   publish:
     needs: preflight
-    if: github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/ops/qshop-shade1-2.4.2-beta.1-20261229' && github.run_attempt == 1
+    if: github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/ops/cf-auto-release' && github.actor_id == '92414532' && github.run_attempt == 1 && needs.preflight.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: qshop-cf-2-3-2-owner-review
+    environment: curseforge-auto-release
     permissions:
       contents: read
       actions: read
@@ -60,7 +54,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         id: marker
         with:
-          name: cf-shade1-core-2.4.2-beta.1-attempt
+          name: '${{ needs.preflight.outputs.marker }}'
           path: '${{ runner.temp }}/shade1-attempt.txt'
           if-no-files-found: error
           retention-days: 90

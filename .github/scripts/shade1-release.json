@@ -1,7 +1,7 @@
 {
   "repo": "QLNPLUS/Q-shop",
   "role": "core",
-  "branch": "ops/qshop-shade1-2.4.2-beta.1-20261229",
+  "branch": "ops/cf-auto-release",
   "tag": "sightplane-shade1-core-2.4.2-beta.1-20261229",
   "version": "2.4.2-beta.1",
   "sourceCommit": "7b5313ca7a94f45c645ca9e33bb8e970490ed29d",
