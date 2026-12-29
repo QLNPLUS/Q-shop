@@ -21,7 +21,7 @@ concurrency:
   group: fixed-cf-1654563-20261228
   cancel-in-progress: false
 env:
-  LOCK: 'df9b72c3c80e221fb0d5244ec7f9fdd1ba6eddded2d07d246c50ed10fb508b53'
+  LOCK: '9d2e0de0b2d436782b3440c3febd7f1206e77df98d317e35f8872ef6e68b4296'
   CONFIRM: ${{ inputs.confirm }}
   BASE_RUN: ${{ inputs.base_run }}
 jobs:
@@ -61,7 +61,7 @@ jobs:
         run: python3 -B .github/release/fixed-publisher.py pre-submit
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cf-1654563-ports-20261228-reconciled-second-attempt
+          name: cf-1654563-ports-20261228-reconciled-third-attempt
           path: submission-attempt.json
           if-no-files-found: error
           overwrite: false

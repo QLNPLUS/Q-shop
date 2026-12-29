@@ -17,8 +17,8 @@ def h(data):return hashlib.sha256(data).hexdigest()
 def default_meta(row):
  m=dict(row['meta']);m['gameVersions']=row['version_ids']
  related=(m.get('relations') or {}).get('projects',[])
- expected=([('1654563','q-shop')] if project!=1654563 else [])+([('306612','fabric-api')] if row['target'].startswith('fabric-') else [])
- require(len(related)==len(expected) and all(set(r)=={'projectID','slug','type'} and r['type']=='requiredDependency' for r in related) and {(r['projectID'],r['slug']) for r in related}==set(expected),'unexpected dependency declaration')
+ expected=([(1654563,'q-shop')] if project!=1654563 else [])+([(306612,'fabric-api')] if row['target'].startswith('fabric-') else [])
+ require(len(related)==len(expected) and all(set(r)=={'projectID','slug','type'} and type(r['projectID']) is int and r['type']=='requiredDependency' for r in related) and {(r['projectID'],r['slug']) for r in related}==set(expected),'unexpected dependency declaration')
  if not related:m.pop('relations',None)
  return m
 def get_asset(aid):
@@ -53,6 +53,10 @@ def reconcile_prior():
  require(art['name']==prev['artifactName'] and art['id']==prev['artifactId'] and art['digest']==prev['artifactDigest'] and not art['expired'],'predecessor audit artifact changed')
  jobs=api(f'repos/{repo}/actions/runs/{prev["run"]}/jobs?per_page=100')['jobs']
  require({k['name']:k['conclusion'] for k in jobs}=={'github':'success','pre-submit':'success','submit-curseforge':'failure'},'predecessor jobs changed')
+ latest=api(f'repos/{repo}/actions/runs/52429904553')
+ require(latest['run_attempt']==1 and latest['conclusion']=='failure' and latest['head_sha']==prev['nextSha'],'unexpected second attempt')
+ audit=api(f'repos/{repo}/actions/runs/52429904553/artifacts?per_page=100')
+ require(audit['total_count']==2 and sorted([[a['id'],a['digest'],a['name']] for a in audit['artifacts'] if not a['expired']])==sorted(prev['nextArtifacts']),'second attempt artifacts changed')
 def no_prior_attempt():
  reconcile_prior()
  lst=api(f'repos/{repo}/actions/artifacts?name={j["attempt"]}&per_page=100')

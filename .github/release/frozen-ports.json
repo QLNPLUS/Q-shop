@@ -4,7 +4,7 @@
   "slug": "q-shop",
   "branch": "ops/qshop-2.4.1-ports-20261228",
   "review_environment": "qshop-cf-2-3-2-owner-review",
-  "attempt": "cf-1654563-ports-20261228-reconciled-second-attempt",
+  "attempt": "cf-1654563-ports-20261228-reconciled-third-attempt",
   "files": [
     {
       "tag": "v2.4.1-fabric-26.4.1",
@@ -39,7 +39,7 @@
             {
               "type": "requiredDependency",
               "slug": "fabric-api",
-              "projectID": "306612"
+              "projectID": 306612
             }
           ]
         }
@@ -108,7 +108,7 @@
             {
               "type": "requiredDependency",
               "slug": "fabric-api",
-              "projectID": "306612"
+              "projectID": 306612
             }
           ]
         }
@@ -177,7 +177,7 @@
             {
               "type": "requiredDependency",
               "slug": "fabric-api",
-              "projectID": "306612"
+              "projectID": 306612
             }
           ]
         }
@@ -246,7 +246,7 @@
             {
               "type": "requiredDependency",
               "slug": "fabric-api",
-              "projectID": "306612"
+              "projectID": 306612
             }
           ]
         }
@@ -315,7 +315,7 @@
             {
               "type": "requiredDependency",
               "slug": "fabric-api",
-              "projectID": "306612"
+              "projectID": 306612
             }
           ]
         }
@@ -384,7 +384,7 @@
             {
               "type": "requiredDependency",
               "slug": "fabric-api",
-              "projectID": "306612"
+              "projectID": 306612
             }
           ]
         }
@@ -428,6 +428,19 @@
     "artifactDigest": "sha256:8fec58f3e451608ccc07f021053c8504409e1713ac7cd8795e08c40acea5c6b5",
     "opsSha": "2b142dac7ddb6a93f2b8ae5cc36be9853b13a11f",
     "manifestSha256": "22421ccfc057e259bf75dc7cfb58e242ca7ed814a2a0b71fa63955dce688aaee",
-    "firstFile": "qshop-fabric-26.4.1-2.4.1.jar"
+    "firstFile": "qshop-fabric-26.4.1-2.4.1.jar",
+    "nextArtifacts": [
+      [
+        18107335830,
+        "sha256:6a25d985fcfe4e1fae28a8518c7993136b4cb4c3900395e03e96c5f75839515a",
+        "receipt-1654563-52429904553"
+      ],
+      [
+        18106932250,
+        "sha256:761d51ae4bc9309ba4b5ba609490781de0c5cf40e14fa8c55ee7a03c0dc1fc47",
+        "cf-1654563-ports-20261228-reconciled-second-attempt"
+      ]
+    ],
+    "nextSha": "93b1593d3aaae2b50ff7530437cd7eec4b317923"
   }
 }
