@@ -87,3 +87,5 @@ generatedGui.configure {
         new File(p,'JeiTradeCategory.java').setText(t.replace(patchedNeo, 'Item.TooltipContext.of(mc.level)'), 'UTF-8')
     }
 }
+
+apply from: '../../gradle/business-notice-check.gradle'

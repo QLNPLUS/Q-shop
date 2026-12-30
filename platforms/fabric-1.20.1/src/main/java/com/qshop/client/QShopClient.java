@@ -69,8 +69,8 @@ public final class QShopClient implements ClientModInitializer {
     private static void showTooLarge() {
         var player = Minecraft.getInstance().player;
         if (player != null) {
-            player.sendSystemMessage(Component.translatableWithFallback("qshop.msg.packet_too_large",
-                    "Could not send this shop edit. Reduce the item data or text and try again."));
+            com.qshop.notice.QShopLocalNotices.show(Component.translatableWithFallback("qshop.msg.packet_too_large",
+                    "Could not send this shop edit. Reduce the item data or text and try again."), player::sendSystemMessage);
         }
     }
 }

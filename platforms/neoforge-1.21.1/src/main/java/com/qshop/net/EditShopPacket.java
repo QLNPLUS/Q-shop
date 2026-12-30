@@ -292,7 +292,7 @@ public class EditShopPacket implements CustomPacketPayload {
             ShopEntry candidate = new ShopEntry();
             apply(candidate);
             if (candidate.dynamicPricing.enabled && !com.qshop.shop.EntryPricingRule.resolve(candidate).valid()) {
-                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("qshop.gui.market_invalid_quote"));
+                player.sendSystemMessage(com.qshop.notice.QShopNotices.mark(net.minecraft.network.chat.Component.translatable("qshop.gui.market_invalid_quote")));
                 return;
             }
             if (entryIndex < 0) {

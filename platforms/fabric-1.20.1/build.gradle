@@ -168,3 +168,5 @@ tasks.named('check') {
 
 // Compile the optional bridge only in CobbleDollars-supported target builds.
 sourceSets.main.java.srcDir('../../common/src/cobbleDollars/java')
+
+apply from: '../../gradle/business-notice-check.gradle'

@@ -85,7 +85,7 @@ public class TradePacket implements CustomPacketPayload {
             TradeRequest request = request();
             var shop = ShopManager.get(request.shopId());
             if (shop == null) {
-                player.sendSystemMessage(Component.translatable("qshop.msg.shop_missing", request.shopId()));
+                player.sendSystemMessage(com.qshop.notice.QShopNotices.mark(Component.translatable("qshop.msg.shop_missing", request.shopId())));
                 return;
             }
             // Do not call entriesOf for an invalid tab: older callers use
@@ -97,7 +97,7 @@ public class TradePacket implements CustomPacketPayload {
                         && request.matchesEntry(entries.get(request.entryIndex()).uuid);
             }
             if (!valid) {
-                player.sendSystemMessage(Component.translatable("qshop.msg.trade_entry_changed"));
+                player.sendSystemMessage(com.qshop.notice.QShopNotices.mark(Component.translatable("qshop.msg.trade_entry_changed")));
                 ShopManager.openShop(player, shop, true);
                 return;
             }

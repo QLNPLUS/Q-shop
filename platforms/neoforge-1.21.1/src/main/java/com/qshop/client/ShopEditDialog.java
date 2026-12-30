@@ -909,9 +909,10 @@ public class ShopEditDialog extends QShopScreen {
             rebuild();
             tradeScroll = 255;
             applyTradeScrollPositions();
-            if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.sendSystemMessage(
+            if (Minecraft.getInstance().player != null) com.qshop.notice.QShopLocalNotices.show(
                     Component.translatable(invalidLink ? "qshop.gui.linked_market_invalid"
-                             : previewRule(config).valid() ? "qshop.gui.market_invalid_params" : "qshop.gui.market_invalid_quote"));
+                             : previewRule(config).valid() ? "qshop.gui.market_invalid_params" : "qshop.gui.market_invalid_quote"),
+                    message -> Minecraft.getInstance().player.sendSystemMessage(message));
             return;
         }
 

@@ -15,7 +15,7 @@ plugins {
 
 apply plugin: 'org.spongepowered.mixin'
 
-version = '2.4.2-beta.1'
+version = '2.4.3'
 
 mixin {
     add sourceSets.main, 'qshop-cobbledollars.refmap.json'
@@ -253,3 +253,5 @@ tasks.named('check') {
 sourceSets.main.java.srcDir('../../common/src/cobbleDollars/java')
 
 apply from: '../../gradle/sightplane-surface-check.gradle'
+
+apply from: '../../gradle/business-notice-check.gradle'

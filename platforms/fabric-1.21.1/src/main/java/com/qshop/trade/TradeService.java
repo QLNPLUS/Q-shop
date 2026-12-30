@@ -57,6 +57,7 @@ public final class TradeService {
         if (!QShopCommonConfig.showTradeMessages()) {
             return;
         }
+        msg = com.qshop.notice.QShopNotices.mark(msg);
         if (QShopCommonConfig.tradeMessagesInActionBar()) {
             player.displayClientMessage(msg, true);
         } else {

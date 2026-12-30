@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.3 - Unreleased
+
+- Trade results and relevant shop errors can be shown by Bubble Anyway. When Bubble is absent or disabled, QShop still uses the original localized message and channel; checkout, permissions and server configuration are unchanged.
+
 ## 2.3.2 - Unreleased
 
 - Use one active QShop core version across Forge 1.20.1; NeoForge 1.21.1 and 26.1.2; and Fabric 1.20.1, 1.21.1 and 26.1.2. Fabric API remains required for Fabric.

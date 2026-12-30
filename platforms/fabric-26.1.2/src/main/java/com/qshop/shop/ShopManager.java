@@ -445,7 +445,7 @@ public final class ShopManager {
         if (shop != null) {
             openShop(player, shop);
         } else {
-            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("qshop.msg.shop_missing", idOrUuid));
+            player.sendSystemMessage(com.qshop.notice.QShopNotices.mark(net.minecraft.network.chat.Component.translatable("qshop.msg.shop_missing", idOrUuid)));
         }
     }
 

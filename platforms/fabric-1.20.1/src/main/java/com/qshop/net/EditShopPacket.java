@@ -284,7 +284,7 @@ public class EditShopPacket {
         ShopEntry e = new ShopEntry();
         apply(e);
         if (e.dynamicPricing.enabled && !com.qshop.shop.EntryPricingRule.resolve(e).valid()) {
-            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("qshop.gui.market_invalid_quote"));
+            player.sendSystemMessage(com.qshop.notice.QShopNotices.mark(net.minecraft.network.chat.Component.translatable("qshop.gui.market_invalid_quote")));
             return;
         }
         if (entryIndex < 0) {
