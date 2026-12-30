@@ -1,0 +1,660 @@
+{
+  "schema": 1,
+  "baseSourceRevision": "18f0ddef77251cd15655f37e46ff0b095d7cfd0c",
+  "frozenBaselineReceiptSHA256": "d82eb074ea2b48cb867887c9828ca684030f1764b1b3fc04f8a033c01774f436",
+  "nativeTargets": 24,
+  "nativeCleanCheckBuildPassed": 24,
+  "wholeJarParity": 21,
+  "normalizedWholeContentParity": 24,
+  "officialStonecutterExportsCompared": 24,
+  "originalSourceRoots": 6,
+  "removedDuplicateSourceLines": 3257,
+  "canonicalTemplateLines": 607,
+  "classCountAcrossMatrix": 6075,
+  "archiveEntryCountAcrossMatrix": 8112,
+  "targets": {
+    "fabric-1.20.1": {
+      "sourceProfile": "fabric-1.20.1",
+      "projectedSourceSHA256": "5d07423e9a5bd52058a6df403b6c8e7139752be4da2396bee4ab73d191b80299",
+      "finalNativeSourceSHA256": "5d07423e9a5bd52058a6df403b6c8e7139752be4da2396bee4ab73d191b80299",
+      "jdk": 17,
+      "nativeBuildLogSHA256": "5f20f285fc485bec2d5b68d57b328db1901c0778e3d67d14129561d3b8d97504",
+      "candidateSHA256": "0673c6e2c6ac79f013fdb45367712e32b044bf0fbad80bfb50d267fa597cc9ca",
+      "baselineSHA256": "0673c6e2c6ac79f013fdb45367712e32b044bf0fbad80bfb50d267fa597cc9ca",
+      "wholeJarParity": true,
+      "classCount": 263,
+      "entryCount": 350,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.20.1",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.16.14",
+        "nativeGradle": "8.8",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.92.12+1.20.1"
+      }
+    },
+    "fabric-1.21.1": {
+      "sourceProfile": "fabric-1.21.1",
+      "projectedSourceSHA256": "91cf63cf735d4667ce7f7c3a6cea323ab4fae7c6c3df298f6560631cf964e02c",
+      "finalNativeSourceSHA256": "91cf63cf735d4667ce7f7c3a6cea323ab4fae7c6c3df298f6560631cf964e02c",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "acfef0ca152b2a2612c6e07c083be7219b439ce26262c1d4a9299a793e2924da",
+      "candidateSHA256": "ae8cf22840c72afcc5c659fbc3916a48965347c4c3f29c23be0b17d3b42bc4ee",
+      "baselineSHA256": "ae8cf22840c72afcc5c659fbc3916a48965347c4c3f29c23be0b17d3b42bc4ee",
+      "wholeJarParity": true,
+      "classCount": 256,
+      "entryCount": 342,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.1",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.20.1",
+        "nativeGradle": "9.6.1",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.116.18+1.21.1"
+      }
+    },
+    "fabric-1.21.10": {
+      "sourceProfile": "fabric-26.1.2",
+      "projectedSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "finalNativeSourceSHA256": "8360dfb16465b6a239609a42e178ddc05ddac1868541b4f0dbee07d925275875",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "4fc3929a5c06e9f44aa006c332ed59389be2116c172c4127685ca54a9853b03b",
+      "candidateSHA256": "6df1f6c6d2a1f4965f1145f08006259930c216f7e4a230de9a9b36d991c85c0a",
+      "baselineSHA256": "6df1f6c6d2a1f4965f1145f08006259930c216f7e4a230de9a9b36d991c85c0a",
+      "wholeJarParity": true,
+      "classCount": 251,
+      "entryCount": 336,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.10",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.20.1",
+        "nativeGradle": "9.6.1",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.138.4+1.21.10"
+      }
+    },
+    "fabric-1.21.11": {
+      "sourceProfile": "fabric-26.1.2",
+      "projectedSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "finalNativeSourceSHA256": "8360dfb16465b6a239609a42e178ddc05ddac1868541b4f0dbee07d925275875",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "b4259ca0389da6caa5c3a79a0eec509d43c640660bc25e5f2a10ea70046d2b2a",
+      "candidateSHA256": "99d081a88ef07ce8b7809a36251d61a654d8fa5cd9e531839f4b0cafbdc85e76",
+      "baselineSHA256": "99d081a88ef07ce8b7809a36251d61a654d8fa5cd9e531839f4b0cafbdc85e76",
+      "wholeJarParity": true,
+      "classCount": 251,
+      "entryCount": 336,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.11",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.20.1",
+        "nativeGradle": "9.6.1",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.141.7+1.21.11"
+      }
+    },
+    "fabric-1.21.4": {
+      "sourceProfile": "fabric-1.21.1",
+      "projectedSourceSHA256": "91cf63cf735d4667ce7f7c3a6cea323ab4fae7c6c3df298f6560631cf964e02c",
+      "finalNativeSourceSHA256": "8360dfb16465b6a239609a42e178ddc05ddac1868541b4f0dbee07d925275875",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "feab9e7a5529b8a23989628e32b07e0665c1c396991d65ab82181ba7b8d13da4",
+      "candidateSHA256": "74bc09b343d2d3257ef42fb8e8864bfb04f8024c391b1b5f1317e67f2d24deae",
+      "baselineSHA256": "74bc09b343d2d3257ef42fb8e8864bfb04f8024c391b1b5f1317e67f2d24deae",
+      "wholeJarParity": true,
+      "classCount": 252,
+      "entryCount": 337,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.4",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.20.1",
+        "nativeGradle": "9.6.1",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.119.4+1.21.4"
+      }
+    },
+    "fabric-1.21.5": {
+      "sourceProfile": "fabric-1.21.1",
+      "projectedSourceSHA256": "91cf63cf735d4667ce7f7c3a6cea323ab4fae7c6c3df298f6560631cf964e02c",
+      "finalNativeSourceSHA256": "8360dfb16465b6a239609a42e178ddc05ddac1868541b4f0dbee07d925275875",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "8631a275af623f22ae7d20c958f0481bc038cee4b6c2663bf73ebbfb659e4440",
+      "candidateSHA256": "aa88f5bdc1334a2921f0c0748d1996e7369986f8c5fd05b0225c543b7c8a0bf1",
+      "baselineSHA256": "aa88f5bdc1334a2921f0c0748d1996e7369986f8c5fd05b0225c543b7c8a0bf1",
+      "wholeJarParity": true,
+      "classCount": 252,
+      "entryCount": 337,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.5",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.20.1",
+        "nativeGradle": "9.6.1",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.128.2+1.21.5"
+      }
+    },
+    "fabric-1.21.8": {
+      "sourceProfile": "fabric-1.21.1",
+      "projectedSourceSHA256": "91cf63cf735d4667ce7f7c3a6cea323ab4fae7c6c3df298f6560631cf964e02c",
+      "finalNativeSourceSHA256": "8360dfb16465b6a239609a42e178ddc05ddac1868541b4f0dbee07d925275875",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "7e0e5721799f75e8070af64d8c8a3730ba3e6dc825b079720e4b36881e8419ea",
+      "candidateSHA256": "285dc124aeba92407a99fc859731453e2bece598d67b93676e71574ecd40c8dd",
+      "baselineSHA256": "285dc124aeba92407a99fc859731453e2bece598d67b93676e71574ecd40c8dd",
+      "wholeJarParity": true,
+      "classCount": 252,
+      "entryCount": 337,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.8",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.20.1",
+        "nativeGradle": "9.6.1",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.136.1+1.21.8"
+      }
+    },
+    "fabric-26.1.2": {
+      "sourceProfile": "fabric-26.1.2",
+      "projectedSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "finalNativeSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "jdk": 25,
+      "nativeBuildLogSHA256": "75977a1ef217a1f7a701dad5c0837cab86113e46642d4a03aae2809a8f3e13f1",
+      "candidateSHA256": "ddf58231ce6cb80a5156c208f96f511d5a5da9ac96af2688301d0410b427affd",
+      "baselineSHA256": "ddf58231ce6cb80a5156c208f96f511d5a5da9ac96af2688301d0410b427affd",
+      "wholeJarParity": true,
+      "classCount": 253,
+      "entryCount": 340,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "26.1.2",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.20.1",
+        "nativeGradle": "9.6.1",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.155.3+26.1.2"
+      }
+    },
+    "fabric-26.2": {
+      "sourceProfile": "fabric-26.1.2",
+      "projectedSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "finalNativeSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "jdk": 25,
+      "nativeBuildLogSHA256": "e14bc733e5e38dd8f9ab50fba19521c354108d3770a1ab8351f5624cd03b7aef",
+      "candidateSHA256": "f6bfe2a5eeec632ccd634548e603f1dadc08cc790cb321d8e32f71f1c3cc7c37",
+      "baselineSHA256": "f6bfe2a5eeec632ccd634548e603f1dadc08cc790cb321d8e32f71f1c3cc7c37",
+      "wholeJarParity": true,
+      "classCount": 251,
+      "entryCount": 336,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "26.2",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.20.1",
+        "nativeGradle": "9.8.0",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.161.2+26.2"
+      }
+    },
+    "fabric-26.3": {
+      "sourceProfile": "fabric-26.1.2",
+      "projectedSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "finalNativeSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "jdk": 25,
+      "nativeBuildLogSHA256": "a390aaa2eb122efa27a38e5d22fe6c6bfac05a368209cb78f9233a2f8eca2724",
+      "candidateSHA256": "033018bdf5b79f1700befea7d42fe23941a54fd3d0d78fb627efb695b831660e",
+      "baselineSHA256": "033018bdf5b79f1700befea7d42fe23941a54fd3d0d78fb627efb695b831660e",
+      "wholeJarParity": true,
+      "classCount": 251,
+      "entryCount": 336,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "26.3",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.20.1",
+        "nativeGradle": "9.8.0",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.169.4+26.3"
+      }
+    },
+    "fabric-26.4": {
+      "sourceProfile": "fabric-26.1.2",
+      "projectedSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "finalNativeSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "jdk": 25,
+      "nativeBuildLogSHA256": "25160765b484aa38fd349deac938cd3602a81fe8bed87c88acafb06a5f88fbfe",
+      "candidateSHA256": "34285e83b8b01332e6ee6c05312471fd1bec9596a878fbb8877c013fba7b0609",
+      "baselineSHA256": "34285e83b8b01332e6ee6c05312471fd1bec9596a878fbb8877c013fba7b0609",
+      "wholeJarParity": true,
+      "classCount": 252,
+      "entryCount": 337,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "26.4",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.20.1",
+        "nativeGradle": "9.8.0",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.169.4+26.4"
+      }
+    },
+    "fabric-26.4.1": {
+      "sourceProfile": "fabric-26.1.2",
+      "projectedSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "finalNativeSourceSHA256": "9daea04198043be92da7314f559bccbeca86446d7a7e9634cfd351e18948dfcc",
+      "jdk": 25,
+      "nativeBuildLogSHA256": "9418fd690b521232f27fb45a1f2c293b421bd2c3dc7591995f0aae409b215b62",
+      "candidateSHA256": "5972b334466f8f2a92697f4f924cd4168506e5506f108afbf193a9beee08eb9e",
+      "baselineSHA256": "5972b334466f8f2a92697f4f924cd4168506e5506f108afbf193a9beee08eb9e",
+      "wholeJarParity": true,
+      "classCount": 252,
+      "entryCount": 337,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "26.4.1",
+        "loader": "fabric",
+        "buildLoaderVersion": "0.20.1",
+        "nativeGradle": "9.8.0",
+        "modVersion": "2.4.3",
+        "fabricApi": "0.170.1+26.4.1"
+      }
+    },
+    "forge-1.20.1": {
+      "sourceProfile": "forge-1.20.1",
+      "projectedSourceSHA256": "5add499b0c15958c41ea524ac7beac4e881f1e577c1fe48dd304badec61b0478",
+      "finalNativeSourceSHA256": "5add499b0c15958c41ea524ac7beac4e881f1e577c1fe48dd304badec61b0478",
+      "jdk": 17,
+      "nativeBuildLogSHA256": "4c64ca02b88cfdceb52aa3323dc61ee1e0674ef9b975ab8d5fe48f0af63d5f37",
+      "candidateSHA256": "994d3103a02ce0e329dc90084a5a785c598d45622eb3dc58976d210f28f4dec2",
+      "baselineSHA256": "d4d56427e948100c69bc7cc47b763d0f2cdc7426faea81f021767eb0bd2899f7",
+      "wholeJarParity": false,
+      "classCount": 290,
+      "entryCount": 377,
+      "normalized": [
+        "META-INF/MANIFEST.MF: Implementation-Timestamp only"
+      ],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.20.1",
+        "loader": "forge",
+        "buildLoaderVersion": "47.4.20",
+        "nativeGradle": "8.1.1",
+        "modVersion": "2.4.3"
+      }
+    },
+    "neoforge-1.21.1": {
+      "sourceProfile": "neoforge-1.21.1",
+      "projectedSourceSHA256": "ad4c750e27c3d1dcfc851915537b38512fd39febd3584e09179e40ff2d500178",
+      "finalNativeSourceSHA256": "ad4c750e27c3d1dcfc851915537b38512fd39febd3584e09179e40ff2d500178",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "f06257061ab74be38c7e3afd535acf978dd54d4e29d52c5d4cbb19ed988acf14",
+      "candidateSHA256": "625762963059bd2f9bb08cf8403cbd0fbeec897bcf5055c472af7d5c9af3a8d4",
+      "baselineSHA256": "30989b4e1a064f46796a571a0695e8a2a803d18093299608d6639bc2cbe1ff53",
+      "wholeJarParity": false,
+      "classCount": 287,
+      "entryCount": 372,
+      "normalized": [
+        "META-INF/MANIFEST.MF: Implementation-Timestamp only"
+      ],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.1",
+        "loader": "neoforge",
+        "buildLoaderVersion": "21.1.248",
+        "nativeGradle": "8.8",
+        "modVersion": "2.4.3"
+      }
+    },
+    "neoforge-1.21.10": {
+      "sourceProfile": "neoforge-26.1.2",
+      "projectedSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "finalNativeSourceSHA256": "e1c0a19861a78d10611b8fb3303151d81cfac944d514895a9e0b0c7a9666e811",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "65e9444e257d3377f27193afed4a0e5393c2851304ce3326dc15f116e81ac2e2",
+      "candidateSHA256": "1f8fcfd1e937392deb358d924bcd128b047e8663a2ace67fc7ecf477d31cf244",
+      "baselineSHA256": "1f8fcfd1e937392deb358d924bcd128b047e8663a2ace67fc7ecf477d31cf244",
+      "wholeJarParity": true,
+      "classCount": 245,
+      "entryCount": 329,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.10",
+        "loader": "neoforge",
+        "buildLoaderVersion": "21.10.64",
+        "nativeGradle": "9.2.1",
+        "modVersion": "2.4.3"
+      }
+    },
+    "neoforge-1.21.11": {
+      "sourceProfile": "neoforge-26.1.2",
+      "projectedSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "finalNativeSourceSHA256": "e1c0a19861a78d10611b8fb3303151d81cfac944d514895a9e0b0c7a9666e811",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "09ad1c3324a66ba8e7ef4811371358976a783d34216f09dfe0cb24a90e41b02f",
+      "candidateSHA256": "b3e6875e35a5f85470cc82711b27f6aa5209b11d0bedc774e4f20c59644f5cff",
+      "baselineSHA256": "b3e6875e35a5f85470cc82711b27f6aa5209b11d0bedc774e4f20c59644f5cff",
+      "wholeJarParity": true,
+      "classCount": 245,
+      "entryCount": 329,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.11",
+        "loader": "neoforge",
+        "buildLoaderVersion": "21.11.48",
+        "nativeGradle": "9.2.1",
+        "modVersion": "2.4.3"
+      }
+    },
+    "neoforge-1.21.4": {
+      "sourceProfile": "neoforge-1.21.1",
+      "projectedSourceSHA256": "ad4c750e27c3d1dcfc851915537b38512fd39febd3584e09179e40ff2d500178",
+      "finalNativeSourceSHA256": "5e7e142e51ee1c95737c454f83f45e1fd9e3f8fb92237d315d7837a9982f6070",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "630ed8123ee022e66cf6709f68c99e638035dd372a7fb235777ddc2f2c8c97be",
+      "candidateSHA256": "f8ad2855ee4fa4977d60177ebd0446d4786a9fd267c1fdebafc6fa34298b8d6a",
+      "baselineSHA256": "f8ad2855ee4fa4977d60177ebd0446d4786a9fd267c1fdebafc6fa34298b8d6a",
+      "wholeJarParity": true,
+      "classCount": 246,
+      "entryCount": 330,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.4",
+        "loader": "neoforge",
+        "buildLoaderVersion": "21.4.161",
+        "nativeGradle": "9.2.1",
+        "modVersion": "2.4.3"
+      }
+    },
+    "neoforge-1.21.5": {
+      "sourceProfile": "neoforge-1.21.1",
+      "projectedSourceSHA256": "ad4c750e27c3d1dcfc851915537b38512fd39febd3584e09179e40ff2d500178",
+      "finalNativeSourceSHA256": "f61c177edc128f05de831bd23262d64a62ed5435522b1ff42daa18b225d916e5",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "f669c68989f814ad41f9e641ca34f0b6de4195b27e5232bab38096e71512f135",
+      "candidateSHA256": "06a65d0fb6ee4ac436293a1a7ccdc97aac1b8ecf1242724de9bc9e687ea8e475",
+      "baselineSHA256": "06a65d0fb6ee4ac436293a1a7ccdc97aac1b8ecf1242724de9bc9e687ea8e475",
+      "wholeJarParity": true,
+      "classCount": 246,
+      "entryCount": 330,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.5",
+        "loader": "neoforge",
+        "buildLoaderVersion": "21.5.101",
+        "nativeGradle": "9.2.1",
+        "modVersion": "2.4.3"
+      }
+    },
+    "neoforge-1.21.8": {
+      "sourceProfile": "neoforge-1.21.1",
+      "projectedSourceSHA256": "ad4c750e27c3d1dcfc851915537b38512fd39febd3584e09179e40ff2d500178",
+      "finalNativeSourceSHA256": "f61c177edc128f05de831bd23262d64a62ed5435522b1ff42daa18b225d916e5",
+      "jdk": 21,
+      "nativeBuildLogSHA256": "ac663daf6d3158df6c56be284493502aa4d3016d955a05bdd59b303cefc018be",
+      "candidateSHA256": "a26e8fa1bb1fbd3b48818505ae11083e65c3a228a2a8b2082129ad2bea2ac7c5",
+      "baselineSHA256": "a26e8fa1bb1fbd3b48818505ae11083e65c3a228a2a8b2082129ad2bea2ac7c5",
+      "wholeJarParity": true,
+      "classCount": 246,
+      "entryCount": 330,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "1.21.8",
+        "loader": "neoforge",
+        "buildLoaderVersion": "21.8.57",
+        "nativeGradle": "9.2.1",
+        "modVersion": "2.4.3"
+      }
+    },
+    "neoforge-26.1.2": {
+      "sourceProfile": "neoforge-26.1.2",
+      "projectedSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "finalNativeSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "jdk": 25,
+      "nativeBuildLogSHA256": "d1cb941fa01d259142beba1afbcaa72f82b709c5655f71ea43f1c67912c21a2e",
+      "candidateSHA256": "e5a03ad9cc2706c1be3ec191e2a9c4a26cb486f6e1f1df86fab4c6e8a9861511",
+      "baselineSHA256": "d04cc065b3a5abceeb846c9bf1e4796c18b741ac022d1bd55030fbe596a7f37b",
+      "wholeJarParity": false,
+      "classCount": 252,
+      "entryCount": 336,
+      "normalized": [
+        "META-INF/MANIFEST.MF: Implementation-Timestamp only"
+      ],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "26.1.2",
+        "loader": "neoforge",
+        "buildLoaderVersion": "26.1.2.107",
+        "nativeGradle": "9.2.1",
+        "modVersion": "2.4.3"
+      }
+    },
+    "neoforge-26.2": {
+      "sourceProfile": "neoforge-26.1.2",
+      "projectedSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "finalNativeSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "jdk": 25,
+      "nativeBuildLogSHA256": "f56ee78738ee168712d60f55216cdeeb2bddee16dacdecf787658710e9f3706d",
+      "candidateSHA256": "9507323df49c3134d8d35ae72e4a12321e589dffea0f08c55055b703a82918c3",
+      "baselineSHA256": "9507323df49c3134d8d35ae72e4a12321e589dffea0f08c55055b703a82918c3",
+      "wholeJarParity": true,
+      "classCount": 245,
+      "entryCount": 329,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "26.2",
+        "loader": "neoforge",
+        "buildLoaderVersion": "26.2.0.95",
+        "nativeGradle": "9.2.1",
+        "modVersion": "2.4.3"
+      }
+    },
+    "neoforge-26.3": {
+      "sourceProfile": "neoforge-26.1.2",
+      "projectedSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "finalNativeSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "jdk": 25,
+      "nativeBuildLogSHA256": "75107e0c7886abf1273da658190324c9a62f209e8a2244e7daad2421a9974a18",
+      "candidateSHA256": "44b70b7d69848ff25d2777b350aeee8d292dd3393b2cdf0ba0d14f7ea9d31375",
+      "baselineSHA256": "44b70b7d69848ff25d2777b350aeee8d292dd3393b2cdf0ba0d14f7ea9d31375",
+      "wholeJarParity": true,
+      "classCount": 245,
+      "entryCount": 329,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "26.3",
+        "loader": "neoforge",
+        "buildLoaderVersion": "26.3.0.118",
+        "nativeGradle": "9.2.1",
+        "modVersion": "2.4.3"
+      }
+    },
+    "neoforge-26.4": {
+      "sourceProfile": "neoforge-26.1.2",
+      "projectedSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "finalNativeSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "jdk": 25,
+      "nativeBuildLogSHA256": "bead7bda1ae0dacbd3e3ee3014aeb36b5f073ba0ba181c827f485205883d4835",
+      "candidateSHA256": "1e4c383650feec84998b2a82e3bac5f3b9f6d4e7811f71db30b85ff92ec2e217",
+      "baselineSHA256": "1e4c383650feec84998b2a82e3bac5f3b9f6d4e7811f71db30b85ff92ec2e217",
+      "wholeJarParity": true,
+      "classCount": 246,
+      "entryCount": 330,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "26.4",
+        "loader": "neoforge",
+        "buildLoaderVersion": "26.4.0.31-beta",
+        "nativeGradle": "9.2.1",
+        "modVersion": "2.4.3"
+      }
+    },
+    "neoforge-26.4.1": {
+      "sourceProfile": "neoforge-26.1.2",
+      "projectedSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "finalNativeSourceSHA256": "756db25921db4907b193b76fa7d9ec181fba7e842fbb90771d382343bcbc2374",
+      "jdk": 25,
+      "nativeBuildLogSHA256": "810022c8906984a30c17e5e0f372f6edd7a4e300e2f204d738f1a44d65a9ffb5",
+      "candidateSHA256": "b9691efef1a08a59fa6144fe0a6c6347c7e79db0f2d27377d46b27b462dcdd18",
+      "baselineSHA256": "b9691efef1a08a59fa6144fe0a6c6347c7e79db0f2d27377d46b27b462dcdd18",
+      "wholeJarParity": true,
+      "classCount": 246,
+      "entryCount": 330,
+      "normalized": [],
+      "contentParity": true,
+      "targetPins": {
+        "minecraft": "26.4.1",
+        "loader": "neoforge",
+        "buildLoaderVersion": "26.4.1.5-beta",
+        "nativeGradle": "9.2.1",
+        "modVersion": "2.4.3"
+      }
+    }
+  },
+  "all24NativeTargetPinsAndWrappersUnchanged": true,
+  "sourceLinesReduced": 2650,
+  "unitTests": 4,
+  "runtimeScenarios": [
+    {
+      "node": "fabric-1.20.1",
+      "mode": "bubble",
+      "candidateSHA256": "0673c6e2c6ac79f013fdb45367712e32b044bf0fbad80bfb50d267fa597cc9ca",
+      "observerSHA256": "208b0e41f7df15b72af0bf8a4413cf2c30150304879d18a8d34bcf380bdcf392",
+      "prices": [
+        10,
+        11
+      ],
+      "wallet": [
+        100,
+        90,
+        79
+      ],
+      "ironIngotCounts": [
+        1,
+        2
+      ],
+      "actualClient": [
+        2560,
+        1440
+      ],
+      "noticeChannel": "one marked Bubble business notice, no same-message native duplicate",
+      "toastConversion": false,
+      "receiptSHA256": "569d2d00f36b1c37a985558216f51dc0110586d533672633b634e490e757a3ac",
+      "serverLogSHA256": "d8b07f8dd300ecd43451971b2921bc51715703c6f89dd8e6e104f3a0acf3a8ed",
+      "clientLogSHA256": "08bc542731b6569f20204c528cedb6cacea05963fb3bfd207cd8ec345eb7d32e"
+    },
+    {
+      "node": "fabric-1.21.1",
+      "mode": "native",
+      "candidateSHA256": "ae8cf22840c72afcc5c659fbc3916a48965347c4c3f29c23be0b17d3b42bc4ee",
+      "observerSHA256": "2770fa5e0a5c06112186b987e6237d2990d04b22f1cf5d404f85622cbd83258f",
+      "prices": [
+        10,
+        11
+      ],
+      "wallet": [
+        100,
+        90,
+        79
+      ],
+      "ironIngotCounts": [
+        1,
+        2
+      ],
+      "actualClient": [
+        2560,
+        1440
+      ],
+      "noticeChannel": "native chat with Bubble not installed",
+      "toastConversion": null,
+      "receiptSHA256": "b6872595dc35ec5ce735e558cd347c96d6aa6a58ff5d3ded741ba4c703228da5",
+      "serverLogSHA256": "b0800079479571564d73a229c31ced5dcede631abed348ffad988e5b622d6328",
+      "clientLogSHA256": "db19c21fabe3eef0f27f0b0904a502f4c725e8b66cc82c885c009b4bce4bb1d6"
+    },
+    {
+      "node": "forge-1.20.1",
+      "mode": "bubble",
+      "candidateSHA256": "994d3103a02ce0e329dc90084a5a785c598d45622eb3dc58976d210f28f4dec2",
+      "observerSHA256": "fee86c1eee3808f4be04a7a8b7b822f0efe69da76cc2eb936c3f544ba5f814a1",
+      "prices": [
+        10,
+        11
+      ],
+      "wallet": [
+        100,
+        90,
+        79
+      ],
+      "ironIngotCounts": [
+        1,
+        2
+      ],
+      "actualClient": [
+        2560,
+        1440
+      ],
+      "noticeChannel": "one marked Bubble business notice, no same-message native duplicate",
+      "toastConversion": false,
+      "receiptSHA256": "49026e83c86cf1ba475791ce153ec176aef53423d69573219662db685ca22a49",
+      "serverLogSHA256": "e16101c8c68045fcad3033ac667569c4b8fdc940ab451eedc55a60396e9868cc",
+      "clientLogSHA256": "5f1307873b6c25e64ec2a707aa5c3b66a93d0e1a66b2fbc0ae74ffeee59ef3a4"
+    },
+    {
+      "node": "neoforge-1.21.1",
+      "mode": "native",
+      "candidateSHA256": "625762963059bd2f9bb08cf8403cbd0fbeec897bcf5055c472af7d5c9af3a8d4",
+      "observerSHA256": "f25e5aeea55b7ad0e4688f01db07f7464cd87f02b7423128941fcf9a8947f577",
+      "prices": [
+        10,
+        11
+      ],
+      "wallet": [
+        100,
+        90,
+        79
+      ],
+      "ironIngotCounts": [
+        1,
+        2
+      ],
+      "actualClient": [
+        2560,
+        1440
+      ],
+      "noticeChannel": "native chat with Bubble not installed",
+      "toastConversion": null,
+      "receiptSHA256": "f5acc5333088c7953b4a627acb493c4dedee321d0d0ee4094c3b302b24f85389",
+      "serverLogSHA256": "6a4da183bae152edce80ef4db61f3d758141f3474652f13f827d46a3ff7972d0",
+      "clientLogSHA256": "dab73fc71a3f0e87e0aaa20cc693659e7f6c5541e438d7de56bfafff7a8067f4"
+    }
+  ],
+  "realClientServerScenarios": 4,
+  "realDynamicPurchases": 8,
+  "runtimeScope": "Four current production artifacts in fresh real games; 26.1.2 source roots are covered by native check/build and exact normalized historical artifact parity, not fresh in-game clients.",
+  "scope": "DynamicPricingService only: no wallet behavior changes, no optional dependency changes, no default merge, no release/tag/CF/action dispatch."
+}

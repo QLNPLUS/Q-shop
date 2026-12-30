@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"qshop_pricing_probe","version":"1.0.0","name":"QShop Pricing QA Observer","environment":"client","entrypoints":{"client":["qa.ProbeEntrypoint"]},"depends":{"fabricloader":"*","fabric-api":"*","minecraft":"*"}}

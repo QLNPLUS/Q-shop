@@ -1,0 +1,101 @@
+// Narrow, native-Gradle-compatible projection of the authoritative Stonecutter template.
+// This recognizes only non-nested, named boolean flags in exactly the reviewed source.
+// The opt-in official 0.10.2 controller independently validates every projection.
+// Normal wrappers need no root Gradle/JDK25 bootstrap and no tracked generated copies.
+def controller = file('../../multiversion')
+def routingFile = new File(controller, 'dynamic-pricing-routing.properties')
+def template = new File(controller, 'src/main/java/com/qshop/trade/DynamicPricingService.java')
+def routing = new Properties()
+routingFile.withReader('UTF-8') { routing.load(it) }
+def flags = routing.getProperty('flags').split(',') as Set
+def getFlags = { String profile ->
+    String raw = routing.getProperty('profile.' + profile)
+    if (raw == null) throw new GradleException("Missing native pricing profile: " + profile)
+    def selected = raw.split(',').findAll { !it.isEmpty() } as Set
+    if (!flags.containsAll(selected)) throw new GradleException("Unexpected pricing flag in " + profile)
+    selected
+}
+def profile = routing.getProperty('target.' + projectDir.name)
+if (profile == null) throw new GradleException('Unregistered pricing source target: ' + projectDir.name)
+def enabled = getFlags(profile)
+def vcsFlags = getFlags('fabric-1.20.1')
+def openPattern = ~/^([ \t]*)\/\/\? if ([a-z]+) \{$/
+def endPattern = ~/^([ \t]*)(\*\/)?\/\/\?\}(?: else(?: if ([a-z]+))? (\{))?$/
+def generated = layout.buildDirectory.file('generated/sources/qshopPricing/com/qshop/trade/DynamicPricingService.java')
+def projection = tasks.register('generateQShopPricingSource') {
+    inputs.files(template, routingFile, file('../../gradle/stonecutter-pricing.gradle'))
+    inputs.property('profile', profile)
+    outputs.file(generated)
+    doLast {
+        String canonical = template.getText('UTF-8').replace('\r\n', '\n')
+        if (!canonical.endsWith('\n')) throw new GradleException('Pricing template must end in newline')
+        def lines = canonical.substring(0, canonical.length()-1).split('\n', -1)
+        def output = new StringBuilder()
+        def body = []
+        String indent = null
+        boolean selected = false, vcsSelected = false, picked = false, vcsPicked = false, elseSeen = false
+        int blocks = 0
+        def select = { String flag ->
+            if (flag != null && !flags.contains(flag)) throw new GradleException('Unknown pricing condition: ' + flag)
+            selected = !picked && (flag == null || enabled.contains(flag))
+            vcsSelected = !vcsPicked && (flag == null || vcsFlags.contains(flag))
+            picked |= selected
+            vcsPicked |= vcsSelected
+        }
+        lines.each { String line ->
+            def opening = openPattern.matcher(line)
+            def closing = endPattern.matcher(line)
+            if (indent == null) {
+                if (opening.matches()) {
+                    indent = opening.group(1)
+                    picked = false; vcsPicked = false; elseSeen = false
+                    select(opening.group(2)); body = []; blocks++
+                } else {
+                    if (line.contains('//?')) throw new GradleException('Unexpected pricing marker: ' + line)
+                    output.append(line).append('\n')
+                }
+            } else if (closing.matches()) {
+                if (closing.group(1) != indent || body.isEmpty()) throw new GradleException('Invalid pricing branch indentation/body')
+                boolean inactive = body[0].startsWith(indent + '/*')
+                if (inactive != (closing.group(2) != null) || inactive == vcsSelected)
+                    throw new GradleException('Pricing template comment state does not match the VCS profile')
+                if (inactive) body[0] = indent + body[0].substring(indent.length()+2)
+                if (selected) body.each { output.append(it).append('\n') }
+                if (closing.group(4) != null) {
+                    if (elseSeen) throw new GradleException('Pricing conditional after else')
+                    String flag = closing.group(3)
+                    elseSeen = flag == null
+                    select(flag)
+                    body = []
+                } else {
+                    indent = null; body = []
+                }
+            } else {
+                if (line.contains('//?')) throw new GradleException('Nested or unsupported pricing marker: ' + line)
+                if (line.contains('*/')) throw new GradleException('Unexpected block comment in pricing conditional body')
+                body.add(line)
+            }
+        }
+        if (indent != null || blocks != 10) throw new GradleException('Pricing conditional inventory changed; review the projection')
+        def out = generated.get().asFile
+        out.parentFile.mkdirs()
+        out.setText(output.toString(), 'UTF-8')
+        println "QSHOP_STONECUTTER_PRICING target=" + projectDir.name + " profile=" + profile +
+            " sha256=" + java.security.MessageDigest.getInstance('SHA-256').digest(out.bytes).encodeHex().toString()
+    }
+}
+ext.qshopPricingProjection = projection
+ext.qshopPricingGeneratedFile = generated.get().asFile
+
+ext.qshopPricingExpectedFile = qshopPricingGeneratedFile
+tasks.named('compileJava') {
+    dependsOn projection
+    doFirst {
+        File expected = project.ext.qshopPricingExpectedFile.canonicalFile
+        def actual = source.files.findAll { it.name == 'DynamicPricingService.java' }.collect { it.canonicalFile }
+        if (actual != [expected] || !expected.isFile())
+            throw new GradleException('Unexpected native DynamicPricingService input: ' + actual)
+        println "QSHOP_STONECUTTER_PRICING_NATIVE target=" + projectDir.name + " sha256=" +
+            java.security.MessageDigest.getInstance('SHA-256').digest(expected.bytes).encodeHex().toString()
+    }
+}
