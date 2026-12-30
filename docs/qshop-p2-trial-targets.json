@@ -64,7 +64,7 @@
       "com/qshop/market/MarketLinkRules.java",
       "com/qshop/trade/core/ShopCloseGate.java"
     ],
-    "platformCompatibilitySourceCount": 8,
+    "platformCompatibilitySourceCount": 10,
     "platformCompatibilityJavaSources": [
       "com/qshop/cmd/RequesterVisibilityCommands.java",
       "com/qshop/shop/EntryPricingRule.java",
@@ -73,7 +73,9 @@
       "com/qshop/shop/RequesterVisibilityDocument.java",
       "com/qshop/trade/TradePlannerShadow.java",
       "com/qshop/market/LinkedMarketWorld.java",
-      "com/qshop/shop/RequesterPreviewData.java"
+      "com/qshop/shop/RequesterPreviewData.java",
+      "com/qshop/notice/QShopLocalNotices.java",
+      "com/qshop/notice/QShopNotices.java"
     ],
     "assetCount": 75,
     "goldenRunner": "common/src/platformCompatTest/java/com/qshop/api/PricingGoldenFixtures.java",
