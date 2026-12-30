@@ -1,19 +1,21 @@
-# QShop —— Forge 1.20.1 服务器商店模组
+# QShop
 
 > **[Downloads by Minecraft version & loader / 各平台正式版下载](RELEASES.md)** · CurseForge · SHA-256
-> The documentation below describes an older branch. / 下文对应历史分支，最新版本请看上方索引。
+> Unreleased development changes may be documented below. For published files, use the release index above. / 下文含开发中的功能；已发布文件请以上方下载索引为准。
 
-一个灵活的多功能商店模组:交易 GUI、多种非物品货币、购买/出售/以物换物、游戏内编辑、
-多商店(id / uuid)、KubeJS 集成、全服/个人限购、购买后执行指令。
 
-当前版本：**1.6.1**（Forge 1.20.1）
+QShop 是一个服务器商店模组，支持买卖、以物换物和币币兑换，可在游戏内编辑条目、配置货币与限购。动态价格按实际成交份数统计；[条目定价与随机市场说明](docs/entry-pricing-v2.md) · [联动市场开发说明](docs/linked-markets-v2.md)。
+
+[QShop 2.4.1 与 Requester、Sell Box 的 12 组新增构建目标和验收说明](docs/qshop-suite-ports.md)
+
+下表保留 QShop 2.3.2 的六个平台记录，每个目标独立打包。客户端和服务器请使用同一目标、同一版本的 JAR。 · [English](README_EN.md)
 
 ## 功能清单
 
 | 需求 | 实现 |
 | --- | --- |
 | 1. 交易界面 | 客户端 GUI:网格布局(列×行),条目显示物品+价格;点击条目弹出**交易子窗口**,用**滑块+输入框**设置数量(滑块上限按余额/背包/限额自动计算) |
-| 2. 多种非物品货币 | 货币定义在 `serverconfig/qshop/currencies.json`,余额保存在玩家数据(Capability);每个商店可配置 `currency` 作为**默认展示货币**,主界面只显示该货币余额 |
+| 2. 多种非物品货币 | 货币定义在 `serverconfig/qshop/currencies.json`,余额保存在玩家数据（Forge capability 或 NeoForge attachment）;每个商店可配置 `currency` 作为**默认展示货币**,主界面只显示该货币余额 |
 | 3. 购买 / 出售 / 一次性数量 | 交易子窗口里通过滑块/输入框自由设置每次交易数量(单位数);条目物品的 `count` 表示一个交易单位包含的物品数量 |
 | 4. 以物换物 | `BARTER` 类型条目(give ⇄ receive,可附加货币费用),格子上显示需求物品数量+图标;另有 `COMMAND` 类型:支付货币后执行指令(无物品交换) |
 | 5. 游戏内编辑 | **仅创造模式**显示编辑模式(GUI):点击条目编辑价格/货币/数量/限购/重置周期/指令(提权、静默用**勾选框**);"添加条目"按钮支持购买/出售/交换/指令四种类型,字段随类型联动;垃圾桶图标删除条目;另有 `/qshop edit` 指令 |
@@ -21,39 +23,33 @@
 | 7. KubeJS 打开商店 | 脚本绑定 `QShop.open('id', player)` / `QShop.openByUuid('uuid', player)` |
 | 8. 限购 | 每个条目可设 `globalLimit`(全服)和`playerLimit`(个人),按交易单位/购买次数统计,支持每日/每周/每月自动重置 |
 | 9. 购买指令 | 交易完成后执行指令,每条可设 `op`(提权到 4 级)和 `silent`(静默) |
-| 10. KubeJS 商店管理 | Builder-first: `QShop.entry(...).add()` / `QShop.tab(...).add()` / `QShop.getShop/getTab/getEntry` |
+| 10. KubeJS 商店管理（仅支持的目标） | Builder-first: `QShop.entry(...).add()` / `QShop.tab(...).add()` / `QShop.getShop/getTab/getEntry` |
 | 11. 材质 GUI | 界面元素全部使用**拆分贴图**(`assets/qshop/textures/gui/` 下一个元素一个 PNG:面板/格子/按钮/输入框/滑块/勾选框/图标),可直接单独修改;带边框元素九宫格绘制不拉伸 |
 
-## 构建
+## 安装与可选集成
 
-- 需要 JDK 17(本机路径已写在 `gradle.properties` 的 `org.gradle.java.home`,不对请修改)
-- 首次构建需要联网下载依赖
+| Minecraft | Forge 或 NeoForge | Fabric（必须安装配套 Fabric API） | 游戏 Java |
+| --- | --- | --- | --- |
+| 1.20.1 | Forge：可选 KubeJS 6 | 可选 KubeJS 6，公开版从 QShop 2.3.1 起支持 | 17 |
+| 1.21.1 | NeoForge：可选插件，历史测试覆盖基础交易回调 | **不支持 KubeJS** | 21 |
+| 26.1.2 | NeoForge：可选插件，历史测试覆盖基础交易回调 | **不支持 KubeJS** | 25 |
 
-```bash
-# 如果 gradle/wrapper/gradle-wrapper.jar 不存在,先下载(需要联网):
-curl -L -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.1.1/gradle/wrapper/gradle-wrapper.jar
+普通商店不依赖 KubeJS、FTB Quests 或 JEI。FTB Quests、JEI 可选桥接不依赖 KubeJS；准确版本和验证范围见[支持矩阵](docs/qshop-support-matrix.md)。想使用脚本先看 [KubeJS 支持说明](KUBEJS_WIKI_CN.md)。Jade 是附属方块的可选 HUD，不是本体依赖。不承诺跨版本或跨加载器转换存档。
 
-gradlew.bat build          # Windows
-# 产物在 build/libs/qshop-forge-1.20.1-1.6.1.jar
-```
+启用客户端布局调试后，F8 直接选中当前交易网格。按是否有滚动条分开记位置；短页默认整块水平居中，Delete 只重置当前状态。见 [F8 使用说明](docs/qshop-f8-grid-layout.md)。
 
-也可以直接用 IntelliJ IDEA 打开 `build.gradle` 导入,运行 `runClient` / `runServer` 调试。
+## 分平台构建
 
-## CurseForge 自动发布
+| 平台 | 构建目录 | 构建 JDK | Gradle |
+| --- | --- | --- | --- |
+| Forge 1.20.1 | [platforms/forge-1.20.1](platforms/forge-1.20.1/) | 17 | 8.1.1 |
+| Fabric 1.20.1 | [platforms/fabric-1.20.1](platforms/fabric-1.20.1/) | 17 | 8.8 |
+| NeoForge 1.21.1 | [platforms/neoforge-1.21.1](platforms/neoforge-1.21.1/) | 21 | 8.8 |
+| Fabric 1.21.1 | [platforms/fabric-1.21.1](platforms/fabric-1.21.1/) | 25 + 21 工具链 | 9.6.1 |
+| NeoForge 26.1.2 | [platforms/neoforge-26.1.2](platforms/neoforge-26.1.2/) | 25 | 9.2.1 |
+| Fabric 26.1.2 | [platforms/fabric-26.1.2](platforms/fabric-26.1.2/) | 25 | 9.6.1 |
 
-仓库包含 `.github/workflows/curseforge-publish.yml`。创建并发布 GitHub Release 后, GitHub Actions 会自动构建并上传 Forge 1.20.1 和 NeoForge 1.21.1 两个 JAR 到同一个 CurseForge 项目。NeoForge 默认从 `neoforge-1.21.1` 分支构建。也可以从 Actions 页面手动触发工作流补发指定 tag,并指定 NeoForge 分支或 tag。
-
-首次使用前,在 GitHub 仓库的 `Settings -> Secrets and variables -> Actions` 中配置:
-
-- Repository variable `CURSEFORGE_PROJECT_ID`: `1654563`
-- Repository secret `CURSEFORGE_TOKEN`: CurseForge API token
-
-`CF_DESCRIPTION.md` 是用于复制到 CurseForge 项目页面的文档, CurseForge API 发布文件时不会自动修改项目描述;项目描述仍需在 CurseForge 后台更新。
-
-> KubeJS 是可选依赖(坐标 `dev.latvian.mods:kubejs-forge`)。若依赖解析失败:
-> 注释 `build.gradle` 里 `compileOnly fg.deobf(...)` 两行,删除
-> `src/main/java/com/qshop/kubejs` 目录和
-> `src/main/resources/META-INF/services/dev.latvian.mods.kubejs.KubeJSPlugin` 文件即可(仅失去 KubeJS 功能)。
+设置对应的 `JAVA_HOME`，进入目标目录运行 `gradlew.bat check build`（Linux/macOS：`./gradlew check build`）。产物在各目标的 `build/libs/`；安装正式或重映射产物，不装 dev JAR。Fabric 1.21.1 构建用 JDK 25 和 JDK 21 工具链，游戏运行仍用 Java 21。见[开发手册](docs/qshop-development.md)、[界面说明](SCREENS.md)和[验证记录](docs/qshop-multiversion-validation.md)。构建或 CI 校验不等于发布。
 
 ## 配置文件
 

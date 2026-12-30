@@ -1,0 +1,23 @@
+// Shared production-Component tests. From a platform directory run gradlew verifyBusinessNotices.
+def fixtures = file('../../common/src/businessNoticeTest')
+def contract = sourceSets.create('businessNoticeChecks') {
+    java.srcDir new File(fixtures, 'java')
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+}
+def optionalProvider = sourceSets.create('businessNoticeFake') { java.srcDir new File(fixtures, 'fake') }
+def checks = ['absent', 'present'].collect { selection ->
+    tasks.register("businessNotice${selection.capitalize()}", JavaExec) {
+        group = 'verification'
+        dependsOn tasks.named(contract.classesTaskName)
+        if (selection == 'present') dependsOn tasks.named(optionalProvider.classesTaskName)
+        classpath = contract.output + sourceSets.main.output + sourceSets.main.compileClasspath +
+                (selection == 'present' ? optionalProvider.output : files())
+        workingDir = layout.buildDirectory.dir("qa/business-notices/$selection").get().asFile
+        doFirst { workingDir.mkdirs() }
+        mainClass.set('com.qshop.notice.BusinessNoticeChecks')
+        args selection
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion = project.java.toolchain.languageVersion })
+    }
+}
+tasks.register('verifyBusinessNotices') { dependsOn checks }
+tasks.named('check') { dependsOn checks }

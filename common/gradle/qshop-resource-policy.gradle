@@ -1,0 +1,87 @@
+// P1: identical assets live in common, never in a platform resource overlay.
+def qshopOverlays = [
+    'forge-1.20.1': [
+        'META-INF/mods.toml', 'qshop-cobbledollars.mixins.json',
+        'META-INF/services/dev.latvian.mods.kubejs.KubeJSPlugin'
+    ],
+    'neoforge-1.21.1': ['META-INF/neoforge.mods.toml', 'qshop-cobbledollars.mixins.json'],
+    'neoforge-26.1.2': ['META-INF/neoforge.mods.toml'],
+    'fabric-1.20.1': ['fabric.mod.json', 'qshop-cobbledollars.mixins.json'],
+    'fabric-1.21.1': ['fabric.mod.json', 'qshop.accesswidener', 'qshop-cobbledollars.mixins.json']
+]
+def nativeTargets = ['1.21.4', '1.21.5', '1.21.8', '1.21.10', '1.21.11', '26.2', '26.3', '26.4', '26.4.1']
+        .collect { 'neoforge-' + it }
+nativeTargets.each { target ->
+    qshopOverlays[target] = ['META-INF/neoforge.mods.toml', 'META-INF/accesstransformer.cfg']
+}
+def qshopExpectedOverlay = [
+    'config/qshop/currencies.json',
+    'config/qshop/shops/starter.json',
+    'kubejs.plugins.txt',
+    'pack.mcmeta'
+] + (qshopOverlays[projectDir.name] ?: [])
+if (projectDir.name == 'fabric-1.21.1' || projectDir.name in nativeTargets) {
+    qshopExpectedOverlay = qshopExpectedOverlay.findAll { it != 'kubejs.plugins.txt' }
+}
+if (!qshopOverlays.containsKey(projectDir.name)) {
+    throw new GradleException("No QShop resource allowlist for ${projectDir.name}")
+}
+def qshopPlatformTree = fileTree('src/main/resources')
+def qshopSharedTree = fileTree('../../common/src/main/resources')
+// The three Forge-family adapters share these optional assets. Fabric keeps its own
+// already validated source set and never sees the common optional resource root.
+def qshopJeiOverlayRoot = file('../../common/src/jei/resources')
+def qshopJeiOverlayTree = projectDir.name == 'fabric-1.20.1' ? null : fileTree(qshopJeiOverlayRoot)
+def qshopExpectedJeiOverlay = [
+    'assets/qshop/textures/gui/jei_offer.png',
+    'assets/qshop_jei/lang/en_us.json',
+    'assets/qshop_jei/lang/zh_cn.json'
+] as Set
+if (qshopJeiOverlayTree != null) {
+    sourceSets.main.resources.srcDir(qshopJeiOverlayRoot)
+}
+def qshopResourcePaths = { tree ->
+    def paths = [] as Set
+    tree.visit { detail ->
+        if (!detail.directory) {
+            paths.add(detail.relativePath.pathString)
+        }
+    }
+    paths
+}
+def qshopVerifyResourceLayout = tasks.register('qshopVerifyResourceLayout') {
+    group = 'verification'
+    description = 'Check shared QShop assets and the exact per-platform resource overlay.'
+    inputs.files(qshopPlatformTree, qshopSharedTree)
+    if (qshopJeiOverlayTree != null) {
+        inputs.files(qshopJeiOverlayTree)
+    }
+    doLast {
+        def shared = qshopResourcePaths(qshopSharedTree)
+        if (shared.empty || shared.any { !it.startsWith('assets/qshop/') }) {
+            throw new GradleException('The shared QShop resource tree must contain only assets/qshop files.')
+        }
+        def overlay = qshopResourcePaths(qshopPlatformTree)
+        def missing = qshopExpectedOverlay - overlay
+        def unexpected = overlay - qshopExpectedOverlay
+        def collisions = shared.intersect(overlay)
+        if (qshopJeiOverlayTree != null) {
+            def optional = qshopResourcePaths(qshopJeiOverlayTree)
+            if (optional != qshopExpectedJeiOverlay) {
+                throw new GradleException("QShop JEI resource layout mismatch. Missing: ${qshopExpectedJeiOverlay - optional}; unexpected: ${optional - qshopExpectedJeiOverlay}")
+            }
+            collisions = collisions + optional.intersect(shared + overlay)
+        }
+        if (collisions) {
+            throw new GradleException("QShop resource present in multiple source roots: ${collisions}")
+        }
+        if (missing || unexpected) {
+            throw new GradleException("QShop resource overlay mismatch. Missing: ${missing}; unexpected: ${unexpected}")
+        }
+    }
+}
+tasks.named('processResources').configure {
+    dependsOn qshopVerifyResourceLayout
+    // Also reject collisions from generated resources or later added source roots.
+    duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.FAIL
+}

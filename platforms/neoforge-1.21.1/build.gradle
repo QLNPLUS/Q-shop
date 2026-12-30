@@ -1,0 +1,253 @@
+plugins {
+    id 'java-library'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+// 版本号来自 gradle.properties 的 mod_version（本分支不用 forge 分支写死在 build.gradle 的写法）
+version = mod_version
+group = mod_group_id
+base { archivesName = "${mod_id}-neoforge-1.21.1" }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+def qshopSharedResources = file('../../common/src/main/resources')
+
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+    srcDir qshopSharedResources
+}
+
+apply from: '../../common/gradle/qshop-resource-policy.gradle'
+
+neoForge {
+    version = neo_version
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+        data {
+            data()
+            programArguments.addAll '--mod', mod_id, '--all',
+                    '--output', file('src/generated/resources/').absolutePath,
+                    '--existing', file('src/main/resources/').absolutePath,
+                    '--existing', qshopSharedResources.absolutePath
+        }
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+repositories {
+    // Dedicated local mirror for reproducible, offline development if supplied.
+    if (providers.gradleProperty('qshopJeiMaven').isPresent()) {
+        maven {
+            name = 'qshopJeiMirror'
+            url = uri(providers.gradleProperty('qshopJeiMaven').get())
+            content { includeGroup 'mezz.jei' }
+        }
+    }
+    maven {
+        name = 'qshopJeiUpstream'
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup 'mezz.jei' }
+    }
+    mavenCentral()
+    maven { name = 'NeoForge'; url = 'https://maven.neoforged.net/releases/' }
+    maven { name = 'Latvian'; url = 'https://maven.latvian.dev/releases' }
+    maven { name = 'Architectury'; url = 'https://maven.architectury.dev/' }
+    maven { name = 'FTB'; url = 'https://maven.ftb.dev/releases' }
+}
+
+// Optional local dependency directory for development; CI leaves it unset.
+def localModsDir = findProperty('local_mods_dir')
+        ? file(findProperty('local_mods_dir').toString())
+        : null
+def localMod = { String pattern ->
+    localModsDir != null && localModsDir.exists()
+            ? fileTree(localModsDir).matching { include pattern }.files
+            : []
+}
+def addOptionalMod = { String configuration, String notation, String pattern ->
+    def files = localMod(pattern)
+    dependencies.add(configuration, files ? project.files(files) : notation)
+}
+
+dependencies {
+    // APIs compile the opt-in client bridge. No JEI dependency is imposed on users or servers.
+    compileOnly('mezz.jei:jei-' + minecraft_version + '-common-api:' + jei_version) { transitive = false }
+    compileOnly('mezz.jei:jei-' + minecraft_version + '-neoforge-api:' + jei_version) { transitive = false }
+    if (providers.gradleProperty('qshopDevJei').getOrElse('false') == 'true') {
+        runtimeOnly('mezz.jei:jei-' + minecraft_version + '-neoforge:' + jei_version) { transitive = false }
+    }
+    addOptionalMod('compileOnly', "dev.latvian.mods:kubejs-neoforge:${kubejs_version}", 'kubejs-neoforge-*.jar')
+    addOptionalMod('compileOnly', 'dev.latvian.mods:rhino:2101.2.7-build.85', 'rhino-*.jar')
+    addOptionalMod('compileOnly', "dev.ftb.mods:ftb-quests-neoforge:${ftb_quests_version}", '*ftb-quests-neoforge-*.jar')
+    addOptionalMod('compileOnly', "dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}", 'ftb-library-neoforge-*.jar')
+    addOptionalMod('compileOnly', "dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}", '*ftb-teams-neoforge-*.jar')
+    addOptionalMod('compileOnly', 'dev.architectury:architectury-neoforge:13.0.11', 'architectury-*-neoforge.jar')
+    addOptionalMod('runtimeOnly', "dev.latvian.mods:kubejs-neoforge:${kubejs_version}", 'kubejs-neoforge-*.jar')
+    addOptionalMod('runtimeOnly', 'dev.latvian.mods:rhino:2101.2.7-build.85', 'rhino-*.jar')
+    addOptionalMod('runtimeOnly', "dev.ftb.mods:ftb-quests-neoforge:${ftb_quests_version}", '*ftb-quests-neoforge-*.jar')
+    addOptionalMod('runtimeOnly', "dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}", 'ftb-library-neoforge-*.jar')
+    addOptionalMod('runtimeOnly', "dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}", '*ftb-teams-neoforge-*.jar')
+    addOptionalMod('runtimeOnly', 'dev.architectury:architectury-neoforge:13.0.11', 'architectury-*-neoforge.jar')
+}
+
+tasks.named('processResources').configure {
+    def replaceProperties = [
+            minecraft_version: minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version: neo_version,
+            neo_version_range: neo_version_range,
+            loader_version_range: loader_version_range,
+            mod_id: mod_id,
+            mod_name: mod_name,
+            mod_license: mod_license,
+            mod_version: mod_version,
+            mod_authors: mod_authors,
+            mod_description: mod_description,
+            kubejs_version: kubejs_version,
+            ftb_quests_version: ftb_quests_version,
+    ]
+    inputs.properties replaceProperties
+    filesMatching('META-INF/neoforge.mods.toml') { expand replaceProperties }
+}
+
+jar {
+    archiveFileName = "${mod_id}-neoforge-1.21.1-${mod_version}.jar"
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.version,
+                'Implementation-Vendor'   : mod_authors,
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+        ])
+    }
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) { from components.java }
+    }
+    repositories {
+        maven { url = layout.buildDirectory.dir('repo') }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+// Executable verification fixtures: no JUnit download or running Minecraft server required.
+// Keep headless checks independent of optional game runtime mods and of normal JUnit discovery.
+def qshopCommonDir = file('../../common')
+sourceSets.main.java {
+    srcDir new File(qshopCommonDir, 'src/main/java')
+    srcDir new File(qshopCommonDir, 'src/platformCompat/java')
+    srcDir new File(qshopCommonDir, 'src/sightplane/java')
+}
+
+def pricingCheckFiles = ['com/qshop/api/RandomMarketEngineTest.java',
+    'com/qshop/shop/EntryIdentityChecks.java', 'com/qshop/verification/EntryPricingAcceptance.java',
+    'com/qshop/api/PricingGoldenFixtures.java',
+    'com/qshop/net/Protocol6Fixtures.java', 'com/qshop/net/Protocol6Target.java',
+    'com/qshop/market/LinkedMarketChecks.java',
+    'com/qshop/jei/JeiPolicyChecks.java', 'com/qshop/net/jei/JeiCatalogServerAcceptance.java',
+    'com/qshop/shop/JeiJsonChecks.java', 'com/qshop/shop/RequesterVisibilityJsonChecks.java',
+    'com/qshop/shop/RequesterPickerChecks.java', 'com/qshop/verification/NeoJeiTestBootstrap.java']
+sourceSets {
+    pricingChecks {
+        java.srcDirs = ['src/test/java', new File(qshopCommonDir, 'src/test/java'),
+            new File(qshopCommonDir, 'src/platformCompatTest/java')]
+        java.include(pricingCheckFiles)
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+    test { java.exclude(pricingCheckFiles) }
+}
+def addPricingCheck = { String taskName, String entryPoint ->
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        description = "Run " + entryPoint
+        dependsOn tasks.named('pricingChecksClasses')
+        classpath = sourceSets.pricingChecks.output + sourceSets.main.output + sourceSets.main.compileClasspath
+        if (taskName == 'qshopJeiServerCheck' || taskName == 'qshopJeiJsonCheck' || taskName == 'qshopRequesterPickerChecks') {
+            // Vanilla bootstrap needs bundled Minecraft language/registry data. Keep optional
+            // runtime mods off the standalone verification classpath.
+            dependsOn tasks.named('createMinecraftArtifacts')
+            classpath += files(layout.buildDirectory.file(
+                    'moddev/artifacts/neoforge-' + neo_version + '-client-extra-aka-minecraft-resources.jar'))
+        }
+        workingDir = new File(buildDir, "pricing-verification")
+        doFirst { workingDir.mkdirs() }
+        mainClass.set(entryPoint)
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) })
+    }
+}
+def engineCheck = addPricingCheck('qshopMarketEngineTest', 'com.qshop.api.RandomMarketEngineTest')
+def entryCheck = addPricingCheck('qshopPricingAcceptance', 'com.qshop.verification.EntryPricingAcceptance')
+def goldenCheck = addPricingCheck('qshopPricingGolden', 'com.qshop.api.PricingGoldenFixtures')
+goldenCheck.configure {
+    args new File(qshopCommonDir, 'src/test/fixtures/pricing-v2.2.0.jsonl').absolutePath
+}
+
+def protocol6Check = addPricingCheck('qshopProtocol6Fixtures', 'com.qshop.net.Protocol6Fixtures')
+protocol6Check.configure {
+    workingDir = new File(buildDir, 'protocol6-verification')
+    args projectDir.name, new File(qshopCommonDir, "src/test/fixtures/protocol6/" + projectDir.name + ".hex").absolutePath
+    if (providers.gradleProperty("captureQShopWire").isPresent()) args 'capture'
+    // The vanilla language/bootstrap data is split out by ModDevGradle for 1.21.1.
+    classpath += files(layout.buildDirectory.file("moddev/artifacts/neoforge-${neo_version}-client-extra-aka-minecraft-resources.jar"))
+}
+def jeiPolicyCheck = addPricingCheck('qshopJeiPolicyChecks', 'com.qshop.jei.JeiPolicyChecks')
+def jeiServerCheck = addPricingCheck('qshopJeiServerCheck', 'com.qshop.net.jei.JeiCatalogServerAcceptance')
+def jeiJsonCheck = addPricingCheck('qshopJeiJsonCheck', 'com.qshop.shop.JeiJsonChecks')
+def linkedMarketCheck = addPricingCheck('qshopLinkedMarketCheck', 'com.qshop.market.LinkedMarketChecks')
+def requesterPickerCheck = addPricingCheck('qshopRequesterPickerChecks', 'com.qshop.shop.RequesterPickerChecks')
+tasks.named('check') {
+    dependsOn engineCheck, entryCheck, goldenCheck, protocol6Check, linkedMarketCheck, jeiPolicyCheck, jeiServerCheck, jeiJsonCheck, requesterPickerCheck
+}
+
+// 1.21.4/5/8 generate their ports from src/main/java. Keep that
+// stock input byte-equivalent; actual 1.21.1 alone selects these visual overrides.
+def qshopUiOriginal = file('src/main/java').toPath().toAbsolutePath().normalize()
+def qshopUiOverlay = file('src/sightplaneClient/java')
+sourceSets.main.java {
+    srcDir qshopUiOverlay
+    exclude { e ->
+        !e.directory && e.file.toPath().toAbsolutePath().normalize().startsWith(qshopUiOriginal) &&
+            new File(qshopUiOverlay, e.relativePath.pathString).isFile()
+    }
+}
+tasks.register('verifyQShopSurfaceOverlay') {
+    doLast {
+        def files = sourceSets.main.java.files.collect { it.toPath().toAbsolutePath().normalize() }.toSet()
+        fileTree(qshopUiOverlay).matching { include '**/*.java' }.files.each { enhanced ->
+            def ep=enhanced.toPath().toAbsolutePath().normalize()
+            def relative=qshopUiOverlay.toPath().toAbsolutePath().normalize().relativize(ep)
+            if (!files.contains(ep) || files.contains(qshopUiOriginal.resolve(relative)))
+                throw new GradleException("Incorrect Sightplane override selection: " + relative)
+        }
+    }
+}
+tasks.named('check') { dependsOn 'verifyQShopSurfaceOverlay' }
+apply from: '../../gradle/sightplane-surface-check.gradle'
+
+apply from: '../../gradle/business-notice-check.gradle'

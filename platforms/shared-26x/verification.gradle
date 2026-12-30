@@ -1,0 +1,58 @@
+// Standalone checks never import a loader and are never part of the shipped mod.
+def classesDir = layout.buildDirectory.dir('verification/core17')
+def compileChecks = tasks.register('compileQshopCoreChecks', JavaCompile) {
+    // Gson codecs and their integration test are verified by the loader build, not this JDK-only harness.
+    source fileTree('../../common/src/main/java') {
+        exclude 'com/qshop/market/LinkedMarketLedger.java', 'com/qshop/market/LinkedMarketPolicies.java'
+    }
+    source fileTree('../../common/src/test/java') {
+        exclude 'com/qshop/market/LinkedMarketChecks.java'
+    }
+    source fileTree('../shared-26x/verify')
+    classpath = files()
+    destinationDirectory.set(classesDir)
+    options.encoding = 'UTF-8'
+    options.release.set(17)
+    javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(minecraft_version.startsWith("1.21.") ? 21 : 25) })
+}
+def archiveTask = projectDir.name.startsWith('fabric-1.21.') ? 'remapJar' : 'jar'
+def archive = tasks.named(archiveTask).flatMap { it.archiveFile }
+def checks = tasks.register('qshopPlatformChecks', JavaExec) {
+    group = 'verification'
+    description = 'Run the Java 17 core tests and verify the loader-specific QShop archive.'
+    dependsOn compileChecks, tasks.named(archiveTask)
+    inputs.file(archive)
+    classpath = files(classesDir)
+    mainClass = 'com.qshop.verification.Platform26Checks'
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(minecraft_version.startsWith("1.21.") ? 21 : 25) })
+    enableAssertions = true
+    args archive.get().asFile.absolutePath, projectDir.name.split('-')[0], minecraft_version, project.version
+}
+tasks.named('check') { dependsOn checks }
+
+// Check actual compile inputs, after SDL and (26.4) render ABI generation.
+// A raw comparison on a newly added widget must not silently bypass the adapter.
+if (minecraft_version.startsWith('26.') && minecraft_version != '26.2') {
+    def effectiveSources = tasks.named('compileJava', JavaCompile)
+    def nativeChecks = tasks.register('qshopNativeInputChecks') {
+        group = 'verification'
+        dependsOn effectiveSources
+        doLast {
+            def rawInput = ~/\b(?:button|keyCode|mouseButton|modifiers|scanCode|event\.(?:button|key|keycode|input)\(\))\s*(?:==|!=|&)\s*\d+\b|\bGLFW_/
+            def gui = effectiveSources.get().source.files.findAll {
+                String path = it.path.replace('\\', '/')
+                path.contains('/com/qshop/client/') || path.contains('/com/qshop/compat/jei/')
+            }
+            if (!gui.any { it.name == 'ShopScreen.java' }) throw new GradleException("Missing shop input")
+            gui.each { src ->
+                src.eachLine('UTF-8') { line, number ->
+                    if (line =~ rawInput) {
+                        throw new GradleException("Raw input comparison: " + src.name + ':' + number)
+                    }
+                }
+            }
+            println("QSHOP_NATIVE_INPUT_OK " + gui.size() + " GUI/JEI files")
+        }
+    }
+    tasks.named('check') { dependsOn nativeChecks }
+}

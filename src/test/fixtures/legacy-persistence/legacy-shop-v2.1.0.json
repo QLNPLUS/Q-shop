@@ -1,0 +1,74 @@
+{
+  "id": "fixture_legacy",
+  "displayName": "Synthetic legacy market",
+  "currency": "coins",
+  "entries": [
+    {
+      "type": "buy",
+      "item": {
+        "item": "minecraft:diamond",
+        "count": 4
+      },
+      "currency": "coins",
+      "price": 100,
+      "dynamicPricing": {
+        "enabled": true,
+        "mode": "STEP",
+        "scope": "GLOBAL",
+        "direction": "AUTO",
+        "countBy": "ITEMS",
+        "stepVolume": 1,
+        "stepPercent": 10,
+        "minMultiplier": 0.5,
+        "maxMultiplier": 2,
+        "reset": "FOLLOW_LIMIT"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000201",
+      "type": "buy",
+      "item": {
+        "item": "minecraft:diamond",
+        "count": 4
+      },
+      "currency": "coins",
+      "price": 100,
+      "dynamicPricing": {
+        "enabled": true,
+        "mode": "STEP",
+        "scope": "GLOBAL",
+        "direction": "AUTO",
+        "countBy": "ITEMS",
+        "stepVolume": 1,
+        "stepPercent": 10,
+        "minMultiplier": 0.5,
+        "maxMultiplier": 2,
+        "reset": "NEVER"
+      }
+    },
+    {
+      "uuid": "00000000-0000-4000-8000-000000000202",
+      "type": "sell",
+      "item": {
+        "item": "minecraft:oak_log",
+        "count": 8
+      },
+      "currency": "coins",
+      "price": 100,
+      "globalLimit": 20,
+      "limitReset": "DAILY",
+      "dynamicPricing": {
+        "enabled": true,
+        "mode": "RANDOM",
+        "scope": "GLOBAL",
+        "direction": "AUTO",
+        "countBy": "UNITS",
+        "stepVolume": 1,
+        "stepPercent": 10,
+        "minMultiplier": 0.5,
+        "maxMultiplier": 2,
+        "randomInterval": "MINECRAFT_DAY"
+      }
+    }
+  ]
+}

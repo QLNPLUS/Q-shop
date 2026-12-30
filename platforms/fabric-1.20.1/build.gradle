@@ -1,0 +1,172 @@
+plugins {
+    id 'fabric-loom' version '1.7.4'
+}
+
+group = 'com.qshop'
+version = project.mod_version
+base {
+    archivesName = 'qshop-fabric-1.20.1'
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.ftb.dev/releases'; content { includeGroup 'dev.ftb.mods' } }
+    maven { url = 'https://maven.latvian.dev/releases'; content { includeGroup 'dev.latvian.mods' } }
+    maven { url = 'https://maven.architectury.dev/'; content { includeGroup 'dev.architectury' } }
+    maven {
+        name = 'qshopJeiUpstream'
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup 'mezz.jei' }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    // Optional integrations: compile against real Fabric APIs, never bundle these mods.
+    // Avoid pulling alternative loaders, recipe viewers and launcher dependencies into the build.
+    def optional = [
+        'dev.ftb.mods:ftb-quests-fabric:2001.4.22',
+        'dev.ftb.mods:ftb-library-fabric:2001.2.13',
+        'dev.ftb.mods:ftb-teams-fabric:2001.3.1',
+        'dev.latvian.mods:kubejs-fabric:2001.6.5-build.14',
+        'dev.latvian.mods:rhino-fabric:2001.2.2-build.18',
+        'dev.architectury:architectury-fabric:9.1.12'
+    ]
+    optional.each { coordinate -> modCompileOnly(coordinate) { transitive = false } }
+    // Its Maven POM selects the Common API in Fabric's intermediary namespace.
+    def jeiVersion = '15.20.0.129'
+    modCompileOnly "mezz.jei:jei-1.20.1-fabric-api:${jeiVersion}"
+    if (providers.gradleProperty('qshopDevJei').getOrElse('false') == 'true') {
+        modLocalRuntime("mezz.jei:jei-1.20.1-fabric:${jeiVersion}") { transitive = false }
+    }
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+loom {
+    runs {
+        client { runDir 'run/client' }
+        server { runDir 'run/server' }
+    }
+}
+
+def commonDir = file('../../common')
+sourceSets.main.java {
+    srcDir new File(commonDir, 'src/main/java')
+    srcDir new File(commonDir, 'src/platformCompat/java')
+}
+sourceSets.main.resources {
+    srcDir new File(commonDir, 'src/main/resources')
+}
+
+apply from: '../../common/gradle/qshop-resource-policy.gradle'
+
+// Extra Fabric-only input, never a duplicated common or per-platform base resource.
+// Minecraft merges <namespace>/lang/<locale>.json dictionaries by translation key.
+def jeiResourceRoot = file('src/jei/resources')
+def jeiResourcePaths = [
+    'assets/qshop/textures/gui/jei_offer.png',
+    'assets/qshop_jei/lang/en_us.json',
+    'assets/qshop_jei/lang/zh_cn.json'
+] as Set
+sourceSets.main.resources.srcDir(jeiResourceRoot)
+def checkJeiResources = tasks.register('qshopVerifyJeiResources') {
+    inputs.dir(jeiResourceRoot)
+    doLast {
+        def actual = [] as Set
+        fileTree(jeiResourceRoot).visit { if (!it.directory) actual.add(it.relativePath.pathString) }
+        if (actual != jeiResourcePaths) throw new GradleException("Unexpected Fabric JEI resource layout: ${actual}")
+    }
+}
+tasks.named('processResources') { dependsOn checkJeiResources }
+
+tasks.named('processResources') {
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.named('jar') {
+    archiveClassifier = 'dev'
+    from(rootProject.file('../../LICENSE'))
+}
+tasks.named('remapJar') {
+    archiveClassifier = ''
+}
+
+def legacyFixtureDir = file('../../src/test/fixtures/legacy-persistence')
+def pricingCheckFiles = [
+    'com/qshop/api/RandomMarketEngineTest.java',
+    'com/qshop/api/PricingGoldenFixtures.java',
+    'com/qshop/trade/core/TradePlannerTest.java',
+    'com/qshop/net/Protocol6Fixtures.java',
+    'com/qshop/net/Protocol6Target.java',
+    'com/qshop/net/FabricProtocolFixtures.java',
+    'com/qshop/trade/FabricServerAcceptance.java',
+    'com/qshop/wallet/FabricWalletPersistenceChecks.java',
+    'com/qshop/jei/JeiPolicyChecks.java',
+    'com/qshop/net/jei/JeiCatalogServerAcceptance.java',
+    'com/qshop/shop/JeiJsonChecks.java', 'com/qshop/shop/RequesterVisibilityJsonChecks.java',
+    'com/qshop/shop/RequesterPickerChecks.java',
+    'LegacyPayloadChecks.java'
+]
+sourceSets {
+    pricingChecks {
+        java.srcDirs = ['src/test/java', new File(commonDir, 'src/test/java'), new File(commonDir, 'src/platformCompatTest/java'), legacyFixtureDir]
+        java.include(pricingCheckFiles)
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+    test { java.exclude(pricingCheckFiles) }
+}
+def addPricingCheck = { String taskName, String entryPoint ->
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        description = 'Run ' + entryPoint
+        dependsOn tasks.named('pricingChecksClasses')
+        classpath = sourceSets.pricingChecks.output + sourceSets.main.runtimeClasspath + sourceSets.main.compileClasspath
+        workingDir = new File(buildDir, 'pricing-verification')
+        doFirst { workingDir.mkdirs() }
+        mainClass.set(entryPoint)
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) })
+    }
+}
+def engineCheck = addPricingCheck('qshopMarketEngineTest', 'com.qshop.api.RandomMarketEngineTest')
+def plannerCheck = addPricingCheck('qshopTradePlannerTest', 'com.qshop.trade.core.TradePlannerTest')
+def goldenCheck = addPricingCheck('qshopPricingGolden', 'com.qshop.api.PricingGoldenFixtures')
+goldenCheck.configure {
+    args new File(commonDir, 'src/test/fixtures/pricing-v2.2.0.jsonl').absolutePath
+}
+def protocolCheck = addPricingCheck('qshopFabricProtocolFixtures', 'com.qshop.net.FabricProtocolFixtures')
+protocolCheck.configure {
+    args new File(commonDir, 'src/test/fixtures/protocol6/forge-1.20.1.hex').absolutePath
+}
+def serverCheck = addPricingCheck('fabricServerCheck', 'com.qshop.trade.FabricServerAcceptance')
+def walletCheck = addPricingCheck('qshopFabricWalletPersistenceChecks', 'com.qshop.wallet.FabricWalletPersistenceChecks')
+def legacyCheck = addPricingCheck('qshopFabricLegacyPayloadChecks', 'LegacyPayloadChecks')
+legacyCheck.configure {
+    args legacyFixtureDir.absolutePath, 'v2'
+}
+def jeiPolicyCheck = addPricingCheck('qshopJeiPolicyChecks', 'com.qshop.jei.JeiPolicyChecks')
+def jeiServerCheck = addPricingCheck('qshopJeiServerCheck', 'com.qshop.net.jei.JeiCatalogServerAcceptance')
+def jeiJsonCheck = addPricingCheck('qshopJeiJsonChecks', 'com.qshop.shop.JeiJsonChecks')
+def requesterPickerCheck = addPricingCheck('qshopRequesterPickerChecks', 'com.qshop.shop.RequesterPickerChecks')
+tasks.named('check') {
+    dependsOn jeiPolicyCheck, jeiServerCheck, jeiJsonCheck, requesterPickerCheck
+    dependsOn engineCheck, plannerCheck, goldenCheck, protocolCheck, serverCheck, walletCheck, legacyCheck
+}
+
+// Compile the optional bridge only in CobbleDollars-supported target builds.
+sourceSets.main.java.srcDir('../../common/src/cobbleDollars/java')
+
+apply from: '../../gradle/business-notice-check.gradle'

@@ -1,0 +1,21 @@
+package com.qshop.net;
+
+import com.qshop.market.LinkedMarketWorld;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+
+/** Removes only the sender's existing live market view. It never opens or authorizes a shop. */
+public record LinkedMarketViewClosedPacket(String shopId) implements CustomPacketPayload {
+    public static final Type<LinkedMarketViewClosedPacket> TYPE =
+            new Type<>(Identifier.fromNamespaceAndPath("qshop","linked_market_view_closed"));
+    public static final StreamCodec<FriendlyByteBuf, LinkedMarketViewClosedPacket> STREAM_CODEC =
+            StreamCodec.of((buffer, value) -> buffer.writeUtf(value.shopId(),256),
+                    buffer -> new LinkedMarketViewClosedPacket(buffer.readUtf(256)));
+    @Override public Type<LinkedMarketViewClosedPacket> type() { return TYPE; }
+    public void handle(ServerPlayer player) {
+        LinkedMarketWorld.closeView(player.level().getServer(), player, shopId);
+    }
+}

@@ -1,0 +1,49 @@
+{
+  "id": "fixture_pending",
+  "uuid": "00000000-0000-4000-8000-000000000203",
+  "displayName": "Synthetic pending exchange",
+  "entries": [
+    {
+      "uuid": "00000000-0000-4000-8000-000000000204",
+      "pay": {
+        "currencies": [
+          {
+            "currency": "coins",
+            "amount": 100
+          }
+        ]
+      },
+      "reward": {
+        "currencies": [
+          {
+            "currency": "points",
+            "amount": 20
+          }
+        ]
+      },
+      "dynamicPricing": {
+        "enabled": true,
+        "mode": "RANDOM",
+        "scope": "GLOBAL",
+        "direction": "AUTO",
+        "countBy": "UNITS",
+        "quoteSide": "PAY",
+        "quoteCurrency": "coins",
+        "randomV2": true,
+        "stepVolume": 1,
+        "stepPercent": 0,
+        "minMultiplier": 0.5,
+        "maxMultiplier": 2,
+        "randomInterval": "MINECRAFT_DAY",
+        "referenceUnits": 100,
+        "maxPeriods": 4,
+        "maxImpactPercent": 8,
+        "idleGrace": 2,
+        "idleGainPercent": 5,
+        "idleCapPercent": 25,
+        "periodCapPercent": 15,
+        "totalCapPercent": 60
+      }
+    }
+  ]
+}

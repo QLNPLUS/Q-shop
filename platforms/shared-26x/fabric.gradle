@@ -1,0 +1,30 @@
+group = 'com.qshop'
+version = project.mod_version
+base { archivesName = "qshop-fabric-${minecraft_version}" }
+repositories {
+    mavenCentral()
+    maven { url = uri(findProperty('qshopJeiLocalRepo') ?: 'https://maven.blamejared.com/'); content { includeGroup 'mezz.jei' } }
+}
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+    compileOnly("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}") { transitive = false }
+}
+java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
+loom { runs { client { runDir 'run/client' }; server { runDir 'run/server' } } }
+sourceSets.main.resources.srcDirs '../../common/src/main/resources', '../../common/src/jei/resources'
+tasks.named('processResources') {
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+tasks.named('jar') {
+    from(rootProject.file('../../LICENSE'))
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+loom { accessWidenerPath = file('src/main/resources/qshop.classtweaker') }
+apply from: '../shared-26x/sources.gradle'

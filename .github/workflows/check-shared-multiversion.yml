@@ -1,0 +1,350 @@
+name: QShop multiversion development check
+
+on:
+  pull_request:
+    paths:
+      - common/**
+      - platforms/**
+      - .github/workflows/check-shared-multiversion.yml
+      - .github/scripts/verify-qshop-shared.py
+      - .github/scripts/verify-qshop-baseline.py
+      - .github/scripts/qshop-forge120-ci-mirror.py
+      - docs/qshop-forge120-ci-inputs.json
+      - .github/scripts/qshop-native-persistence.init.gradle
+      - src/test/fixtures/legacy-persistence/**
+      - docs/qshop-multiversion-targets.json
+      - docs/qshop-p2-trial-targets.json
+      - docs/qshop-p0-baseline-manifest.json
+      - .github/scripts/verify-qshop-fabric.py
+      - .github/scripts/verify-qshop-active-jar.py
+      - .github/scripts/qshop-prepare-release-bundle.py
+      - .github/scripts/qshop-release-gate.py
+      - .github/scripts/qshop-release-origin.py
+      - .github/scripts/verify-qshop-jei-multiversion.py
+      - docs/qshop-p3-fabric-target.json
+      - docs/qshop-active-artifacts.json
+  push:
+    branches: [integration/qshop-multiversion-p1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIAL_SHA: ${{ github.sha }}
+  TRIAL_MANIFEST: docs/qshop-p2-trial-targets.json
+
+jobs:
+  targets:
+    name: Resolve platform matrix for the same commit
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.spec.outputs.matrix }}
+      fabric_jar: ${{ steps.spec.outputs.fabric_jar }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: spec
+        name: Read trial matrix (no independent branch refs)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TRIAL_SHA"
+          matrix=$(python3 .github/scripts/verify-qshop-shared.py --manifest "$TRIAL_MANIFEST" matrix)
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+          fabric_jar=$(python3 .github/scripts/verify-qshop-shared.py --manifest "$TRIAL_MANIFEST" artifacts \
+            | python3 -c 'import json, sys; row = next(x for x in json.load(sys.stdin)["include"] if x["target"] == "fabric120"); print(row["path"] + "/build/libs/" + row["jar"])')
+          printf 'fabric_jar=%s\n' "$fabric_jar" >> "$GITHUB_OUTPUT"
+
+  common:
+    name: Common sources on bare Java 17
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and run pure trade and market checks without loader dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/verify-qshop-shared.py --manifest "$TRIAL_MANIFEST" \
+            common --source-sha "$TRIAL_SHA" --evidence build/trial-evidence/common --require-retired-root
+      - name: Check four-loader JEI source and resource parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/verify-qshop-jei-multiversion.py --source-sha "$TRIAL_SHA" \
+            | tee build/trial-evidence/common/jei-source-parity.log
+      - name: Retain common check log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2-common-${{ github.sha }}
+          path: |
+            build/trial-evidence/common/*.log
+            build/trial-evidence/common/verification.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  platforms:
+    name: Check ${{ matrix.target }} at the shared SHA
+    runs-on: ubuntu-latest
+    needs: targets
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Prepare checksum-pinned Forge Maven inputs
+        if: matrix.target == 'forge120'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/qshop-forge120-ci-mirror.py \
+            --repo "$RUNNER_TEMP/qshop-forge120-maven" \
+            --init "$RUNNER_TEMP/qshop-forge120.init.gradle" \
+            --forge-downloader-cache "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/forge_gradle/maven_downloader"
+      - name: Build with the target wrapper
+        working-directory: ${{ matrix.path }}
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TRIAL_SHA"
+          output="$GITHUB_WORKSPACE/build/trial-evidence/$TARGET"
+          mkdir -p "$output"
+          forge_inputs=()
+          if [[ "$TARGET" == forge120 ]]; then
+            forge_inputs=(-I "$RUNNER_TEMP/qshop-forge120.init.gradle")
+          fi
+          bash ./gradlew --no-daemon --console=plain "${forge_inputs[@]}" \
+            -I "$GITHUB_WORKSPACE/.github/scripts/qshop-native-persistence.init.gradle" \
+            -PqshopDevJei=false check build qshopNativePersistenceFixture qshopProtocol6Fixtures \
+            qshopJeiPolicyChecks qshopJeiServerCheck 2>&1 | tee "$output/build-check.log"
+      - name: Verify target JAR, shared assets, persistence and frozen protocol checks
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="build/trial-evidence/$TARGET"
+          python3 .github/scripts/verify-qshop-shared.py --manifest "$TRIAL_MANIFEST" \
+            platform --target "$TARGET" --source-sha "$TRIAL_SHA" --require-retired-root \
+            --build-log "$output/build-check.log" --evidence "$output"
+      - name: Verify the Forge-family optional JEI package and native fixtures
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="build/trial-evidence/$TARGET"
+          python3 .github/scripts/verify-qshop-jei-multiversion.py --source-sha "$TRIAL_SHA" \
+            --target "$TARGET" --build-log "$output/build-check.log" | tee "$output/jei-verification.log"
+      - name: Verify active QShop metadata and optional adapters
+        env:
+          TARGET: ${{ matrix.target }}
+        run: python3 -B .github/scripts/verify-qshop-active-jar.py --target "$TARGET"
+      - name: Stage the exact checked QShop JAR and prepare-run receipt
+        if: ${{ github.event_name == 'push' && github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/integration/qshop-multiversion-p1' && vars.QSHOP_PREPARE_WORKFLOW_PATH == '.github/workflows/check-shared-multiversion.yml' && vars.QSHOP_PREPARE_WORKFLOW_ID != '' }}
+        id: prepare_bundle
+        env:
+          TARGET: ${{ matrix.target }}
+          PREPARE_WORKFLOW_ID: ${{ vars.QSHOP_PREPARE_WORKFLOW_ID }}
+          PREPARE_WORKFLOW_PATH: ${{ vars.QSHOP_PREPARE_WORKFLOW_PATH }}
+          PREPARE_BRANCH_FORGE120: ${{ vars.QSHOP_PREPARE_BRANCH_FORGE120 }}
+          PREPARE_BRANCH_NEO121: ${{ vars.QSHOP_PREPARE_BRANCH_NEO121 }}
+          PREPARE_BRANCH_NEO126: ${{ vars.QSHOP_PREPARE_BRANCH_NEO126 }}
+        run: python3 -B .github/scripts/qshop-prepare-release-bundle.py --target "$TARGET"
+      - name: Store the exact candidate bundle in GitHub Actions (never publish)
+        if: ${{ steps.prepare_bundle.outcome == 'success' }}
+        id: candidate_archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.prepare_bundle.outputs.bundle_name }}
+          path: ${{ steps.prepare_bundle.outputs.bundle_dir }}/
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 14
+      - name: Record the original envelope identity for separate review
+        if: ${{ steps.candidate_archive.outcome == 'success' }}
+        shell: bash
+        env:
+          BUNDLE_NAME: ${{ steps.prepare_bundle.outputs.bundle_name }}
+          MANIFEST_SHA: ${{ steps.prepare_bundle.outputs.manifest_sha256 }}
+          ARCHIVE_ID: ${{ steps.candidate_archive.outputs.artifact-id }}
+          ARCHIVE_SHA: ${{ steps.candidate_archive.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          digest="${ARCHIVE_SHA#sha256:}"
+          [[ "$ARCHIVE_ID" =~ ^[1-9][0-9]*$ && "$digest" =~ ^[0-9a-f]{64}$ && "$MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
+          printf 'Candidate only: %s\nArtifact ID: %s\nOriginal ZIP SHA-256: %s\nProposed lock SHA-256: %s\n' \
+            "$BUNDLE_NAME" "$ARCHIVE_ID" "$digest" "$MANIFEST_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Retain trial evidence only
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2-${{ matrix.target }}-${{ github.sha }}
+          path: |
+            build/trial-evidence/${{ matrix.target }}/*.log
+            build/trial-evidence/${{ matrix.target }}/verification.json
+            ${{ matrix.path }}/build/libs/${{ matrix.jar }}
+          if-no-files-found: warn
+          retention-days: 14
+
+  fabric:
+    name: Check Fabric 1.20.1 at the shared SHA
+    runs-on: ubuntu-latest
+    needs: targets
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and remap with the Fabric wrapper
+        working-directory: platforms/fabric-1.20.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TRIAL_SHA"
+          output="$GITHUB_WORKSPACE/build/trial-evidence/fabric120"
+          mkdir -p "$output"
+          {
+            printf 'QSHOP_FABRIC_SOURCE %s\n' "$TRIAL_SHA"
+            bash ./gradlew --no-daemon --console=plain --rerun-tasks check build remapJar
+          } 2>&1 | tee "$output/build-check.log"
+      - name: Check Fabric metadata, Java 17 bytecode and shared sources/assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="build/trial-evidence/fabric120"
+          python3 .github/scripts/verify-qshop-fabric.py --manifest docs/qshop-p3-fabric-target.json \
+            verify --source-sha "$TRIAL_SHA" --build-log "$output/build-check.log" --evidence "$output"
+      - name: Verify the unchanged Fabric optional JEI package
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="build/trial-evidence/fabric120"
+          python3 .github/scripts/verify-qshop-jei-multiversion.py --source-sha "$TRIAL_SHA" \
+            --target fabric120 --build-log "$output/build-check.log" | tee "$output/jei-verification.log"
+      - name: Verify active Fabric 1.20.1 metadata and optional adapters
+        run: python3 -B .github/scripts/verify-qshop-active-jar.py --target fabric120
+      - name: Stage the exact checked QShop JAR and prepare-run receipt
+        if: ${{ github.event_name == 'push' && github.repository == 'QLNPLUS/Q-shop' && github.ref == 'refs/heads/integration/qshop-multiversion-p1' && vars.QSHOP_PREPARE_WORKFLOW_PATH == '.github/workflows/check-shared-multiversion.yml' && vars.QSHOP_PREPARE_WORKFLOW_ID != '' }}
+        id: prepare_bundle
+        env:
+          TARGET: fabric120
+          PREPARE_WORKFLOW_ID: ${{ vars.QSHOP_PREPARE_WORKFLOW_ID }}
+          PREPARE_WORKFLOW_PATH: ${{ vars.QSHOP_PREPARE_WORKFLOW_PATH }}
+          PREPARE_BRANCH_FABRIC120: ${{ vars.QSHOP_PREPARE_BRANCH_FABRIC120 }}
+        run: python3 -B .github/scripts/qshop-prepare-release-bundle.py --target "$TARGET"
+      - name: Store the exact candidate bundle in GitHub Actions (never publish)
+        if: ${{ steps.prepare_bundle.outcome == 'success' }}
+        id: candidate_archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.prepare_bundle.outputs.bundle_name }}
+          path: ${{ steps.prepare_bundle.outputs.bundle_dir }}/
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 14
+      - name: Record the original envelope identity for separate review
+        if: ${{ steps.candidate_archive.outcome == 'success' }}
+        shell: bash
+        env:
+          BUNDLE_NAME: ${{ steps.prepare_bundle.outputs.bundle_name }}
+          MANIFEST_SHA: ${{ steps.prepare_bundle.outputs.manifest_sha256 }}
+          ARCHIVE_ID: ${{ steps.candidate_archive.outputs.artifact-id }}
+          ARCHIVE_SHA: ${{ steps.candidate_archive.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          digest="${ARCHIVE_SHA#sha256:}"
+          [[ "$ARCHIVE_ID" =~ ^[1-9][0-9]*$ && "$digest" =~ ^[0-9a-f]{64}$ && "$MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
+          printf 'Candidate only: %s\nArtifact ID: %s\nOriginal ZIP SHA-256: %s\nProposed lock SHA-256: %s\n' \
+            "$BUNDLE_NAME" "$ARCHIVE_ID" "$digest" "$MANIFEST_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Retain Fabric validation evidence only
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: p3-fabric120-proof-${{ github.sha }}
+          path: |
+            build/trial-evidence/fabric120/*.log
+            build/trial-evidence/fabric120/verification.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retain verified remapped Fabric JAR for CI inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: p3-fabric120-jar-${{ github.sha }}
+          path: ${{ needs.targets.outputs.fabric_jar }}
+          if-no-files-found: error
+          retention-days: 14
+
+  matrix-gate:
+    name: QShop four-target development gate
+    runs-on: ubuntu-latest
+    needs: [common, platforms, fabric]
+    if: ${{ always() }}
+    env:
+      COMMON_RESULT: ${{ needs.common.result }}
+      NATIVE_RESULTS: ${{ needs.platforms.result }}
+      FABRIC_RESULT: ${{ needs.fabric.result }}
+    steps:
+      - name: Require all validation jobs from this commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$COMMON_RESULT/$NATIVE_RESULTS/$FABRIC_RESULT" = "success/success/success"
+
+  modern-fabric:
+    name: Build and inspect ${{ matrix.target }} (no publishing)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: fabric121
+            path: platforms/fabric-1.21.1
+          - target: fabric126
+            path: platforms/fabric-26.1.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+      - name: Check same-commit source and build the exact target
+        working-directory: ${{ matrix.path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TRIAL_SHA"
+          bash ./gradlew --no-daemon --console=plain \
+            "-Porg.gradle.java.installations.paths=${JAVA_HOME_21_X64},$JAVA_HOME" check build
+      - name: Verify the actual JAR version and optional bridges
+        env:
+          TARGET: ${{ matrix.target }}
+        run: python3 -B .github/scripts/verify-qshop-active-jar.py --target "$TARGET"

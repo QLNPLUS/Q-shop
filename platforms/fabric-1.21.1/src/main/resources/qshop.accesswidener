@@ -1,0 +1,4 @@
+accessWidener v2 named
+
+# Exact native render order when a QShop screen supplies its own background.
+accessible field net/minecraft/client/gui/screens/Screen renderables Ljava/util/List;

@@ -1,15 +1,18 @@
 # QShop KubeJS 中文 Wiki
 
-本文档对应 QShop `2.0.0`。QShop 是 Forge 1.20.1 的服务端商店模组，KubeJS 集成只在安装 KubeJS 时启用。
+本手册以 Forge 1.20.1 的 Builder API 为参考，列出 QShop 2.3.2 源码对应的平台边界。普通商店与交易不要求安装 KubeJS。
 
-## 环境要求
+## 依赖与平台支持
 
-- Minecraft Forge 1.20.1
-- QShop
-- KubeJS 6（Forge）
-- 可选：FTB Quests（任务条件）；阶段条件可由 GameStages（模组 ID：`gamestages`）、AStages 或 KubeJS PlayerStages（可用时）提供
+| QShop 目标 | KubeJS 状态 |
+| --- | --- |
+| Forge 1.20.1 | 可选，KubeJS 6 `2001.6.5-build.14`，下文 API 参考目标。 |
+| Fabric 1.20.1 | 可选，KubeJS 6 `2001.6.5-build.14`，已发 QShop 2.3.1 路线实测。见 [Fabric 脚本说明](docs/qshop-fabric-kubejs.md)。 |
+| NeoForge 1.21.1 | 可选，适配版本 `2101.7.2-build.374`；历史实机验证了交易 before/after 回调，未验证整份 Wiki。 |
+| NeoForge 26.1.2 | 可选，适配版本 `26.1.2-8.0.6`；历史实机验证了交易 before/after 回调，未验证整份 Wiki。 |
+| Fabric 1.21.1、26.1.2 | **不支持**。没有 QShop 脚本插件、`QShop` / `QShopEvents` 绑定或 KubeJS 阶段适配。 |
 
-脚本放在 `kubejs/server_scripts/`。修改 JSON 后使用 `/reload` 或 `QShop.reload()`。
+按同一平台安装 QShop、KubeJS 及后者自己的依赖。FTB Quests 不依赖 KubeJS。GameStages / AStages 示例只用于适用的 Forge 系配置；Fabric 1.20.1 只查询在线 KubeJS 的权威阶段数据，不读取 Forge 的阶段存档。见[支持矩阵](docs/qshop-support-matrix.md)与 [Fabric 阶段和任务说明](docs/qshop-fabric-quest-integrations.md)。
 
 ## 设计原则
 

@@ -1,20 +1,22 @@
 # QShop KubeJS Wiki
 
-QShop is a Forge 1.20.1 server-shop mod with a KubeJS integration. The integration exposes a global `QShop` binding for shop management, currencies, sub-shops, trade entries, random tab refreshes, and trade events.
+QShop has optional KubeJS integration on selected loaders. The Forge 1.20.1 adapter is the reference for the detailed script examples below; not every example has been tested on other adapters. The integration exposes a global `QShop` binding for shop management, currencies, sub-shops, trade entries, random tab refreshes, and trade events.
 
 This is the current Builder-first API. Shop and entry JSON CRUD methods are not exposed on the global binding. Use `.add()` with a stable UUID to create or replace data.
 
 This document describes the public KubeJS API shipped by QShop. Put examples that change server data in `kubejs/server_scripts/`, then run `/reload` when appropriate.
 
-## Requirements
+## Requirements and platform coverage
 
-- Minecraft Forge 1.20.1
-- QShop
-- KubeJS 6 for Forge
-- Optional: FTB Quests for quest requirements and the QShop money task/reward integration
-- Optional stage providers: GameStages (`gamestages`), AStages, or KubeJS PlayerStages (when available); install at least one provider to use stage requirements
+| QShop target | KubeJS status |
+| --- | --- |
+| Forge 1.20.1 | Optional, KubeJS 6 `2001.6.5-build.14`. Reference for the examples below. |
+| Fabric 1.20.1 | Optional, KubeJS 6 `2001.6.5-build.14`. The published QShop 2.3.1 line has native script tests; see the [Fabric adapter guide](docs/qshop-fabric-kubejs.md). |
+| NeoForge 1.21.1 | Optional, adapter version `2101.7.2-build.374`. Historical before/after trade callback tests passed; full script/API parity is not verified. |
+| NeoForge 26.1.2 | Optional, adapter version `26.1.2-8.0.6`. Historical before/after trade callback tests passed; full script/API parity is not verified. |
+| Fabric 1.21.1 and Fabric 26.1.2 | **Not supported**. No QShop script plugin, `QShop` or `QShopEvents` binding, or KubeJS stage provider. |
 
-The KubeJS integration is optional. Without KubeJS, the core shop GUI, commands, currencies, limits, and JSON configuration still work.
+Install KubeJS and its dependencies only if you need scripts on a supported target. FTB Quests works independently of KubeJS. GameStages / AStages examples apply only on the appropriate Forge-family builds; Fabric 1.20.1 checks its installed KubeJS stages backend, not raw Forge stage data. See the [support matrix](docs/qshop-support-matrix.md) and [Fabric provider guide](docs/qshop-fabric-quest-integrations.md). Vanilla QShop operation does not require KubeJS.
 
 ## Script context
 

@@ -1,0 +1,13 @@
+{
+  global: {
+    "fixture_legacy|00000000-0000-4000-8000-000000000202": {count: 7, period: "d-107"}
+  },
+  dynamic_volumes: {
+    "fixture_legacy|00000000-0000-4000-8000-000000000201": {volume: 3000000123L, period: "all"}
+  },
+  market_prices: {
+    "fixture_legacy|00000000-0000-4000-8000-000000000202": {
+      mult: 1.125d, bucket: 107L, epoch: 2L, history: [1.0d, 1.0625d, 1.125d]
+    }
+  }
+}
