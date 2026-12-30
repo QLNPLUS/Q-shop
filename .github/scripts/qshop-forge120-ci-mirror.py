@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Prepare a narrow checksum-pinned local Maven input for ordinary Forge 1.20.1 CI.
 
-The historical baseline is never edited. Gradle resolves only the listed exact
-coordinates from this verified directory; all other repositories remain intact.
+The historical baseline is never edited. Gradle's ordinary Maven resolver sees
+only the listed exact coordinates; its actual cold Forge remapper can also
+retrieve the pinned tool classifiers. Other repositories remain intact.
 No third-party files are committed or attached to release artifacts.
 """
 import argparse
@@ -18,6 +19,7 @@ import urllib.request
 ORIGINS = {
     "forge": "https://maven.minecraftforge.net/",
     "central": "https://repo.maven.apache.org/maven2/",
+    "mojang": "https://libraries.minecraft.net/",
 }
 HOSTS = {urllib.parse.urlsplit(url).hostname for url in ORIGINS.values()}
 MANIFEST = Path(__file__).resolve().parents[2] / "docs/qshop-forge120-ci-inputs.json"
@@ -31,7 +33,7 @@ class OfficialRedirect(urllib.request.HTTPRedirectHandler):
 
 def fetch(entry):
     reasons = []
-    order = (entry["source"], "forge" if entry["source"] == "central" else "central")
+    order = (entry["source"],) + tuple(o for o in ("central", "forge", "mojang") if o != entry["source"])
     for attempt in range(4):
         for origin in order:
             url = ORIGINS[origin] + entry["path"]
@@ -77,7 +79,8 @@ def main():
     coords = set()
     for e in entries:
         g, n, v, _ = coordinate(e["path"])
-        coords.add((g, n, v))
+        if e["path"].endswith((".pom", ".module")):
+            coords.add((g, n, v))
         assert e["source"] in ORIGINS and 0 < e["size"] <= 64 * 1024 * 1024
         assert re.fullmatch(r"[0-9a-f]{64}", e["sha256"]) and re.fullmatch(r"[0-9a-f]{40}", e["sha1"])
     def obtain(e):
@@ -104,20 +107,25 @@ def main():
     with ThreadPoolExecutor(max_workers=6) as pool:
         list(pool.map(obtain, entries))
     for e in entries:
-        assert valid((repo/e["path"]).read_bytes(), e)
-    # Use exclusive exact-version filters only for the fully materialized coordinates.
-    # This does not allow requests for arbitrary versions to be intercepted by the mirror.
+        dest = repo/e["path"]
+        data = dest.read_bytes()
+        assert valid(data, e)
+        # ForgeGradle's separate MavenArtifactDownloader uses MD5 sidecars as a
+        # cache handshake; these are derived only after the stronger pinned
+        # SHA-256/size checks above. This does not replace any security hash.
+        dest.with_name(dest.name + ".md5").write_text(hashlib.md5(data).hexdigest(), encoding="ascii")
+    # A regular, narrowly filtered Maven repository is essential here.
+    # ForgeGradle 6's MavenArtifactDownloader temporarily clears/re-adds
+    # project repositories for generated-artifact resolution. Exclusive
+    # content changes that fallback behavior during a cold MCP remap.
+    # Do not register an exclusive repository or fabricate missing POMs.
     lines = [
         "gradle.beforeProject { project ->",
-        "    project.repositories.exclusiveContent {",
-        "        forRepository {",
-        "            project.repositories.maven {",
-        "                name = 'qshopVerifiedForge120Inputs'",
-        "                url = project.uri('" + repo.as_uri() + "')",
-        "                metadataSources { gradleMetadata(); mavenPom() }",
-        "            }",
-        "        }",
-        "        filter {",
+        "    project.repositories.maven {",
+        "        name = 'qshopVerifiedForge120Inputs'",
+        "        url = project.uri('" + repo.as_uri() + "')",
+        "        metadataSources { gradleMetadata(); mavenPom() }",
+        "        content {",
     ]
     for g,n,v in sorted(coords):
         lines.append(f"            includeVersion('{g}', '{n}', '{v}')")
