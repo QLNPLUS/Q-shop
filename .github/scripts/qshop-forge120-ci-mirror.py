@@ -61,7 +61,7 @@ def coordinate(path):
         raise ValueError(path)
     group = ".".join(parts[:-3])
     name, version, filename = parts[-3:]
-    if not filename.startswith(f"{name}-{version}") or not filename.endswith((".pom", ".module", ".jar")):
+    if not filename.startswith(f"{name}-{version}") or not filename.endswith((".pom", ".module", ".jar", ".zip")):
         raise ValueError(path)
     return group, name, version, filename
 
@@ -70,6 +70,7 @@ def main():
     p.add_argument("--repo", required=True, type=Path)
     p.add_argument("--init", required=True, type=Path)
     p.add_argument("--local-gradle-cache", type=Path, help="Reuse only cache files with exact pinned bytes (optional for local verification)")
+    p.add_argument("--forge-downloader-cache", type=Path, help="Populate only verified public inputs in a dedicated/ephemeral ForgeGradle maven_downloader directory")
     a = p.parse_args()
     a.repo.mkdir(parents=True, exist_ok=True)
     repo = a.repo.resolve()
@@ -113,7 +114,22 @@ def main():
         # ForgeGradle's separate MavenArtifactDownloader uses MD5 sidecars as a
         # cache handshake; these are derived only after the stronger pinned
         # SHA-256/size checks above. This does not replace any security hash.
-        dest.with_name(dest.name + ".md5").write_text(hashlib.md5(data).hexdigest(), encoding="ascii")
+        md5 = hashlib.md5(data).hexdigest()
+        dest.with_name(dest.name + ".md5").write_text(md5, encoding="ascii")
+        if a.forge_downloader_cache and dest.suffix in (".jar", ".zip"):
+            # ForgeGradle also downloads tools directly, before normal Gradle
+            # dependency metadata can necessarily be consulted. Populate only
+            # authentic public tool/library bytes; never copy any generated
+            # Minecraft client, server, merged, or mapped JAR.
+            cache = a.forge_downloader_cache.joinpath(*PurePosixPath(e["path"]).parts)
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            if cache.exists():
+                assert valid(cache.read_bytes(), e), f"Refuse to overwrite different cached artifact {cache}"
+            else:
+                tmp = cache.with_name(cache.name + ".tmp")
+                tmp.write_bytes(data)
+                tmp.replace(cache)
+            cache.with_name(cache.name + ".md5").write_text(md5, encoding="ascii")
     # A regular, narrowly filtered Maven repository is essential here.
     # ForgeGradle 6's MavenArtifactDownloader temporarily clears/re-adds
     # project repositories for generated-artifact resolution. Exclusive

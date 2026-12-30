@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scope": "Exact dependencies observed missing on cold GitHub Forge 47.4.20 candidate/baseline builds plus complete official Minecraft 1.20.1 library classifiers and pinned MCP/Forge renamer tools required by the same cold build. No re-packaging or distribution.",
+  "scope": "Exact dependencies observed missing on cold GitHub Forge 47.4.20 candidate/baseline builds plus complete official Minecraft 1.20.1 library classifiers and pinned MCP/Forge renamer tools required by the same cold build. No re-packaging or distribution. Also retain the exact MCP configuration zip and genuine renamer metadata used by candidate cold compiler setup.",
   "artifacts": [
     {
       "path": "ca/weblite/java-objc-bridge/1.1/java-objc-bridge-1.1.jar",
@@ -361,6 +361,38 @@
       "sha1": "0ff9939e7cc94bdbf3f1f5984d80a5dc1bed4562",
       "provenance": "Gradle content-addressed local dependency cache used by passing build",
       "source": "forge"
+    },
+    {
+      "path": "de/oceanlabs/mcp/mcp_config/1.20.1-20230612.114412/mcp_config-1.20.1-20230612.114412.pom",
+      "source": "forge",
+      "sha256": "308f489e5b4799e90d12abf771217ba3e71ddd80b028300cada9d37f09b8fc41",
+      "sha1": "603e5d39754cf6588f4841731d30931df6cfb10a",
+      "size": 1176,
+      "provenance": "Exact ForgeGradle cold remap prerequisite, public Forge Maven SHA1 verified"
+    },
+    {
+      "path": "de/oceanlabs/mcp/mcp_config/1.20.1-20230612.114412/mcp_config-1.20.1-20230612.114412.zip",
+      "source": "forge",
+      "sha256": "f46d1050d8bed9046886b90a0d2fb80b4c6b5120fc35d32e5d37498dbe0a6d2a",
+      "sha1": "c7d29380ddb38becad7c0819b5b325e43bca23f0",
+      "size": 1740711,
+      "provenance": "Exact ForgeGradle cold remap prerequisite, public Forge Maven SHA1 verified"
+    },
+    {
+      "path": "de/oceanlabs/mcp/mcp_config/1.20.1/mcp_config-1.20.1.pom",
+      "source": "forge",
+      "sha256": "153d8f08063219dacfba48115a6faacbfaec77a4cd81cfc6d116ed6c1da089b5",
+      "sha1": "ddf55755b5e416afe8b7a9071353bb4a33095d62",
+      "size": 1160,
+      "provenance": "Exact ForgeGradle cold remap prerequisite, public Forge Maven SHA1 verified"
+    },
+    {
+      "path": "de/oceanlabs/mcp/mcp_config/1.20.1/mcp_config-1.20.1.zip",
+      "source": "forge",
+      "sha256": "f46d1050d8bed9046886b90a0d2fb80b4c6b5120fc35d32e5d37498dbe0a6d2a",
+      "sha1": "c7d29380ddb38becad7c0819b5b325e43bca23f0",
+      "size": 1740711,
+      "provenance": "Exact ForgeGradle cold remap prerequisite, public Forge Maven SHA1 verified"
     },
     {
       "path": "io/netty/netty-buffer/4.1.82.Final/netty-buffer-4.1.82.Final.jar",
@@ -897,6 +929,30 @@
       "sha1": "c33018f7422e54cf42f86e25118389db50a29242",
       "size": 453943,
       "provenance": "Pinned MCP config tool or concrete ForgeGradle remapper, upstream Forge SHA1 verified"
+    },
+    {
+      "path": "net/minecraftforge/renamer/2.0.4/renamer-2.0.4.jar",
+      "source": "forge",
+      "sha256": "2b74be841803e32334b3b660ae393d004a194a7ba3a959f1deb1ad82ad1b9a85",
+      "sha1": "44d55784694992820061bd52741502a11b3dad5b",
+      "size": 97589,
+      "provenance": "Exact ForgeGradle cold remap prerequisite, public Forge Maven SHA1 verified"
+    },
+    {
+      "path": "net/minecraftforge/renamer/2.0.4/renamer-2.0.4.module",
+      "source": "forge",
+      "sha256": "43199d556b28ca09c379076daaa2c5da43925a0a54fffa5adefdfd2cb3065192",
+      "sha1": "fbafcb3c79a2b5dbad387625ac77e6ae6cdf744f",
+      "size": 4493,
+      "provenance": "Exact ForgeGradle cold remap prerequisite, public Forge Maven SHA1 verified"
+    },
+    {
+      "path": "net/minecraftforge/renamer/2.0.4/renamer-2.0.4.pom",
+      "source": "forge",
+      "sha256": "2e015762a557da760d6345ae21bb49afcefe2a902cabde02da94690cf2cea286",
+      "sha1": "ea622d046f01ad91b9b20ac0388931db8cd7ff4d",
+      "size": 2842,
+      "provenance": "Exact ForgeGradle cold remap prerequisite, public Forge Maven SHA1 verified"
     },
     {
       "path": "net/minecraftforge/srgutils/0.4.15/srgutils-0.4.15.jar",

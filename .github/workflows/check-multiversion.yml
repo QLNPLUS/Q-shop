@@ -64,7 +64,8 @@ jobs:
           set -euo pipefail
           python3 verifier/.github/scripts/qshop-forge120-ci-mirror.py \
             --repo "$RUNNER_TEMP/qshop-forge120-maven" \
-            --init "$RUNNER_TEMP/qshop-forge120.init.gradle"
+            --init "$RUNNER_TEMP/qshop-forge120.init.gradle" \
+            --forge-downloader-cache "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/forge_gradle/maven_downloader"
       - name: Build and run the tagged Gradle checks
         working-directory: baseline
         shell: bash
