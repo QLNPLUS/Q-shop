@@ -1,0 +1,36 @@
+import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.api.tasks.JavaExec
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    if (!(project.name) || !(project.projectDir.name in ['forge-1.20.1', 'neoforge-1.21.1', 'neoforge-26.1.2'])) {
+        throw new GradleException('Native QShop fixture only runs in an exact platform project')
+    }
+    def repo = project.projectDir.canonicalFile.parentFile.parentFile
+    def fixtures = new File(repo, 'src/test/fixtures/legacy-persistence').canonicalFile
+    def fixtureSource = new File(fixtures, 'LegacyPayloadChecks.java')
+    if (!fixtureSource.isFile() || !new File(fixtures, 'manifest.json').isFile() ||
+        !fixtures.toPath().startsWith(repo.toPath())) {
+        throw new GradleException('Missing in-tree legacy persistence fixture')
+    }
+    def main = project.extensions.getByName('sourceSets').getByName('main')
+    def probe = project.tasks.register('qshopCompileNativePersistenceFixture', JavaCompile) {
+        dependsOn project.tasks.named('classes')
+        source(fixtureSource)
+        javaCompiler.set(project.tasks.named('compileJava', JavaCompile).flatMap { it.javaCompiler })
+        options.encoding = 'UTF-8'
+        classpath = main.output + main.compileClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('qshop-native-persistence/classes'))
+    }
+    project.tasks.register('qshopNativePersistenceFixture', JavaExec) {
+        dependsOn probe
+        classpath = project.files(probe.flatMap { it.destinationDirectory }) + main.output + main.compileClasspath
+        mainClass.set('LegacyPayloadChecks')
+        args fixtures.absolutePath, 'v2'
+        def directory = project.layout.buildDirectory.dir('qshop-native-persistence/runtime').get().asFile
+        doFirst {
+            if (!directory.isDirectory() && !directory.mkdirs()) throw new GradleException('Cannot create isolated fixture runtime')
+        }
+        workingDir directory
+    }
+}

@@ -1,0 +1,90 @@
+name: QShop 2.2.0 baseline check
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/check-multiversion.yml
+      - .github/scripts/verify-qshop-baseline.py
+      - docs/qshop-p0-baseline-manifest.json
+      - src/test/java/com/qshop/api/PricingGoldenFixtures.java
+      - src/test/fixtures/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  targets:
+    name: Read pinned baseline manifest
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.spec.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: spec
+        name: Define exact source and toolchain per target
+        shell: bash
+        run: |
+          set -euo pipefail
+          matrix=$(python3 .github/scripts/verify-qshop-baseline.py \
+            --manifest docs/qshop-p0-baseline-manifest.json matrix)
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: Check ${{ matrix.target }}
+    needs: targets
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - name: Check out test plan and fixtures
+        uses: actions/checkout@v4
+        with:
+          path: verifier
+          persist-credentials: false
+      - name: Check out the pinned 2.2.0 production source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source_sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Build and run the tagged Gradle checks
+        working-directory: baseline
+        shell: bash
+        env:
+          BASELINE_SHA: ${{ matrix.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASELINE_SHA"
+          mkdir -p "$GITHUB_WORKSPACE/evidence"
+          # Use bash so the tagged wrapper does not need to be chmodded in the checkout.
+          bash ./gradlew --no-daemon --console=plain check build \
+            2>&1 | tee "$GITHUB_WORKSPACE/evidence/build-check.log"
+      - name: Check the official JAR and run the independent golden cases
+        shell: bash
+        env:
+          BASELINE_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          python3 verifier/.github/scripts/verify-qshop-baseline.py \
+            --manifest verifier/docs/qshop-p0-baseline-manifest.json \
+            verify --target "$BASELINE_TARGET" --worktree baseline \
+            --build-log evidence/build-check.log --evidence evidence
+      - name: Retain CI evidence (no distribution)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: p0-baseline-${{ matrix.target }}
+          path: |
+            evidence/*.log
+            evidence/verification.json
+            baseline/build/libs/${{ matrix.jar }}
+          if-no-files-found: warn
+          retention-days: 14

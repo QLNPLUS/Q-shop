@@ -1,0 +1,20 @@
+{
+  "qshop.jei.category": "QShop 交易",
+  "qshop.jei.offer": "交易项目",
+  "qshop.jei.subshop": "子商店",
+  "qshop.jei.shop_scope": "商店：%s",
+  "qshop.jei.tab_scope": "子商店：%s",
+  "qshop.jei.pay": "你交付",
+  "qshop.jei.reward": "你获得",
+  "qshop.jei.none": "无",
+  "qshop.jei.base_price_only": "基础价格",
+  "qshop.jei.price_tooltip": "这里只显示每份交易的基础价格。实时价格、库存和交易条件以商店为准。",
+  "qshop.jei.fixed_tooltip": "以上为每份交易的数量。库存和交易条件以商店为准。",
+  "qshop.jei.open": "在 QShop 中打开",
+  "qshop.jei.open_tooltip": "打开实时交易预览，不会直接成交。",
+  "qshop.jei.read_only": "仅供浏览",
+  "qshop.jei.item_quantity": "每份交易数量：%s",
+  "qshop.jei.item_overflow": "全部物品（另有 %s 组未在卡片中列出）",
+  "qshop.jei.item_leg": "%s × %s",
+  "qshop.jei.item_reference": "此处显示基础物品，实际物品变体请查看商店。"
+}

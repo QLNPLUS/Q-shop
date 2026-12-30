@@ -1,0 +1,175 @@
+// Select one implementation per path; a narrower adapter replaces a broader one.
+// The 26.4 frame ABI is applied separately; no mutation of legacy source trees.
+def fabric = projectDir.name.startsWith('fabric-')
+def loader = fabric ? 'fabric' : 'neoforge'
+def selected = [:]
+def append = { File base, Collection allow = null ->
+    def root = new File(base, 'src/main/java/com/qshop')
+    if (!root.isDirectory()) return
+    if (allow == null) {
+        fileTree(root).matching { include '**/*.java'; exclude 'ftb/**' }.visit { entry ->
+            if (!entry.directory) selected[entry.relativePath.pathString] = entry.file
+        }
+    } else {
+        allow.each { name ->
+            def source = new File(root, name)
+            if (!source.isFile()) throw new GradleException("Missing adapter input: ${source}")
+            selected[name] = source
+        }
+    }
+}
+def neo = file('../neoforge-26.1.2')
+def vanilla = file('../fabric-26.1.2')
+if (fabric) {
+    def list = { String path -> new File(vanilla, path).readLines('UTF-8').findAll { it && !it.startsWith('#') } }
+    append(file('../fabric-1.21.1'), list('fabric121-shared-sources.txt'))
+    append(neo, list('neo26-native-sources.txt'))
+    append(vanilla)
+} else {
+    append(neo)
+    selected.keySet().removeAll { it.startsWith('kubejs/') }
+    // Java-only callbacks, not the optional scripting plugin.
+    append(vanilla, ['kubejs/QShopTradeEvents.java', 'kubejs/QShopCurrencyEvents.java',
+                     'client/FilteringEditBox.java', 'client/FilteringQEditBox.java'])
+}
+def shared = file('../shared-26x')
+append(new File(shared, 'both'))
+append(new File(shared, loader))
+if (minecraft_version.startsWith('26.') && minecraft_version != '26.2') {
+    append(new File(shared, 'since-26.3'))
+    append(new File(shared, loader + '-since-26.3'))
+}
+def sourceVersion = minecraft_version == '26.4.1' ? '26.4' : minecraft_version
+append(new File(shared, sourceVersion))
+append(new File(shared, loader + '-' + sourceVersion))
+def early = minecraft_version in ['1.21.4','1.21.5','1.21.8']
+if (early) {
+    selected.clear()
+    append(file('../' + loader + '-1.21.1'))
+    selected.keySet().removeAll { it.startsWith('kubejs/') || it.startsWith('mixin/') }
+    append(file('../fabric-1.21.1'), ['kubejs/QShopTradeEvents.java', 'kubejs/QShopCurrencyEvents.java'])
+    if (minecraft_version != '1.21.4') {
+        // 1.21.5 introduced optional NBT accessors and SavedDataType.
+        def codecs = ['data/EntryMarkets.java','data/MarketPriceHistory.java','data/PurchaseCounts.java',
+                      'data/QShopSavedData.java','data/VolumeCounts.java','client/NbtTreeModel.java',
+                      'shop/ShopJson.java','net/jei/JeiCatalogSnapshot.java','trade/ItemHelper.java',
+                      'client/ShopTextures.java']
+        append(neo, codecs)
+        if (fabric) append(vanilla, ['net/jei/JeiCatalogSnapshot.java','data/VolumeCounts.java','data/PurchaseCounts.java',
+                                     'data/QShopSavedData.java','wallet/WalletSavedData.java','wallet/WalletImpl.java'])
+        if (!fabric && minecraft_version == '1.21.8') append(neo, ['wallet/WalletImpl.java','wallet/WalletCapability.java'])
+    }
+    if (fabric) sourceSets.main.java.srcDir '../../common/src/cobbleDollars/java'
+}
+append(projectDir)
+if (minecraft_version.startsWith('26.') && minecraft_version != '26.2') {
+    ext.inputs26x = selected
+    apply from: '../shared-26x/adapt-sdl.gradle'
+}
+if (sourceVersion == '26.4') {
+    apply from: '../shared-26x/adapt-26.4.gradle'
+}
+sourceSets.main.java {
+    srcDir '../../common/src/main/java'
+    srcDir '../../common/src/platformCompat/java'
+    if (sourceVersion == '26.4') exclude 'com/qshop/cmd/RequesterVisibilityCommands.java'
+}
+if (minecraft_version.startsWith('1.21.')) {
+    tasks.register('generateLegacySources', Sync) {
+        into layout.buildDirectory.dir('generated/sources/mc121')
+        inputs.file file('../shared-26x/sources.gradle')
+        filteringCharset = 'UTF-8'
+        selected.each { path, input ->
+            from(input) { into 'com/qshop/' + (path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : '') }
+        }
+        inputs.property 'loader', loader
+        inputs.property 'gameVersion', minecraft_version
+        filter { String line ->
+            if (early) {
+                if (minecraft_version != '1.21.4') {
+                    if (fabric && line.contains('private static final class ItemRegistries {'))
+                        return '    public static void bindRegistries(RegistryAccess access) { ItemRegistries.ACCESS = access != null ? access : RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY); } ' + line
+                    line = line.replace('static final RegistryAccess ACCESS =', 'static volatile RegistryAccess ACCESS =')
+                        .replace('extractWidgetRenderStates(', 'renderWidgets(')
+                        .replace('renderable.extractRenderState(', 'renderable.render(')
+                        .replace('playerData.getCompound(', 'playerData.getCompoundOrEmpty(')
+                        .replace('forgeAttachments.getCompound(', 'forgeAttachments.getCompoundOrEmpty(')
+                        .replace('forgeCaps.getCompound(', 'forgeCaps.getCompoundOrEmpty(')
+                        .replace('.map(holder -> holder.value()).orElse(net.minecraft.world.item.Items.AIR)', '')
+                        .replace('Identifier.fromNamespaceAndPath("qshop", "qshop_data")', '"qshop_data"')
+                        .replace('Identifier.fromNamespaceAndPath("qshop", DATA_ID)', 'DATA_ID')
+                        .replaceAll(/\bIdentifier\b/, 'ResourceLocation')
+                        .replace('GuiGraphicsExtractor', 'GuiGraphics')
+                        .replace('TagParser.parseTag(', 'TagParser.parseCompoundFully(')
+                        .replace('new StringTagVisitor().visit(tag)', 'tag.toString()')
+                        .replace('tag.getCompound(', 'tag.getCompoundOrEmpty(')
+                        .replace('cur.getAllKeys()', 'cur.keySet()')
+                        .replace('cur.getDouble(key)', 'cur.getDoubleOr(key, 0.0)')
+                        .replace('inv.items', 'inv.getNonEquipmentItems()')
+                    if (line.contains('import net.minecraft.client.renderer.RenderPipelines;') && minecraft_version == '1.21.5') return null
+                    if (minecraft_version == '1.21.8') {
+                        line = line.replace(', bus = EventBusSubscriber.Bus.MOD', '')
+                            .replace('PacketDistributor.sendToServer(', 'net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(')
+                            .replace('.pushPose()', '.pushMatrix()').replace('.popPose()', '.popMatrix()')
+                            .replace('g.flush()', 'g.nextStratum()')
+                            .replace('graphics.renderTooltip(', 'graphics.setTooltipForNextFrame(')
+                            .replaceAll(/(\w+)\.pose\(\)\.translate\(0, 0, [^;]+;/, '$1.nextStratum();')
+                            .replaceAll(/\.pose\(\)\.translate\(([^,]+), ([^,]+), [^;]+;/, '.pose().translate((float) ($1), (float) ($2));')
+                            .replaceAll(/\.pose\(\)\.scale\((.+), 1\.0[fF]\)/, '.pose().scale($1)')
+                    }
+                }
+                line = line.replace('BuiltInRegistries.ITEM.get(', 'BuiltInRegistries.ITEM.getValue(')
+                    .replace('POTION.holders()', 'POTION.listElements()')
+                    .replace('net.minecraft.world.item.EnchantedBookItem.createForEnchantment(', 'net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(')
+                    .replace('.getPixelRGBA(', '.getPixel(')
+                    .replace('GameRenderer::getPositionColorShader', 'net.minecraft.client.renderer.CoreShaders.POSITION_COLOR')
+                    .replace('GameRenderer::getPositionTexColorShader', 'net.minecraft.client.renderer.CoreShaders.POSITION_TEX_COLOR')
+                    .replace('Minecraft.getInstance().player.sendSystemMessage(', 'Minecraft.getInstance().gui.getChat().addMessage(')
+                    .replace('.blit(RenderPipelines.GUI_TEXTURED, ', '.blit(')
+                    .replace('.blit(', minecraft_version == '1.21.8' ? '.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, ' : '.blit(net.minecraft.client.renderer.RenderType::guiTextured, ')
+                if (line.contains('CommandSourceStack source = new CommandSourceStack('))
+                    return '                    CommandSourceStack source = player.createCommandSourceStack().withPermission(sc.op ? 4 : 0);'
+                if (line.trim() in ['player, player.position(), player.getRotationVector(), null,', 'sc.op ? 4 : 0,',
+                    'player.getGameProfile().getName(), player.getDisplayName(),', 'player.getServer(), player);']) return null
+                if (line.contains('import com.qshop.ftb.QShopFtb;') || line.contains('QShopFtb.register();')) return null
+                return line
+            }
+            line = line.replace('Identifier.fromNamespaceAndPath("qshop", "qshop_data")', '"qshop_data"')
+                       .replace('Identifier.fromNamespaceAndPath("qshop", DATA_ID)', 'DATA_ID')
+            if (minecraft_version == '1.21.10') {
+                line = line.replace('.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)', '.hasPermissions(2)')
+                           .replace('net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER', '4')
+                           .replace('net.minecraft.server.permissions.LevelBasedPermissionSet.ALL', '0')
+                           .replace('extractContents(', 'renderWidget(')
+                           .replace('getIdentifier(JeiTrade recipe)', 'getRegistryName(JeiTrade recipe)')
+            }
+            if (minecraft_version != '1.21.11') line = line.replaceAll(/\bIdentifier\b/, 'ResourceLocation')
+            line.replace('ClientboundPlayChannelEvents', 'S2CPlayChannelEvents')
+                .replace('PayloadTypeRegistry.serverboundPlay()', 'PayloadTypeRegistry.playC2S()')
+                .replace('PayloadTypeRegistry.clientboundPlay()', 'PayloadTypeRegistry.playS2C()')
+                .replace('ScreenEvents.beforeExtract(', 'ScreenEvents.beforeRender(')
+                .replace('.gui.screen()', '.screen').replace('.gui.setScreen(', '.setScreen(')
+                .replace('getOverworldClockTime()', 'getDayTime()')
+                .replace('new CharacterEvent(codePoint)', 'new CharacterEvent(codePoint, 0)')
+                .replace('extractWidgetRenderState(', 'renderWidget(').replace('extractContents(', 'renderContents(')
+                .replace('.centeredText(', '.drawCenteredString(').replace('.horizontalLine(', '.hLine(')
+                .replace('stack.tags()', 'stack.getTags()')
+                .replace('Minecraft.getInstance().player.sendSystemMessage(', 'Minecraft.getInstance().gui.getChat().addMessage(')
+                .replaceAll(/\b(g|graphics)\.text\(/, '$1.drawString(')
+                .replaceAll(/\b(g|graphics)\.item\(/, '$1.renderItem(')
+                .replace('.itemDecorations(', '.renderItemDecorations(')
+                .replace('GuiGraphicsExtractor', 'GuiGraphics').replace('extractRenderState(', 'render(')
+        }
+    }
+}
+tasks.named('compileJava') {
+    if (minecraft_version.startsWith('1.21.')) {
+        source tasks.named('generateLegacySources')
+    } else {
+        source selected.values().toList()
+    }
+    options.compilerArgs.addAll(['-Xmaxerrs', '500'])
+}
+apply from: '../shared-26x/verification.gradle'
+
+apply from: '../../gradle/business-notice-check.gradle'

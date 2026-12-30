@@ -1,0 +1,17 @@
+// No game, server, third-party library or JUnit needed to exercise the exact
+// production rectangle subtraction and header/control placement geometry.
+def qshopSurfaceCompiled = tasks.register('compileQShopSurfaceGeometryProof', JavaCompile) {
+    source file('../../common/src/sightplane/java/com/qshop/client/ShopSurfaceLayout.java'),
+           file('../../common/src/sightplane/java/com/qshop/client/RequesterPickerSelectionModel.java'),
+           file('../../common/src/sightplane/test/java/com/qshop/client/ShopSurfaceLayoutTest.java')
+    classpath = files()
+    options.release.set(17)
+    options.encoding = 'UTF-8'
+    destinationDirectory.set(layout.buildDirectory.dir('verification/sightplane-geometry/classes'))
+}
+def qshopSurfaceProof = tasks.register('qshopSurfaceGeometryChecks', JavaExec) {
+    dependsOn qshopSurfaceCompiled
+    classpath = files(qshopSurfaceCompiled.flatMap { it.destinationDirectory })
+    mainClass.set('com.qshop.client.ShopSurfaceLayoutTest')
+}
+tasks.named('check') { dependsOn qshopSurfaceProof }

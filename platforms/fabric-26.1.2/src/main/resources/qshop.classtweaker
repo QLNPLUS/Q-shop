@@ -1,0 +1,6 @@
+classTweaker v1 official
+# The shared 26.1 vanilla render extractor preserves native renderable order.
+accessible field net/minecraft/client/gui/screens/Screen renderables Ljava/util/List;
+# Only the selection/size inputs needed to retain the numeric predicate in vanilla EditBox.
+accessible field net/minecraft/client/gui/components/EditBox highlightPos I
+accessible field net/minecraft/client/gui/components/EditBox maxLength I

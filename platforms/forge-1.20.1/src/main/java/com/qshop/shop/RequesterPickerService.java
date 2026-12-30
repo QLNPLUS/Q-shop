@@ -1,0 +1,256 @@
+package com.qshop.shop;
+
+import com.qshop.compat.CobbleDollarsCompat;
+import com.qshop.api.CurrencyService;
+import com.qshop.api.QShopAddonApi.RequesterShop;
+import com.qshop.currency.CurrencyRegistry;
+import com.qshop.data.QShopSavedData;
+import com.qshop.net.ClientShopEntry;
+import com.qshop.net.ClientTab;
+import com.qshop.net.OpenShopPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/** Forge picker projection. Never opens an ordinary shop or advances a pricing market. */
+public final class RequesterPickerService {
+    private static final int MAX_SHOPS = 128;
+    private static final int MAX_SHOPS_SCANNED = 256;
+    private static final int MAX_TABS = 32;
+    private static final int MAX_ENTRIES = 128;
+    private static final int MAX_LEGS = 24;
+    private static final int MAX_SCAN = 4096;
+
+    private record Scope(MinecraftServer server, ServerPlayer viewer, UUID ownerId, ServerPlayer owner) {
+        static Scope create(ServerPlayer viewer, UUID ownerId) {
+            if (viewer == null || ownerId == null) return null;
+            MinecraftServer server = viewer.getServer();
+            if (server == null || !server.isSameThread() || server.getPlayerList().getPlayer(viewer.getUUID()) != viewer) {
+                return null;
+            }
+            return new Scope(server, viewer, ownerId, server.getPlayerList().getPlayer(ownerId));
+        }
+    }
+
+    private RequesterPickerService() {}
+
+    public static List<RequesterShop> shops(ServerPlayer viewer, UUID ownerId, Predicate<ShopEntry> supported) {
+        Scope scope = Scope.create(viewer, ownerId);
+        if (scope == null || supported == null) return List.of();
+        PreviewBudget budget = new PreviewBudget();
+        List<RequesterShop> rows = new ArrayList<>();
+        int scanned = 0;
+        for (Shop shop : ShopManager.all()) {
+            if (++scanned > MAX_SHOPS_SCANNED || rows.size() >= MAX_SHOPS) break;
+            if (scan(scope, shop, supported, true) != null) {
+                rows.add(new RequesterShop(shop.id, bounded(shop.displayNameOrId(), 256), budget.icon(shop.icon)));
+            }
+        }
+        return List.copyOf(rows);
+    }
+
+    public static OpenShopPacket picker(ServerPlayer viewer, UUID ownerId, String shopId, Predicate<ShopEntry> supported) {
+        Scope scope = Scope.create(viewer, ownerId);
+        if (scope == null || supported == null || shopId == null) return null;
+        Shop shop = ShopManager.get(shopId);
+        return shop == null || !shopId.equals(shop.id) ? null : scan(scope, shop, supported, false);
+    }
+
+    private static OpenShopPacket scan(Scope scope, Shop shop, Predicate<ShopEntry> supported, boolean firstOnly) {
+        if (shop == null || shop.id == null || shop.id.isBlank() || shop.id.length() > 128
+                || !RequesterOfferAccess.showShop(shop)) return null;
+        PreviewBudget budget = new PreviewBudget();
+        List<ClientTab> tabs = new ArrayList<>();
+        Set<String> currencyIds = new LinkedHashSet<>();
+        Map<String, Integer> tabIds = occurrences(shop.tabs.stream().limit(MAX_SCAN).map(t -> t.uuid).toList());
+        int entryCount = 0;
+        int scanned = 0;
+        for (int ti = 0; ti < Math.min(MAX_SCAN, shop.tabs.size()) && tabs.size() < MAX_TABS; ti++) {
+            ShopTab tab = shop.tabs.get(ti);
+            String tabId = key(tab.uuid);
+            if (tabId == null || tabIds.get(tabId) != 1 || !RequesterOfferAccess.showTab(shop, tab)
+                    || !RequesterOfferAccess.ownerRequirements(scope.server, scope.ownerId, scope.owner, tab)
+                    || (scope.viewer != scope.owner && !RequesterOfferAccess.nativeRequirements(scope.viewer, tab))) {
+                continue;
+            }
+            ClientTab row = new ClientTab();
+            row.serverIndex = ti;
+            row.uuid = tabId;
+            row.name = bounded(tab.displayName(), 256);
+            row.description = bounded(tab.description, 512);
+            row.icon = budget.icon(tab.icon);
+            row.requirementsMet = true;
+            Map<String, Integer> entryIds = occurrences(tab.entries.stream().limit(MAX_SCAN).map(e -> e.uuid).toList());
+            for (int ei = 0; ei < tab.entries.size() && ei < MAX_SCAN && scanned++ < MAX_SCAN
+                    && entryCount < MAX_ENTRIES; ei++) {
+                ShopEntry entry = tab.entries.get(ei);
+                String entryId = key(entry.uuid);
+                if (entryId == null || entryIds.get(entryId) != 1 || !RequesterOfferAccess.showEntry(shop, tab, entry)
+                        || !RequesterOfferAccess.ownerRequirements(scope.server, scope.ownerId, scope.owner, entry)
+                        || (scope.viewer != scope.owner && !RequesterOfferAccess.nativeRequirements(scope.viewer, entry))
+                        || entry.isEmptyTrade() || !supported.test(entry)
+                        || !CobbleDollarsCompat.requesterEligible(scope.owner, entry)
+                        || !withinBounds(entry) || !nativeStockVisible(scope, shop, entry)) continue;
+                ClientShopEntry offer = ClientShopEntry.from(entry, ei, true, 0, 0);
+                offer.uuid = entryId;
+                offer.displayName = bounded(offer.displayName, 256);
+                offer.description = bounded(offer.description, 512);
+                if (!budget.project(offer)) continue; // omit an unrepresentable offer, never show the wrong variant
+                if (firstOnly) return new OpenShopPacket(); // marker only; never transmitted
+                offer.commands.clear();
+                offer.requiredQuests.clear();
+                offer.requiredStages.clear();
+                offer.requiredStageDescriptions.clear();
+                offer.showWhenRequirementsNotMet = false;
+                // Eligibility was checked with actual counts; do not show another owner's
+                // counters or fabricate remaining stock from zeroed display values.
+                offer.playerLimit = -1;
+                offer.globalLimit = -1;
+                offer.payCurrencies.forEach(a -> currencyIds.add(a.currencyId()));
+                offer.rewardCurrencies.forEach(a -> currencyIds.add(a.currencyId()));
+                row.entries.add(offer);
+                entryCount++;
+            }
+            if (!row.entries.isEmpty()) tabs.add(row);
+            if (scanned >= MAX_SCAN || entryCount >= MAX_ENTRIES) break;
+        }
+        if (tabs.isEmpty()) return null;
+        var currencies = CurrencyRegistry.all().stream().filter(c -> currencyIds.contains(c.id)).toList();
+        String displayCurrency = currencyIds.contains(shop.currency) ? shop.currency : currencyIds.stream().findFirst().orElse("");
+        return new OpenShopPacket(shop.id, bounded(shop.displayNameOrKey(), 256), displayCurrency,
+                budget.icon(shop.icon), tabs, Map.of(), currencies, false, shop.dataVersion, false);
+    }
+
+    private static boolean nativeStockVisible(Scope scope, Shop shop, ShopEntry entry) {
+        if (entry.globalLimit <= 0 && entry.playerLimit <= 0) return true;
+        String id = shop.id + "|" + entry.uuid;
+        String period = entry.reset.periodKey(scope.server);
+        if (entry.globalLimit > 0) {
+            // Use vanilla get (not computeIfAbsent) so viewing the picker cannot create saved data.
+            QShopSavedData counts = scope.server.overworld().getDataStorage().get(QShopSavedData::load, "qshop_data");
+            if (counts != null && counts.globalCounts.getCount(id, period) >= entry.globalLimit) return false;
+        }
+        return entry.playerLimit <= 0 ||
+                (CurrencyService.INSTANCE.getLimitCount(scope.server, scope.ownerId, id, period) < entry.playerLimit
+                    && (scope.viewer == scope.owner || CurrencyService.INSTANCE.getLimitCount(scope.server,
+                        scope.viewer.getUUID(), id, period) < entry.playerLimit));
+    }
+
+    private static boolean withinBounds(ShopEntry entry) {
+        return entry.give.size() <= MAX_LEGS && entry.receive.size() <= MAX_LEGS
+                && entry.payItems.size() <= MAX_LEGS && entry.rewardItems.size() <= MAX_LEGS
+                && entry.payCurrencies.size() <= MAX_LEGS && entry.rewardCurrencies.size() <= MAX_LEGS
+                && entry.commands.size() <= MAX_LEGS && length(entry.currencyId) <= 128
+                && entry.effectivePayCurrencies().stream().allMatch(a -> length(a.currencyId()) <= 128)
+                && entry.effectiveRewardCurrencies().stream().allMatch(a -> length(a.currencyId()) <= 128);
+    }
+
+    private static Map<String, Integer> occurrences(List<String> values) {
+        Map<String, Integer> counts = new HashMap<>();
+        for (String value : values) {
+            String key = key(value);
+            if (key != null) counts.merge(key, 1, Integer::sum);
+        }
+        return counts;
+    }
+
+    /** Strict, canonical UUIDs for packets and selection; a corrupt identity never aliases another offer. */
+    private static String key(String s) {
+        if (s == null || s.length() != 36) return null;
+        try {
+            String uuid = UUID.fromString(s).toString();
+            return uuid.equals(s.toLowerCase(Locale.ROOT)) ? uuid : null;
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
+    /** Presentation only. The trade, persistence and delivery paths continue to use the original server stack. */
+    private static final class PreviewBudget {
+        static final int MAX_STACK_BYTES = 16384, MAX_TOTAL_BYTES = 262144;
+        private int used;
+        
+        ItemStack icon(ItemStack source) {
+            try { return stack(source, 1); }
+            catch (RuntimeException tooLargeOrInvalid) { return ItemStack.EMPTY; }
+        }
+        boolean project(ClientShopEntry offer) {
+            int checkpoint = used;
+            try {
+                offer.displayItem = stack(offer.displayItem, 1);
+                offer.item = stack(offer.item);
+                offer.give.replaceAll(this::stack);
+                offer.receive.replaceAll(this::stack);
+                offer.payItems.replaceAll(this::stack);
+                offer.rewardItems.replaceAll(this::stack);
+                return true;
+            } catch (RuntimeException tooLargeOrInvalid) {
+                used = checkpoint;
+                return false;
+            }
+        }
+        ItemStack stack(ItemStack source) { return stack(source, source == null ? 0 : source.getCount()); }
+        ItemStack stack(ItemStack source, int count) {
+            if (source == null || source.isEmpty()) return ItemStack.EMPTY;
+            ItemStack out = visibleStack(source, count);
+            var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer(128, MAX_STACK_BYTES));
+            try {
+                buf.writeItemStack(out, true);
+                if (used + buf.writerIndex() > MAX_TOTAL_BYTES) throw new IllegalArgumentException("preview byte budget");
+                used += buf.writerIndex();
+                return out;
+            } finally {
+                buf.release();
+            }
+        }
+    }
+
+    private static ItemStack visibleStack(ItemStack source, int count) {
+        var out = new ItemStack(source.getItem(), count);
+        var tag = source.getTag();
+        if (tag == null) return out;
+        boolean tacz = "tacz".equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(source.getItem()).getNamespace());
+        var pub = tacz ? RequesterPreviewData.variant(tag, false) : new net.minecraft.nbt.CompoundTag();
+        for (String key : List.of("CustomModelData", "Damage", "Potion", "CustomPotionColor", "HideFlags",
+                "Unbreakable", "TrimMaterial", "TrimPattern")) RequesterPreviewData.simple(tag, pub, key);
+        if (tag.get("display") instanceof net.minecraft.nbt.CompoundTag display) {
+            var visible = new net.minecraft.nbt.CompoundTag();
+            RequesterPreviewData.simple(display, visible, "Name"); RequesterPreviewData.simple(display, visible, "color");
+            if (display.get("Lore") instanceof net.minecraft.nbt.ListTag lore && lore.getElementType() == 8
+                    && lore.sizeInBytes() < 8192) visible.put("Lore", lore.copy());
+            if (!visible.isEmpty()) pub.put("display", visible);
+        }
+        for (String key : List.of("Enchantments", "StoredEnchantments")) {
+            if (!(tag.get(key) instanceof net.minecraft.nbt.ListTag enchants) || enchants.size() > 64) continue;
+            var visible = new net.minecraft.nbt.ListTag();
+            for (var element : enchants) if (element instanceof net.minecraft.nbt.CompoundTag enchant) {
+                var id = new net.minecraft.nbt.CompoundTag();
+                RequesterPreviewData.simple(enchant, id, "id"); RequesterPreviewData.simple(enchant, id, "lvl");
+                if (!id.isEmpty()) visible.add(id);
+            }
+            if (!visible.isEmpty()) pub.put(key, visible);
+        }
+        if (!pub.isEmpty()) out.setTag(pub);
+        return out;
+    }
+
+    private static int length(String text) {
+        return text == null ? 0 : text.length();
+    }
+
+    private static String bounded(String text, int max) {
+        if (text == null) return "";
+        int end = text.offsetByCodePoints(0, Math.min(max, text.codePointCount(0, text.length())));
+        return text.substring(0, end);
+    }
+}
