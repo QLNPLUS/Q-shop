@@ -5,6 +5,8 @@ on:
     paths:
       - .github/workflows/check-multiversion.yml
       - .github/scripts/verify-qshop-baseline.py
+      - .github/scripts/qshop-forge120-ci-mirror.py
+      - docs/qshop-forge120-ci-inputs.json
       - docs/qshop-p0-baseline-manifest.json
       - src/test/java/com/qshop/api/PricingGoldenFixtures.java
       - src/test/fixtures/**
@@ -55,17 +57,30 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
+      - name: Prepare checksum-pinned Forge Maven inputs for frozen source
+        if: matrix.target == 'forge120'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 verifier/.github/scripts/qshop-forge120-ci-mirror.py \
+            --repo "$RUNNER_TEMP/qshop-forge120-maven" \
+            --init "$RUNNER_TEMP/qshop-forge120.init.gradle"
       - name: Build and run the tagged Gradle checks
         working-directory: baseline
         shell: bash
         env:
           BASELINE_SHA: ${{ matrix.source_sha }}
+          BASELINE_TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$BASELINE_SHA"
           mkdir -p "$GITHUB_WORKSPACE/evidence"
           # Use bash so the tagged wrapper does not need to be chmodded in the checkout.
-          bash ./gradlew --no-daemon --console=plain check build \
+          forge_inputs=()
+          if [[ "$BASELINE_TARGET" == forge120 ]]; then
+            forge_inputs=(-I "$RUNNER_TEMP/qshop-forge120.init.gradle")
+          fi
+          bash ./gradlew --no-daemon --console=plain "${forge_inputs[@]}" check build \
             2>&1 | tee "$GITHUB_WORKSPACE/evidence/build-check.log"
       - name: Check the official JAR and run the independent golden cases
         shell: bash
