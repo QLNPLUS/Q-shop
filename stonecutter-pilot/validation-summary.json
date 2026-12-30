@@ -1,0 +1,166 @@
+{
+  "schema": 1,
+  "base": "18f0ddef77251cd15655f37e46ff0b095d7cfd0c",
+  "stonecutter": "0.10.2",
+  "controllerGradle": "9.8.0",
+  "controllerJava": 25,
+  "nativeBuilds": 2,
+  "realClientServerScenarios": 4,
+  "realDynamicPurchases": 8,
+  "unitTests": 4,
+  "declaredNativeTargetCount": 24,
+  "results": {
+    "fabric-1.20.1": {
+      "sources": {
+        "com/qshop/api/CurrencyService.java": {
+          "sha256": "21d68aff799e329eb30298ded31b585872371b65dbd764bd1358d9068e860525",
+          "lines": 386
+        },
+        "com/qshop/trade/DynamicPricingService.java": {
+          "sha256": "5d07423e9a5bd52058a6df403b6c8e7139752be4da2396bee4ab73d191b80299",
+          "lines": 538
+        }
+      },
+      "sha256": "0673c6e2c6ac79f013fdb45367712e32b044bf0fbad80bfb50d267fa597cc9ca",
+      "exactWholeJarParity": true,
+      "classCount": 263,
+      "zipEntryCount": 350,
+      "nativeCheckBuildLogSHA256": "493b62b955e5cefdb49b5ae0a18e90991c9404e6784897db83d78c997b83edc7",
+      "runtime": [
+        {
+          "mode": "bubble",
+          "buildLoaderVersion": "Fabric 0.16.14",
+          "fabricApi": "0.92.12+1.20.1",
+          "prices": [
+            10,
+            11
+          ],
+          "wallet": [
+            100,
+            90,
+            79
+          ],
+          "ironIngotCounts": [
+            1,
+            2
+          ],
+          "client": [
+            2560,
+            1440
+          ],
+          "exactlyOneNoticePerTrade": true,
+          "toastConversion": false,
+          "noticeChannel": "Bubble marked business notice, no same-message native duplicate",
+          "receiptSHA256": "00d55a370959fc05d36a48b304eeeb6963bc2d72f820f5213e9b472521a8a51f",
+          "serverLogSHA256": "7998a3a2971df49a48abc973e3ca6c1ee9060253f01d1dc16af4ece52bf4af51",
+          "clientLogSHA256": "2b9c82dabe846528ca5943064c00f77d5a1b1a996c4cd9909cb9071a3942e8e3"
+        },
+        {
+          "mode": "native",
+          "buildLoaderVersion": "Fabric 0.16.14",
+          "fabricApi": "0.92.12+1.20.1",
+          "prices": [
+            10,
+            11
+          ],
+          "wallet": [
+            100,
+            90,
+            79
+          ],
+          "ironIngotCounts": [
+            1,
+            2
+          ],
+          "client": [
+            2560,
+            1440
+          ],
+          "exactlyOneNoticePerTrade": true,
+          "toastConversion": null,
+          "noticeChannel": "Native chat, Bubble not installed",
+          "receiptSHA256": "63ec3d6a4588e2b8a4199230a260aaee3605e4ceac64777f96d9e6663961c715",
+          "serverLogSHA256": "37863b2454674223c49c79a6e3c82184b0a082cace70ad45b99330c749f1129f",
+          "clientLogSHA256": "6cf248ffcea81c010761a06d721b7fad3d9d500c2aa09eb9e1897ecc9cfb4a80"
+        }
+      ]
+    },
+    "fabric-1.21.1": {
+      "sources": {
+        "com/qshop/api/CurrencyService.java": {
+          "sha256": "2f8aa02c01e93848dced6d831823f8d0ef93c9bee39309addceedc6e1021b227",
+          "lines": 386
+        },
+        "com/qshop/trade/DynamicPricingService.java": {
+          "sha256": "91cf63cf735d4667ce7f7c3a6cea323ab4fae7c6c3df298f6560631cf964e02c",
+          "lines": 538
+        }
+      },
+      "sha256": "ae8cf22840c72afcc5c659fbc3916a48965347c4c3f29c23be0b17d3b42bc4ee",
+      "exactWholeJarParity": true,
+      "classCount": 256,
+      "zipEntryCount": 342,
+      "nativeCheckBuildLogSHA256": "5cc676fb8ef6731630ae2e5a66688c79e31ba11623ee5fb4686247e6b927b78d",
+      "runtime": [
+        {
+          "mode": "bubble",
+          "buildLoaderVersion": "Fabric 0.20.1",
+          "fabricApi": "0.116.18+1.21.1",
+          "prices": [
+            10,
+            11
+          ],
+          "wallet": [
+            100,
+            90,
+            79
+          ],
+          "ironIngotCounts": [
+            1,
+            2
+          ],
+          "client": [
+            2560,
+            1440
+          ],
+          "exactlyOneNoticePerTrade": true,
+          "toastConversion": false,
+          "noticeChannel": "Bubble marked business notice, no same-message native duplicate",
+          "receiptSHA256": "cfd17d4d368e67706934ae190b1b0b359fd55ad26ac854deae040952c4c677ae",
+          "serverLogSHA256": "6add40cd5afaa7e0d1c79c590104d67bba9ba912970fd042f864195413ac52b8",
+          "clientLogSHA256": "301117e9b772bbfb6815600dea24c7eb0ea85cf854c91dba9d3cbe26ec029799"
+        },
+        {
+          "mode": "native",
+          "buildLoaderVersion": "Fabric 0.20.1",
+          "fabricApi": "0.116.18+1.21.1",
+          "prices": [
+            10,
+            11
+          ],
+          "wallet": [
+            100,
+            90,
+            79
+          ],
+          "ironIngotCounts": [
+            1,
+            2
+          ],
+          "client": [
+            2560,
+            1440
+          ],
+          "exactlyOneNoticePerTrade": true,
+          "toastConversion": null,
+          "noticeChannel": "Native chat, Bubble not installed",
+          "receiptSHA256": "94448f210a19ccea22f369e462263ffcfe124835b6436f8329259e5990f601be",
+          "serverLogSHA256": "a65e70e0ac6af550316111b05570e99d948a67f8e890e5ade5b66630c2e4457f",
+          "clientLogSHA256": "c2d0c7537eba8e2dfe2e7800f0420604748243b4122d7cbf7760f6391b4f8237"
+        }
+      ]
+    }
+  },
+  "scope": "Only two Fabric nodes tested in this pilot; all 24 production native paths unchanged. No release, upload or promoted default.",
+  "matrixSnapshotSHA256": "0af0797d82cf936868d1ac9a04098338c6feb3ff061df1f383d40794f32e65f7"
+}

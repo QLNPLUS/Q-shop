@@ -1,0 +1,817 @@
+{
+  "schema": 1,
+  "scope": "Declared MC+loader build targets at exact verified source revisions; not proof of runtime or CurseForge distribution. The two Fabric pilot nodes alone are exercised here.",
+  "sourceRevisions": {
+    "QShop": {
+      "repo": "QLNPLUS/Q-shop",
+      "commit": "18f0ddef77251cd15655f37e46ff0b095d7cfd0c",
+      "declaredTargets": 24
+    },
+    "Requester": {
+      "repo": "QLNPLUS/Q-shop-requester",
+      "commit": "092b04adfeca8cb662dcaaccb893748faa2419fd",
+      "declaredTargets": 24
+    },
+    "SellBox": {
+      "repo": "QLNPLUS/Q-shop-sellbox",
+      "commit": "fc58a9988feda104b9c4385673374fe18df8c885",
+      "declaredTargets": 24
+    },
+    "BubbleAnyway": {
+      "repo": "QLNPLUS/Bubble-anyway",
+      "commit": "7c154cd0d1f4e81e865139e263be3764b19c30a4",
+      "declaredTargets": 6
+    },
+    "SmartClean": {
+      "repo": "QLNPLUS/smart_clean",
+      "commit": "bed8d961ef0d38f6ff151192199178a996d95e23",
+      "declaredTargets": 9
+    }
+  },
+  "overlapWithQShop": {
+    "Requester": 24,
+    "SellBox": 24,
+    "BubbleAnyway": 5,
+    "SmartClean": 8
+  },
+  "allFive": 5,
+  "policy": "No dependency changes. Optional Bubble UI notifications must remain optional; match exact Minecraft+loader, then validate real loader/API lower bounds and runtime separately.",
+  "qshopTargets": [
+    {
+      "qshopNode": "fabric-1.20.1",
+      "minecraft": "1.20.1",
+      "loader": "fabric",
+      "pilot": true,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-1.20.1",
+            "minecraft": "1.20.1",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.16.14"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-1.20.1",
+            "minecraft": "1.20.1",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.16.14"
+          }
+        ],
+        "BubbleAnyway": [
+          {
+            "node": "fabric-1.20.1",
+            "minecraft": "1.20.1",
+            "loader": "fabric",
+            "modVersion": "1.8.0",
+            "buildLoaderVersion": "0.15.11"
+          }
+        ],
+        "SmartClean": [
+          {
+            "node": "1.20.1-fabric",
+            "minecraft": "1.20.1",
+            "loader": "fabric",
+            "modVersion": "1.0.13",
+            "buildLoaderVersion": "0.16.14"
+          }
+        ]
+      }
+    },
+    {
+      "qshopNode": "fabric-1.21.1",
+      "minecraft": "1.21.1",
+      "loader": "fabric",
+      "pilot": true,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-1.21.1",
+            "minecraft": "1.21.1",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-1.21.1",
+            "minecraft": "1.21.1",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "BubbleAnyway": [
+          {
+            "node": "fabric-1.21.1",
+            "minecraft": "1.21.1",
+            "loader": "fabric",
+            "modVersion": "1.8.0",
+            "buildLoaderVersion": "0.16.5"
+          }
+        ],
+        "SmartClean": [
+          {
+            "node": "1.21.1-fabric",
+            "minecraft": "1.21.1",
+            "loader": "fabric",
+            "modVersion": "1.0.13",
+            "buildLoaderVersion": "0.16.14"
+          }
+        ]
+      }
+    },
+    {
+      "qshopNode": "fabric-1.21.10",
+      "minecraft": "1.21.10",
+      "loader": "fabric",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-1.21.10",
+            "minecraft": "1.21.10",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-1.21.10",
+            "minecraft": "1.21.10",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "fabric-1.21.11",
+      "minecraft": "1.21.11",
+      "loader": "fabric",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-1.21.11",
+            "minecraft": "1.21.11",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-1.21.11",
+            "minecraft": "1.21.11",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "fabric-1.21.4",
+      "minecraft": "1.21.4",
+      "loader": "fabric",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-1.21.4",
+            "minecraft": "1.21.4",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-1.21.4",
+            "minecraft": "1.21.4",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "fabric-1.21.5",
+      "minecraft": "1.21.5",
+      "loader": "fabric",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-1.21.5",
+            "minecraft": "1.21.5",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-1.21.5",
+            "minecraft": "1.21.5",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "fabric-1.21.8",
+      "minecraft": "1.21.8",
+      "loader": "fabric",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-1.21.8",
+            "minecraft": "1.21.8",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-1.21.8",
+            "minecraft": "1.21.8",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "fabric-26.1.2",
+      "minecraft": "26.1.2",
+      "loader": "fabric",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-26.1.2",
+            "minecraft": "26.1.2",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-26.1.2",
+            "minecraft": "26.1.2",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "fabric-26.2",
+      "minecraft": "26.2",
+      "loader": "fabric",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-26.2",
+            "minecraft": "26.2",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-26.2",
+            "minecraft": "26.2",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "fabric-26.3",
+      "minecraft": "26.3",
+      "loader": "fabric",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-26.3",
+            "minecraft": "26.3",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-26.3",
+            "minecraft": "26.3",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "fabric-26.4",
+      "minecraft": "26.4",
+      "loader": "fabric",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-26.4",
+            "minecraft": "26.4",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-26.4",
+            "minecraft": "26.4",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "fabric-26.4.1",
+      "minecraft": "26.4.1",
+      "loader": "fabric",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "fabric-26.4.1",
+            "minecraft": "26.4.1",
+            "loader": "fabric",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "fabric-26.4.1",
+            "minecraft": "26.4.1",
+            "loader": "fabric",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "0.20.1"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "forge-1.20.1",
+      "minecraft": "1.20.1",
+      "loader": "forge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "forge-1.20.1",
+            "minecraft": "1.20.1",
+            "loader": "forge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "47.4.20"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "forge-1.20.1",
+            "minecraft": "1.20.1",
+            "loader": "forge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "47.4.20"
+          }
+        ],
+        "BubbleAnyway": [
+          {
+            "node": "forge-1.20.1",
+            "minecraft": "1.20.1",
+            "loader": "forge",
+            "modVersion": "1.8.0",
+            "buildLoaderVersion": "47.2.19"
+          }
+        ],
+        "SmartClean": [
+          {
+            "node": "1.20.1-forge",
+            "minecraft": "1.20.1",
+            "loader": "forge",
+            "modVersion": "1.0.13",
+            "buildLoaderVersion": "47.3.0"
+          }
+        ]
+      }
+    },
+    {
+      "qshopNode": "neoforge-1.21.1",
+      "minecraft": "1.21.1",
+      "loader": "neoforge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "neoforge-1.21.1",
+            "minecraft": "1.21.1",
+            "loader": "neoforge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "21.1.248"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "neoforge-1.21.1",
+            "minecraft": "1.21.1",
+            "loader": "neoforge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "21.1.248"
+          }
+        ],
+        "BubbleAnyway": [
+          {
+            "node": "neoforge-1.21.1",
+            "minecraft": "1.21.1",
+            "loader": "neoforge",
+            "modVersion": "1.8.0",
+            "buildLoaderVersion": "21.1.248"
+          }
+        ],
+        "SmartClean": [
+          {
+            "node": "1.21.1-neoforge",
+            "minecraft": "1.21.1",
+            "loader": "neoforge",
+            "modVersion": "1.0.13",
+            "buildLoaderVersion": "21.1.209"
+          }
+        ]
+      }
+    },
+    {
+      "qshopNode": "neoforge-1.21.10",
+      "minecraft": "1.21.10",
+      "loader": "neoforge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "neoforge-1.21.10",
+            "minecraft": "1.21.10",
+            "loader": "neoforge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "21.10.64"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "neoforge-1.21.10",
+            "minecraft": "1.21.10",
+            "loader": "neoforge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "21.10.64"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "neoforge-1.21.11",
+      "minecraft": "1.21.11",
+      "loader": "neoforge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "neoforge-1.21.11",
+            "minecraft": "1.21.11",
+            "loader": "neoforge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "21.11.48"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "neoforge-1.21.11",
+            "minecraft": "1.21.11",
+            "loader": "neoforge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "21.11.48"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "neoforge-1.21.4",
+      "minecraft": "1.21.4",
+      "loader": "neoforge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "neoforge-1.21.4",
+            "minecraft": "1.21.4",
+            "loader": "neoforge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "21.4.161"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "neoforge-1.21.4",
+            "minecraft": "1.21.4",
+            "loader": "neoforge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "21.4.161"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "neoforge-1.21.5",
+      "minecraft": "1.21.5",
+      "loader": "neoforge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "neoforge-1.21.5",
+            "minecraft": "1.21.5",
+            "loader": "neoforge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "21.5.101"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "neoforge-1.21.5",
+            "minecraft": "1.21.5",
+            "loader": "neoforge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "21.5.101"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "neoforge-1.21.8",
+      "minecraft": "1.21.8",
+      "loader": "neoforge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "neoforge-1.21.8",
+            "minecraft": "1.21.8",
+            "loader": "neoforge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "21.8.57"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "neoforge-1.21.8",
+            "minecraft": "1.21.8",
+            "loader": "neoforge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "21.8.57"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "neoforge-26.1.2",
+      "minecraft": "26.1.2",
+      "loader": "neoforge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "neoforge-26.1.2",
+            "minecraft": "26.1.2",
+            "loader": "neoforge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "26.1.2.107"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "neoforge-26.1.2",
+            "minecraft": "26.1.2",
+            "loader": "neoforge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "26.1.2.107"
+          }
+        ],
+        "BubbleAnyway": [
+          {
+            "node": "neoforge-1.26.1.2",
+            "minecraft": "26.1.2",
+            "loader": "neoforge",
+            "modVersion": "1.8.0",
+            "buildLoaderVersion": "26.1.2.84"
+          }
+        ],
+        "SmartClean": [
+          {
+            "node": "26.1.2-neoforge",
+            "minecraft": "26.1.2",
+            "loader": "neoforge",
+            "modVersion": "1.0.13",
+            "buildLoaderVersion": "26.1.2.114"
+          }
+        ]
+      }
+    },
+    {
+      "qshopNode": "neoforge-26.2",
+      "minecraft": "26.2",
+      "loader": "neoforge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "neoforge-26.2",
+            "minecraft": "26.2",
+            "loader": "neoforge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "26.2.0.95"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "neoforge-26.2",
+            "minecraft": "26.2",
+            "loader": "neoforge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "26.2.0.95"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": [
+          {
+            "node": "26.2-neoforge",
+            "minecraft": "26.2",
+            "loader": "neoforge",
+            "modVersion": "1.0.12",
+            "buildLoaderVersion": "26.2.0.95"
+          }
+        ]
+      }
+    },
+    {
+      "qshopNode": "neoforge-26.3",
+      "minecraft": "26.3",
+      "loader": "neoforge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "neoforge-26.3",
+            "minecraft": "26.3",
+            "loader": "neoforge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "26.3.0.118"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "neoforge-26.3",
+            "minecraft": "26.3",
+            "loader": "neoforge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "26.3.0.118"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": [
+          {
+            "node": "26.3-neoforge",
+            "minecraft": "26.3",
+            "loader": "neoforge",
+            "modVersion": "1.0.12",
+            "buildLoaderVersion": "26.3.0.118"
+          }
+        ]
+      }
+    },
+    {
+      "qshopNode": "neoforge-26.4",
+      "minecraft": "26.4",
+      "loader": "neoforge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "neoforge-26.4",
+            "minecraft": "26.4",
+            "loader": "neoforge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "26.4.0.31-beta"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "neoforge-26.4",
+            "minecraft": "26.4",
+            "loader": "neoforge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "26.4.0.31-beta"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": []
+      }
+    },
+    {
+      "qshopNode": "neoforge-26.4.1",
+      "minecraft": "26.4.1",
+      "loader": "neoforge",
+      "pilot": false,
+      "matchingDeclaredTargets": {
+        "Requester": [
+          {
+            "node": "neoforge-26.4.1",
+            "minecraft": "26.4.1",
+            "loader": "neoforge",
+            "modVersion": "2.1.4",
+            "buildLoaderVersion": "26.4.1.5-beta"
+          }
+        ],
+        "SellBox": [
+          {
+            "node": "neoforge-26.4.1",
+            "minecraft": "26.4.1",
+            "loader": "neoforge",
+            "modVersion": "2.2.1",
+            "buildLoaderVersion": "26.4.1.5-beta"
+          }
+        ],
+        "BubbleAnyway": [],
+        "SmartClean": [
+          {
+            "node": "26.4-neoforge",
+            "minecraft": "26.4.1",
+            "loader": "neoforge",
+            "modVersion": "1.0.12",
+            "buildLoaderVersion": "26.4.1.3-beta"
+          }
+        ]
+      }
+    }
+  ]
+}

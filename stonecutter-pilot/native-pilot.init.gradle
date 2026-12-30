@@ -1,0 +1,38 @@
+// Opt-in only. The original native Gradle builds and all 24 source trees are unchanged.
+gradle.projectsEvaluated {
+    def p = gradle.rootProject
+    def node = p.findProperty('qshopStonecutterPilotNode')
+    if (!(node in ['fabric-1.20.1', 'fabric-1.21.1']) || p.projectDir.name != node)
+        throw new GradleException('Unsupported pilot native node')
+    def repo = p.projectDir.parentFile.parentFile.canonicalFile
+    def generated = new File(repo, "stonecutter-pilot/build/generated/" + node).canonicalFile
+    if (p.findProperty('qshopStonecutterGeneratedDir') == null ||
+        p.file(p.findProperty('qshopStonecutterGeneratedDir')).canonicalFile != generated)
+        throw new GradleException('Only project-local verified Stonecutter generated input is accepted')
+    def relative = ['com/qshop/api/CurrencyService.java', 'com/qshop/trade/DynamicPricingService.java']
+    def expected = relative.collect { new File(generated, it).canonicalFile } as Set
+    def generatedFiles = p.fileTree(generated).matching { include '**/*.java' }.files.collect { it.canonicalFile } as Set
+    if (generatedFiles != expected || !expected.every { it.isFile() })
+        throw new GradleException('Unexpected Stonecutter pilot generated Java file inventory')
+    def replacements = relative.collectEntries { rel ->
+        [(new File(p.projectDir, "src/main/java/" + rel).canonicalFile): new File(generated, rel).canonicalFile]
+    }
+    def task = p.tasks.named('compileJava', JavaCompile).get()
+    def original = task.source.files.collect { it.canonicalFile }
+    if (!original.containsAll(replacements.keySet()) || original.any { expected.contains(it) })
+        throw new GradleException('Native wrapper source set no longer has exactly the reviewed originals')
+    def input = original.collect { f -> replacements.getOrDefault(f, f) }
+    if (input.size() != original.size() || input.unique(false).size() != input.size())
+        throw new GradleException('Invalid native compile source substitution')
+    task.setSource(input)
+    task.doFirst {
+        def actual = task.source.files.collect { it.canonicalFile } as Set
+        if (!actual.containsAll(expected) || actual.any { replacements.containsKey(it) } ||
+                actual.size() != original.size())
+            throw new GradleException('Native compile did not use the two exact generated Stonecutter sources')
+        for (def f : expected.sort { it.path }) {
+            def sha = java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
+            println "QSHOP_STONECUTTER_NATIVE_INPUT node=" + node + " sha256=" + sha + " path=" + f
+        }
+    }
+}

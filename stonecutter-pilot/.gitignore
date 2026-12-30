@@ -1,0 +1,3 @@
+# Ephemeral output of the root and native wrappers. Actual native source trees stay untouched.
+__pycache__/
+versions/

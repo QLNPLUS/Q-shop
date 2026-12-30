@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"qshop_stonecutter_pilot_probe","version":"1.0.0","name":"QShop Stonecutter Pilot QA Observer","environment":"client","entrypoints":{"client":["qa.QShopPilotObserver"]},"depends":{"fabricloader":"*","fabric-api":"*","minecraft":"*"}}
