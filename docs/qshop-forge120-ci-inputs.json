@@ -1,0 +1,1374 @@
+{
+  "schema": 1,
+  "scope": "Exact dependencies missing in both GitHub Forge 47.4.20 candidate/baseline builds. Include cached metadata and variants for those coordinates only. No repackaging or distribution.",
+  "artifacts": [
+    {
+      "path": "ca/weblite/java-objc-bridge/1.1/java-objc-bridge-1.1.jar",
+      "sha256": "77e34a13bccffc6c8b1a0e3ed46ddb0ea7dd56f2104ecdfacaaec9e4054ac332",
+      "size": 1330045,
+      "sha1": "1227f9e0666314f9de41477e3ec277e542ed7f7b",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "ca/weblite/java-objc-bridge/1.1/java-objc-bridge-1.1.pom",
+      "sha256": "88cdde69b8948da316e137acd843bfdb955c3685c87b5a7eca0da67338af896a",
+      "size": 7592,
+      "sha1": "d70ed2579b90376b79946d37e504a8e9db5e547a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/electronwill/night-config/core/3.6.4/core-3.6.4.jar",
+      "sha256": "1bc71c67b54ba9c8e5030b3ddaef7dee16ae43fee6850368f76b0cffef819700",
+      "size": 199834,
+      "sha1": "510f174abbf1c947494db50ef2445683bd52c230",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/electronwill/night-config/core/3.6.4/core-3.6.4.pom",
+      "sha256": "f7366f3355a40ec2961483ef786ea07c6dedfd57dccf51eda6b79247a491354b",
+      "size": 1227,
+      "sha1": "be689c9d247336bf02de3806beef4e0b32880769",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/electronwill/night-config/toml/3.6.4/toml-3.6.4.jar",
+      "sha256": "3cb3d0ef3352e204cda68215fbe41afdc7f56425ef4fd8e84006964a656117d4",
+      "size": 31816,
+      "sha1": "51d6cefb2b55ee55ee26b16391212fb2c7dfb4f4",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/electronwill/night-config/toml/3.6.4/toml-3.6.4.pom",
+      "sha256": "44a285d185d6dacce96c5cd67f88cce7a3946e447d6133fec22cc31f0c5fff42",
+      "size": 1448,
+      "sha1": "9cd58c778c5fcbedfd5305158987b5cba14bcff6",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/github/oshi/oshi-core/6.2.2/oshi-core-6.2.2.jar",
+      "sha256": "efbca93df18f3eb16964a92d8342f0674dd5d90da575ef8e04ef2e4eabec6910",
+      "size": 947865,
+      "sha1": "54f5efc19bca95d709d9a37d19ffcbba3d21c1a6",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/github/oshi/oshi-core/6.2.2/oshi-core-6.2.2.pom",
+      "sha256": "fa00adfd6d2f5bd3731711c318ab9c0f4ed6963b72af5491377e6f479d45d5b3",
+      "size": 2841,
+      "sha1": "490440072dd080e80ba2be11f7c365958ec4d1b7",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar",
+      "sha256": "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7",
+      "size": 19936,
+      "sha1": "25ea2e8b0c338a877313bd4672d3fe056ea78f0d",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.pom",
+      "sha256": "19889dbdf1b254b2601a5ee645b8147a974644882297684c798afe5d63d78dfe",
+      "size": 4286,
+      "sha1": "8d93cdf4d84d7e1de736df607945c6df0730a10f",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/google/code/gson/gson/2.10/gson-2.10.jar",
+      "sha256": "0cdd163ce3598a20fc04eee71b140b24f6f2a3b35f0a499dbbdd9852e83fbfaf",
+      "size": 286235,
+      "sha1": "dd9b193aef96e973d5a11ab13cd17430c2e4306b",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/google/code/gson/gson/2.10/gson-2.10.pom",
+      "sha256": "ac69d9f254260caeab3998eaad60f355599c25121e195156bfdffc8a355fc6bd",
+      "size": 9363,
+      "sha1": "03c9221549841dd251d2f80ffe3bfd60c663b5af",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar",
+      "sha256": "a171ee4c734dd2da837e4b16be9df4661afab72a41adaf31eb84dfdaf936ca26",
+      "size": 4617,
+      "sha1": "1dcf1de382a0bf95a3d8b0849546c88bac1292c9",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.pom",
+      "sha256": "e96042ce78fecba0da2be964522947c87b40a291b5fd3cd672a434924103c4b9",
+      "size": 2413,
+      "sha1": "e8160e78fdaaf7088621dc1649d9dd2dfcf8d0e8",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/google/guava/guava/31.1-jre/guava-31.1-jre.jar",
+      "sha256": "a42edc9cab792e39fe39bb94f3fca655ed157ff87a8af78e1d6ba5b07c4a00ab",
+      "size": 2959479,
+      "sha1": "60458f877d055d0c9114d9e1a2efb737b4bc282c",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/google/guava/guava/31.1-jre/guava-31.1-jre.pom",
+      "sha256": "9193d07bf4f660108d7358e58b27d21b44e34e80d6734e98e21916376f270de2",
+      "size": 10981,
+      "sha1": "03a6ac93765fbbc416179f7c7127b9ddddbf38d9",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/ibm/icu/icu4j/71.1/icu4j-71.1.jar",
+      "sha256": "91c4f8ebf0ceb489547098fe9d5c09a65eb419caea6ed714867f5280800bcf1a",
+      "size": 13963762,
+      "sha1": "9e7d3304c23f9ba5cb71915f7cce23231a57a445",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "com/ibm/icu/icu4j/71.1/icu4j-71.1.pom",
+      "sha256": "6dea8e31017faaa38c1eb51b53bcb4016af418be264193cae1ac54c414bc5166",
+      "size": 4930,
+      "sha1": "c1624c82e74b9daea4966b879972141ed19420f2",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "commons-codec/commons-codec/1.15/commons-codec-1.15.jar",
+      "sha256": "b3e9f6d63a790109bf0d056611fbed1cf69055826defeb9894a71369d246ed63",
+      "size": 353793,
+      "sha1": "49d94806b6e3dc933dacbd8acb0fdbab8ebd1e5d",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "commons-codec/commons-codec/1.15/commons-codec-1.15.pom",
+      "sha256": "c86ee198a35a3715487860f419cbf642e7e4d9e8714777947dbe6a4e3a20ab58",
+      "size": 15443,
+      "sha1": "c08f2dcdbba1a9466f3f9fa05e669fd61c3a47b7",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "commons-io/commons-io/2.11.0/commons-io-2.11.0.jar",
+      "sha256": "961b2f6d87dbacc5d54abf45ab7a6e2495f89b75598962d8c723cea9bc210908",
+      "size": 327135,
+      "sha1": "a2503f302b11ebde7ebc3df41daebe0e4eea3689",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "commons-io/commons-io/2.11.0/commons-io-2.11.0.pom",
+      "sha256": "2e016fd7e3244b5f2c20acad834d93aa4790486ee1e4564641361a3e831eef59",
+      "size": 19729,
+      "sha1": "3fe5d6ebed1afb72c3e8c166dba0b0e00fdd1f16",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "commons-logging/commons-logging/1.2/commons-logging-1.2.jar",
+      "sha256": "daddea1ea0be0f56978ab3006b8ac92834afeefbd9b7e4e6316fca57df0fa636",
+      "size": 61829,
+      "sha1": "4bfc12adfe4842bf07b657f0369c4cb522955686",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "commons-logging/commons-logging/1.2/commons-logging-1.2.pom",
+      "sha256": "c91ab5aa570d86f6fd07cc158ec6bc2c50080402972ee9179fe24100739fbb20",
+      "size": 19206,
+      "sha1": "075c03ba4b01932842a996ef8d3fc1ab61ddeac2",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "cpw/mods/modlauncher/10.0.9/modlauncher-10.0.9.jar",
+      "sha256": "a9b3dcde1434d02702a251ef1d0671dbc90250b349778e1c27151d86c2a4aa81",
+      "size": 130343,
+      "sha1": "06d9443f56f50bb85cea383686ff9c867391458b",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "cpw/mods/modlauncher/10.0.9/modlauncher-10.0.9.module",
+      "sha256": "2591e5ceef7cbb597c2c56ab8c2b7f764646b60234ceb1148762fb110e79fbc6",
+      "size": 4321,
+      "sha1": "c867f1b6ca5818de72e86d41662dcd3f57606365",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "cpw/mods/modlauncher/10.0.9/modlauncher-10.0.9.pom",
+      "sha256": "ca0f8ee132aa7c5740bc809b4bb4b6f79513f60534177041e3051f2a31d59079",
+      "size": 2675,
+      "sha1": "0ff9939e7cc94bdbf3f1f5984d80a5dc1bed4562",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "io/netty/netty-buffer/4.1.82.Final/netty-buffer-4.1.82.Final.jar",
+      "sha256": "a7ce7f6d8c1e82b044cd56765dab4338251596416de03b1f9a05d7402429c29d",
+      "size": 304664,
+      "sha1": "a544270cf1ae8b8077082f5036436a9a9971ea71",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-buffer/4.1.82.Final/netty-buffer-4.1.82.Final.pom",
+      "sha256": "b1c7ecbd18ac10ecdcf1af5c612e24d5fbb6d2bbbdc70b4253163cc070ca2ed7",
+      "size": 1580,
+      "sha1": "c0d0368094218a38731e25ef22d33ba4a8653275",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-codec/4.1.82.Final/netty-codec-4.1.82.Final.jar",
+      "sha256": "170c0ce091c2e1cc1d952d87a6a30deb773922507bbc609b962b539f03f53407",
+      "size": 339155,
+      "sha1": "b77200379acb345a9ffdece1c605e591ac3e4e0a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-codec/4.1.82.Final/netty-codec-4.1.82.Final.pom",
+      "sha256": "dbda75897dcc594949a90ea5ae0f574ab30481df020083fe4efbe6a46596c60b",
+      "size": 4407,
+      "sha1": "17f2e104fcacb765eeb1e75c7fba0101f86a46a9",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-common/4.1.82.Final/netty-common-4.1.82.Final.jar",
+      "sha256": "d5923db1cc68b26baf5368f1f76ec2c6100d12db8406c6de00eb6dbc08052550",
+      "size": 653880,
+      "sha1": "022d148e85c3f5ebdacc0ce1f5aabb1d420f73f3",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-common/4.1.82.Final/netty-common-4.1.82.Final.pom",
+      "sha256": "138ba53d039cb4c19bd6c1b7855dcb34d15268b24daa5cb7f490599595e9eaaa",
+      "size": 11823,
+      "sha1": "c9a4c12430534819d40af57dbe5d206de5b59818",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-handler/4.1.82.Final/netty-handler-4.1.82.Final.jar",
+      "sha256": "31015505983dc57eec491ad4873411ba51f0f3beb24d22d509336c72511019cb",
+      "size": 538569,
+      "sha1": "644041d1fa96a5d3130a29e8978630d716d76e38",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-handler/4.1.82.Final/netty-handler-4.1.82.Final.pom",
+      "sha256": "d3dd4861870dc8ffbc3c0a07e2a747e335b8d2b017a44edf14eb11fd6f220acb",
+      "size": 3912,
+      "sha1": "48b20e2d9f41ea03dc399e0e5da81f6dc8fafe07",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-resolver/4.1.82.Final/netty-resolver-4.1.82.Final.jar",
+      "sha256": "4cfeba7ec535964a35722178aeecc87ec186dba0203d04389a850e8e62575383",
+      "size": 37776,
+      "sha1": "38f665ae8dcd29032eea31245ba7806bed2e0fa8",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-resolver/4.1.82.Final/netty-resolver-4.1.82.Final.pom",
+      "sha256": "7ef78aa0f196513c0d6b02ef1d9c2fd1b230ced01428de05735339b3dbdcb227",
+      "size": 1587,
+      "sha1": "737bb3ea431346d4433adc54599ce6ed4390150e",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-transport-classes-epoll/4.1.82.Final/netty-transport-classes-epoll-4.1.82.Final.jar",
+      "sha256": "73f827fca18870959b9581c6875130576e5de684cfb4e6f346f8c1c266840ba3",
+      "size": 142066,
+      "sha1": "e7c7dd18deac93105797f30057c912651ea76521",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-transport-classes-epoll/4.1.82.Final/netty-transport-classes-epoll-4.1.82.Final.pom",
+      "sha256": "82b1a84f46725515d820e31f658184f009a901da6c7dbafb2281393e69af9d15",
+      "size": 2133,
+      "sha1": "0b79fb91a765f69decdf034cb37a74c9e053f76f",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-transport-native-epoll/4.1.82.Final/netty-transport-native-epoll-4.1.82.Final-linux-aarch_64.jar",
+      "sha256": "c9551f4622b4c44c9e7dc8c6dc17874b4ddb953a943f402740e64126180ee85e",
+      "size": 39489,
+      "sha1": "476409d6255001ca53a55f65b01c13822f8dc93a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-transport-native-epoll/4.1.82.Final/netty-transport-native-epoll-4.1.82.Final-linux-x86_64.jar",
+      "sha256": "d4651f6082fb60f4218f100322de33e350184f5287900d163698298cf72ddbe7",
+      "size": 37922,
+      "sha1": "c7350a71920f3ae9142945e25fed4846cce53374",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-transport-native-epoll/4.1.82.Final/netty-transport-native-epoll-4.1.82.Final.pom",
+      "sha256": "ef48e78b0f2ba64571cb126ff22bf943565c72127fe51cb10dbf2e4592072e5a",
+      "size": 18990,
+      "sha1": "0ed549e548523bd367856595a5330cf0a3eab7fa",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-transport-native-unix-common/4.1.82.Final/netty-transport-native-unix-common-4.1.82.Final.jar",
+      "sha256": "1096f16527a51dd5f44ced90636110a429cc7359a9a8a91db25000b747793429",
+      "size": 43684,
+      "sha1": "3e895b35ca1b8a0eca56cacff4c2dde5d2c6abce",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-transport-native-unix-common/4.1.82.Final/netty-transport-native-unix-common-4.1.82.Final.pom",
+      "sha256": "a59ca03f9d5b2bc2a8cb2020dbc82d02c61fc3cdc422385633d59e4d286a2a44",
+      "size": 29415,
+      "sha1": "94f828161fc1b9c9b6486c2310e4bc8b1b2a1ce7",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-transport/4.1.82.Final/netty-transport-4.1.82.Final.jar",
+      "sha256": "c210069be4ab4120f5ac7cb5e4a126d3a007e78a64fd44c9971220e013dbaef1",
+      "size": 485752,
+      "sha1": "e431a218d91acb6476ccad5f5aafde50aa3945ca",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "io/netty/netty-transport/4.1.82.Final/netty-transport-4.1.82.Final.pom",
+      "sha256": "15f5c726dc5e443d5796f4db65a542997285f90774c20f2dd89f9e3488d9334b",
+      "size": 1926,
+      "sha1": "b701cd7e7ea810f426f22b67bdb8c82803356a70",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.jar",
+      "sha256": "9578bf2a1700cf20d21746a2ee89e57ba1abbd37fa9feda68ff5e9a28473a7f9",
+      "size": 23376043,
+      "sha1": "bb7ea75ecdb216654237830b3a96d87ad91f8cc5",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.pom",
+      "sha256": "7bc32491637a7e545293f18de80ac414b2150ccc7020b64233af86bfa6cdc7b3",
+      "size": 1585,
+      "sha1": "4f9e4cfa1b82642e1abba0295ed787fa18e0afb6",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "net/java/dev/jna/jna-platform/5.12.1/jna-platform-5.12.1.jar",
+      "sha256": "8ce969116cac95bd61b07a8d5e07174b352e63301473caac72c395e3c08488d2",
+      "size": 1356627,
+      "sha1": "097406a297c852f4a41e688a176ec675f72e8329",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "net/java/dev/jna/jna-platform/5.12.1/jna-platform-5.12.1.pom",
+      "sha256": "c279ffa3b5168e2203087231c638919a7cec7458006b1cda66959747860fb457",
+      "size": 2251,
+      "sha1": "afc1169293781c5677eb8148cda76ea9779d8ef9",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "net/java/dev/jna/jna/5.12.1/jna-5.12.1.jar",
+      "sha256": "91a814ac4f40d60dee91d842e1a8ad874c62197984403d0e3c30d39e55cf53b3",
+      "size": 1866196,
+      "sha1": "b1e93a735caea94f503e95e6fe79bf9cdc1e985d",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "net/java/dev/jna/jna/5.12.1/jna-5.12.1.pom",
+      "sha256": "65ff25849bad859554b50317792f5689adb4529ae4031e9a5246319cb2b85356",
+      "size": 2030,
+      "sha1": "28b38eb06d49cc01a0d779101788b0fe46d0973b",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "net/jodah/typetools/0.6.3/typetools-0.6.3.jar",
+      "sha256": "408300867804be05d1083cc0287dd3a21295a9e76090e288013ba5a4182dc96d",
+      "size": 18281,
+      "sha1": "a01aaa6ddaea9ec07ec4f209487b7a46a526283a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "net/jodah/typetools/0.6.3/typetools-0.6.3.pom",
+      "sha256": "b4106bdd827f868a7f1bfc7635eabafa41e476dca120b6f73248d7c899c11f75",
+      "size": 6840,
+      "sha1": "4c71f200014bfe04198c107c2c5bbfa369dabbf5",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "net/minecraftforge/accesstransformers/8.0.4/accesstransformers-8.0.4.jar",
+      "sha256": "3225e2a513f658df686fe8b2ae5b4808525851a2c238ce65e38847cc4ffc6441",
+      "size": 77756,
+      "sha1": "272d240aa73f42195b2a68e2ebd8b701ecf41f63",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/accesstransformers/8.0.4/accesstransformers-8.0.4.module",
+      "sha256": "9dbf95f559de40cccd00ffef9e0119394e092a8bccb2c6c39ae4844bd9643f17",
+      "size": 4372,
+      "sha1": "1d1827458cc957f3acabdf0edcba533a4aa00d0d",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/accesstransformers/8.0.4/accesstransformers-8.0.4.pom",
+      "sha256": "d29cc89bafe21c719788d6b3602e4e23b94e76d63260db1cb911899a089d063b",
+      "size": 3325,
+      "sha1": "47173052f793a9ef877b0c534219be2cd8e7f106",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/coremods/5.2.4/coremods-5.2.4.jar",
+      "sha256": "db32dc040af2eea1216a145a3f5fc6bc45d006740fe696da5a9a445006167c9f",
+      "size": 31872,
+      "sha1": "e30bab269d896613e38396274711410b3a0e4b87",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/coremods/5.2.4/coremods-5.2.4.module",
+      "sha256": "7d1697c95e17e615243819c914444a473f2acf7103124bb5d68c3990beba8b55",
+      "size": 3986,
+      "sha1": "055d08e75b449791197edc571c58ea8f242cabaa",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/coremods/5.2.4/coremods-5.2.4.pom",
+      "sha256": "d0cde84680405a3114526a3219d6c91577296990f7bf3384bf7ab7469d7d6582",
+      "size": 2582,
+      "sha1": "4ac453bea39572ff2c08afbd95a0b0725a5fad64",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/eventbus/6.2.33/eventbus-6.2.33.jar",
+      "sha256": "c9c9aab0979e08a0489fc497ba433276648d5192608e53535bad881dfe14d712",
+      "size": 64014,
+      "sha1": "3fae69cfa9c5095bcc25c0a8a3ed9b26c156f922",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/eventbus/6.2.33/eventbus-6.2.33.module",
+      "sha256": "5aa153d918fc8537234c79b66cd7d5bcd598c1552f28ee282b4c294860a6a7fe",
+      "size": 3672,
+      "sha1": "7d3f3af57cfdf0c847e462cff3191664cd6e0bf6",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/eventbus/6.2.33/eventbus-6.2.33.pom",
+      "sha256": "358e34fbb0f882698f2ea57fd14591efc02154adc17c0b4c9b4b27934840e440",
+      "size": 2547,
+      "sha1": "40e662c54e3975c2afe32583f276774bf11c9ce4",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/fmlcore/1.20.1-47.4.20/fmlcore-1.20.1-47.4.20.jar",
+      "sha256": "d6e80ff86208e3d1a5d80425d1a45ee89c092322288bbf14c47cfb0b6d6c722c",
+      "size": 118909,
+      "sha1": "e8cc697c69f3911e76caa2f005d9486597cd7448",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/fmlcore/1.20.1-47.4.20/fmlcore-1.20.1-47.4.20.module",
+      "sha256": "46f4b22d167dec3d93c83c4c1b96036fba8f499bddacacc42b7f05e92cb5cddf",
+      "size": 2639,
+      "sha1": "71b423b1ba5c90a132ab7fdeb2253ba513890a4e",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/fmlcore/1.20.1-47.4.20/fmlcore-1.20.1-47.4.20.pom",
+      "sha256": "9d5d5f728bd46b6626f2283c6f7c3ff736299b97d7b0ee4d134b1cb5e1402930",
+      "size": 2138,
+      "sha1": "61c46c33ce43d9ba10ddf13e6f332cf1f638c7d2",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/fmlearlydisplay/1.20.1-47.4.20/fmlearlydisplay-1.20.1-47.4.20.jar",
+      "sha256": "ae4f2216c029995d68a61cfb730b979eae3184e5c72ef16c375317dd8a21d7c4",
+      "size": 170513,
+      "sha1": "4dcdfb740aff35b40a3471708ca8a5f1e22a9504",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/fmlearlydisplay/1.20.1-47.4.20/fmlearlydisplay-1.20.1-47.4.20.module",
+      "sha256": "7702fbcb0b8cb039db91819199b585e0904d3a96e5adfc55ff704ce894fb01f6",
+      "size": 4243,
+      "sha1": "11f3143227f6c19f1f5d8b9db1540d34e0b335b1",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/fmlearlydisplay/1.20.1-47.4.20/fmlearlydisplay-1.20.1-47.4.20.pom",
+      "sha256": "8c795eea0a2c411c9f23e984c6bb222d704019b69cefecd31f11d788199ffee5",
+      "size": 3204,
+      "sha1": "39866f3a7111fa510bcf6738b482546d2067610c",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/fmlloader/1.20.1-47.4.20/fmlloader-1.20.1-47.4.20.jar",
+      "sha256": "957191be01acc0ebdfb9bd7c69d2e33ce73677028425adbc6057040eab4866c6",
+      "size": 270672,
+      "sha1": "8798bdd148d476c7ec54d8156f88de5e243c2dfb",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/fmlloader/1.20.1-47.4.20/fmlloader-1.20.1-47.4.20.module",
+      "sha256": "0a63435ea0dcc866cd39e9cce0289c7841c8a22a2b427aaf5f51e877148344fd",
+      "size": 9098,
+      "sha1": "6c578e966cc16b9c6dade15745f7ce90dd5b1dc4",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/fmlloader/1.20.1-47.4.20/fmlloader-1.20.1-47.4.20.pom",
+      "sha256": "9e1246f0a36b3b4e08924ddd80ab9407787309b98919468e3ee1af6e534d76ac",
+      "size": 5784,
+      "sha1": "0e694b1a19420f80bfd1f6d99cacc240e493bb2a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/forgespi/7.0.1/forgespi-7.0.1.jar",
+      "sha256": "2298eaba25d066afd9b329de7f75e7bf78ef47f3045e6ecb0e40428d875e4b84",
+      "size": 29831,
+      "sha1": "3b4972a0cdb135853dba219be61a79b22cff1309",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/forgespi/7.0.1/forgespi-7.0.1.module",
+      "sha256": "15f4998f052da8369df6ccd0b25f3f34b180380d50cdc1b12ec618f31cfeed12",
+      "size": 4078,
+      "sha1": "620727565eb972e46d9d2fbee9e9fbd6f2b1e4fa",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/forgespi/7.0.1/forgespi-7.0.1.pom",
+      "sha256": "cf565f5c21ecb09b8e155007d63825b3a93859733a9c1821c57f17b09171f4d3",
+      "size": 3254,
+      "sha1": "7588efe85f7cef0d5e4312a9a6b2497fb6d25f1a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/javafmllanguage/1.20.1-47.4.20/javafmllanguage-1.20.1-47.4.20.jar",
+      "sha256": "fb659dd963f14b2c34c2b935dcf1f7f40e8018c6900deaa9c673229893bb0218",
+      "size": 16851,
+      "sha1": "c354b21002937b393c4f86163a98dccdf1d51e72",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/javafmllanguage/1.20.1-47.4.20/javafmllanguage-1.20.1-47.4.20.module",
+      "sha256": "d2349c29a6f79bef071423ec2a64d6cbff497658b298e57022f3dec75ff12aa4",
+      "size": 2334,
+      "sha1": "e11f9398c41162d4c3ceb2787cc38166c2c06b93",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/javafmllanguage/1.20.1-47.4.20/javafmllanguage-1.20.1-47.4.20.pom",
+      "sha256": "94b99772d716dacc14c4f214fab67550e59cef132f9a90a42803a7e75b738721",
+      "size": 1987,
+      "sha1": "665133221ec4ef443b1e49b354883382147b5247",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/lowcodelanguage/1.20.1-47.4.20/lowcodelanguage-1.20.1-47.4.20.jar",
+      "sha256": "dcad2f72689f584892872bbb67db4ad3feabc2c5695560a44a6f03388cb13ff7",
+      "size": 7394,
+      "sha1": "865d75f8c18329ddb31db5856701ab86609108b5",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/lowcodelanguage/1.20.1-47.4.20/lowcodelanguage-1.20.1-47.4.20.module",
+      "sha256": "c879ff76b9be4ec833cb239a28fb39eaa2225d28a8615e13adbe257d1ec943da",
+      "size": 3146,
+      "sha1": "c7caa5b872c56e4e785c341e136a8f4774e042b1",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/lowcodelanguage/1.20.1-47.4.20/lowcodelanguage-1.20.1-47.4.20.pom",
+      "sha256": "84a5664928406487c3d3b82f014c82ac86b0b869c11a3aa9fca81d38f39e9f76",
+      "size": 1987,
+      "sha1": "ba68ba247c3d2f3efa8d1ef0ee13668d7cb7f32d",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/mclanguage/1.20.1-47.4.20/mclanguage-1.20.1-47.4.20.jar",
+      "sha256": "d9cc4e0122d008d8d619135c9e3f014112eac998cab3a2a6435770d014bb50e6",
+      "size": 4994,
+      "sha1": "0af599930362212ae937e392709f49047e6abbbf",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/mclanguage/1.20.1-47.4.20/mclanguage-1.20.1-47.4.20.module",
+      "sha256": "3c5aa70b6d10c49a8774a6d501fafb7153b962f95941fe8f30bb7ff3d317fe73",
+      "size": 2307,
+      "sha1": "484eca80ec2a61eba3b2ebbf9a74987b10d29990",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/mclanguage/1.20.1-47.4.20/mclanguage-1.20.1-47.4.20.pom",
+      "sha256": "afbfbccff568774631f85a67add477e23f6c53da5b7d1bc58f435876a5e2d374",
+      "size": 1977,
+      "sha1": "506185e7c01b0e826e51edbedfcab69883686ac9",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/mergetool/1.1.7/mergetool-1.1.7-api.jar",
+      "sha256": "b4b513223d1c3cd2be95f3abe7721c63f7eded5206a134e52845b0868608e358",
+      "size": 2624,
+      "sha1": "aa7c6d9d187d585a8a215c288d65b0038be80b2a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/mergetool/1.1.7/mergetool-1.1.7-fatjar.jar",
+      "sha256": "2fbb74386cc9f9f4e816d2b5167ed9274c0864eae532d658e34587b2a47857e8",
+      "size": 467912,
+      "sha1": "3d41564f78f123d64573cae7948014baf3aaba3f",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/mergetool/1.1.7/mergetool-1.1.7.jar",
+      "sha256": "d80c6163da3c1b57da5cb6489b5d1b59aa5adac0f23cb6ef72026a6c18493449",
+      "size": 28066,
+      "sha1": "fe2225c1a7834ee20d5a1e2630bcca798367d962",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/mergetool/1.1.7/mergetool-1.1.7.module",
+      "sha256": "3baa6fc1adf9363b9636b34cf5c1df3131309f238022f83ec87d9bab627a0a4f",
+      "size": 4268,
+      "sha1": "cc055f3567721ee014bffdc57f5abdd9252716b5",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/mergetool/1.1.7/mergetool-1.1.7.pom",
+      "sha256": "a92c8ccd56db126c115e1b8485557983504e883b1abb244620c2383ef74f8c47",
+      "size": 2516,
+      "sha1": "d92415ae3087d83eb9c1fe190e765d781e76d8da",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/srgutils/0.4.15/srgutils-0.4.15.jar",
+      "sha256": "f6bdebb7fae108329acddfc812f237c7f6328a98e3f282a105edfc161d0215e3",
+      "size": 69393,
+      "sha1": "ca408b131759478f164e010fae0d73997e125fb5",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/srgutils/0.4.15/srgutils-0.4.15.module",
+      "sha256": "c118768ef5b59d9baea1474019b2e850e4bfb8e9ec0f82bc6076da4ef3eb8155",
+      "size": 2672,
+      "sha1": "dfc400eb7c1952a779f16891884128002bc81078",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecraftforge/srgutils/0.4.15/srgutils-0.4.15.pom",
+      "sha256": "4dda744ec3824aa5d9259e5373cf0925f9556f2540afbce1c9c4aa64267613ab",
+      "size": 1596,
+      "sha1": "ef9c92aef306b4152fdb85315992787e1da9f63c",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "net/minecrell/terminalconsoleappender/1.2.0/terminalconsoleappender-1.2.0.jar",
+      "sha256": "912e432c9355c4b2025d788ed87fd72bb95542e2fc967ad6875fbbeb6e1c7a1c",
+      "size": 15977,
+      "sha1": "96d02cd3b384ff015a8fef4223bcb4ccf1717c95",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "net/minecrell/terminalconsoleappender/1.2.0/terminalconsoleappender-1.2.0.pom",
+      "sha256": "4b185cc626af5bd5219a5f7d73b0a68cd174ebc8d382b88afa17cdc19a9a1b9d",
+      "size": 1825,
+      "sha1": "2438c0ecff46addfa97d73a4d43f1ec3346dbe18",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+      "sha256": "df26cc58f235f477db07f753ba5a3ab243ebe5789d9f89ecf68dd62ea9a66c28",
+      "size": 78146,
+      "sha1": "4fdac2fbe92dfad86aa6e9301736f6b4342a3f5c",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.pom",
+      "sha256": "6a67763b76afcd9c80b95e5c5e24782d18cc1b0e3d9b454ad3f8754c76b76815",
+      "size": 13968,
+      "sha1": "c761a09cd9a4695b242c1fc35322d5b1659df7ed",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/antlr/antlr4-runtime/4.9.1/antlr4-runtime-4.9.1.jar",
+      "sha256": "a80502c3140ae7acfbb1f57847c8eb1c101461a969215ec38c3f1ebdff61ac29",
+      "size": 337868,
+      "sha1": "428664f05d2b7f7b7610204b5aa7c1763f62011a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/antlr/antlr4-runtime/4.9.1/antlr4-runtime-4.9.1.pom",
+      "sha256": "93f0142f7a26a799196220eea37f7e1f1a23e994f7617f2006e2804dfba9b3c4",
+      "size": 3617,
+      "sha1": "1116b956e444d5575d3720ceea49ad7263367854",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar",
+      "sha256": "6aecfd5459728a595601cfa07258d131972ffc39b492eb48bdd596577a2f244a",
+      "size": 1018316,
+      "sha1": "4ec95b60d4e86b5c95a0e919cb172a0af98011ef",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/commons/commons-compress/1.21/commons-compress-1.21.pom",
+      "sha256": "675bb023c9beedde3232949979b9742a5fea946280a55a1b462d4ca7801088cd",
+      "size": 19684,
+      "sha1": "f9f4f26a1ea08778cc818c1555587741605bb4da",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.jar",
+      "sha256": "d919d904486c037f8d193412da0c92e22a9fa24230b9d67a57855c5c31c7e94e",
+      "size": 587402,
+      "sha1": "c6842c86792ff03b9f1d1fe2aab8dc23aa6c6f0e",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.pom",
+      "sha256": "82d31f1dcc4583effd744e979165b16da64bf86bca623fc5d1b03ed94f45c85a",
+      "size": 30660,
+      "sha1": "302d01a9279f7a400b1e767be60f12c02a5cf513",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.jar",
+      "sha256": "6fe9026a566c6a5001608cf3fc32196641f6c1e5e1986d1037ccdbd5f31ef743",
+      "size": 780321,
+      "sha1": "e5f6cae5ca7ecaac1ec2827a9e2d65ae2869cada",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.pom",
+      "sha256": "78eb9ada74929fcd63d07adc4f49236841a45cc29d5f817bf45801f513fd7e6c",
+      "size": 6609,
+      "sha1": "e5b134e5cd3e28dc431ca5397e9b53d28d1cfa74",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/httpcomponents/httpcore/4.4.15/httpcore-4.4.15.jar",
+      "sha256": "3cbaed088c499a10f96dde58f39dc0e7985171abd88138ca1655a872011bb142",
+      "size": 328324,
+      "sha1": "7f2e0c573eaa7a74bac2e89b359e1f73d92a0a1d",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/httpcomponents/httpcore/4.4.15/httpcore-4.4.15.pom",
+      "sha256": "29acfeaa8a88bb620fc34371a30b3d40328dc5a79cc74902cf446c0943c1be6b",
+      "size": 4967,
+      "sha1": "fcd592279d3c26678aad344894e20f9a01102a16",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar",
+      "sha256": "5ccb24ad9f92e768d0bc456d3061a737951262df803e004d2cad096b75a88d60",
+      "size": 317566,
+      "sha1": "ea1b37f38c327596b216542bc636cfdc0b8036fa",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.pom",
+      "sha256": "0ca92243632eac7c64445f263be50304b75a7abbfb7885cd6c81f5711274d4a5",
+      "size": 15548,
+      "sha1": "4d675aa38d070fd53e45dcea720caaf86f8cb94a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar",
+      "sha256": "b4a1796fab7bfc36df015c1b4052459147997e8d215a7199d71d05f9e747e4f4",
+      "size": 1864386,
+      "sha1": "3b6eeb4de4c49c0fe38a4ee27188ff5fee44d0bb",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.pom",
+      "sha256": "735afcfb6136182aa2767eb6459761afd32b825791d4e0895ea1a94b2adb9b39",
+      "size": 23778,
+      "sha1": "78d254f21c65cb5b31a5d13b81af65c1303e0107",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar",
+      "sha256": "825605eacb2d5605b105c53d4108c18125e0f82f62960d0be583278b9c524f3c",
+      "size": 27721,
+      "sha1": "5c04bfdd63ce9dceb2e284b81e96b6a70010ee10",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.pom",
+      "sha256": "a39570252163a7fc218291a56f61812e89f7bcfb5cab1497fa89c28f42ec28f9",
+      "size": 9610,
+      "sha1": "41be19557672b247a2a7bee761160ef962cc9de5",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/maven/maven-artifact/3.8.5/maven-artifact-3.8.5.jar",
+      "sha256": "91172bc294d6eab02fc9f45f4ea01fd0e418962d128cf489abea7b6957d988ee",
+      "size": 58077,
+      "sha1": "4433f50c07debefaed0553bd0068f4f48d449313",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/apache/maven/maven-artifact/3.8.5/maven-artifact-3.8.5.pom",
+      "sha256": "176b9c417beb35fe5d815df91f62f1ac6cbe969a4423447caac8fc0bb9233d5e",
+      "size": 2394,
+      "sha1": "d462538558b97cadf2434c40deb1b6455c0cdff8",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/jetbrains/annotations/24.0.1/annotations-24.0.1.jar",
+      "sha256": "61666dbce7e42e6c85b43c04fcfb8293a21dcb55b3c80e869270ce42c01a6b35",
+      "size": 30651,
+      "sha1": "13c5c75c4206580aa4d683bffee658caae6c9f43",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/jetbrains/annotations/24.0.1/annotations-24.0.1.pom",
+      "sha256": "99bede29c0331c1952eee04bf9978de535a90c97e2defffa5e009335171925b0",
+      "size": 1324,
+      "sha1": "1b582e5b99fdfe09ca6c2ebdfdf84b6ded77f49e",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/jline/jline-reader/3.12.1/jline-reader-3.12.1.jar",
+      "sha256": "4d1037c7110027ed64816c510fad2afa0a5aa9bbc38fb9f0e772870823fcad2a",
+      "size": 150765,
+      "sha1": "4382ab1382c7b6f379377ed5f665dc2f6e1218bc",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/jline/jline-reader/3.12.1/jline-reader-3.12.1.pom",
+      "sha256": "b82a13ae94c8ccbb78913bfbd45a4a761289c928b37031835788f4e5c969da79",
+      "size": 1111,
+      "sha1": "1e442d1341bc3a5234846926b414a1671c1003e5",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/jline/jline-terminal/3.12.1/jline-terminal-3.12.1.jar",
+      "sha256": "eb6115680f732562f0e8e6777f127dece81e23b25015925f3c4a2a900d48cc9e",
+      "size": 211712,
+      "sha1": "c777448314e050d980a6b697c140f3bfe9eb7416",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/jline/jline-terminal/3.12.1/jline-terminal-3.12.1.pom",
+      "sha256": "6f8e6d82510f8b993d5d3519313fc251c9c5d6ec8c3fd1fad9ba6213e25743ee",
+      "size": 1144,
+      "sha1": "e1af50c6383edd8958df8206e98d9ad86caa3d2a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/joml/joml/1.10.5/joml-1.10.5.jar",
+      "sha256": "cac9f22f83a7aa33eebda73c16ff5261e3cb4911b6bafcf4c79ea486099d0c9a",
+      "size": 712082,
+      "sha1": "22566d58af70ad3d72308bab63b8339906deb649",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/joml/joml/1.10.5/joml-1.10.5.pom",
+      "sha256": "4dca8c1e135445b1f24079afb69e7478b999235400076a66b77c0439ccbeca06",
+      "size": 29359,
+      "sha1": "be601d298295c5f496fe8ea3573ccd2588d308b9",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-linux.jar",
+      "sha256": "65ed04bff7d07fec9b7fde7c3b11c405286c8d66e4eb4f4c9b792e267ece5b06",
+      "size": 119817,
+      "sha1": "81716978214ecbda15050ca394b06ef61501a49e",
+      "provenance": "Maven Central Linux native verified public SHA-1",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-windows-arm64.jar",
+      "sha256": "1c8209a714eb3309d711786f01a068c8a2307bba947306530f47b86d47ef378d",
+      "size": 123808,
+      "sha1": "beda65ee503443e60aa196d58ed31f8d001dc22a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-windows-x86.jar",
+      "sha256": "a58020066e1e3d53ffc4c7fb4a158c0cb3ffb4f33aaeb3e54d2552732194c412",
+      "size": 139251,
+      "sha1": "b997e3391d6ce8f05487e7335d95c606043884a1",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-windows.jar",
+      "sha256": "9e744ecb84029d7acedae876e2557659184a29afee55e453f4ab2567349bf849",
+      "size": 145512,
+      "sha1": "ed892f945cf7e79c8756796f32d00fa4ceaf573b",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1.jar",
+      "sha256": "08bbc34eb752f863e37f83ab1c7b0c22f7cb26d0f8fb0a4a4a8c6028ac45b385",
+      "size": 128801,
+      "sha1": "cbac1b8d30cb4795149c1ef540f912671a8616d0",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1.pom",
+      "sha256": "4ca42b43c8aa0e87485960747740b9945aaa1fdf7e4134e6fa24e8f9df1c1760",
+      "size": 1514,
+      "sha1": "d4b8f8af2d6c3d2ccc1adb18b1efec6e65281b01",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-linux.jar",
+      "sha256": "9b79af5c7fd0d94906ee1d2a53a3420a27507d66224b4ff46b9f6772645ded34",
+      "size": 166524,
+      "sha1": "33dbb017b6ed6b25f993ad9d56741a49e7937718",
+      "provenance": "Maven Central Linux native verified public SHA-1",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-windows-arm64.jar",
+      "sha256": "c186df9b20a4dfa5cf853215ef519399f55ce374f682fc2c35d26249a2c7a363",
+      "size": 114250,
+      "sha1": "cae85c4edb219c88b6a0c26a87955ad98dc9519d",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-windows-x86.jar",
+      "sha256": "639bb2d75df3dd59ea7b0bf8b847e0af57074694d793920ba1c9537897b2c3d8",
+      "size": 110405,
+      "sha1": "fb476c8ec110e1c137ad3ce8a7f7bfe6b11c6324",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-windows.jar",
+      "sha256": "225f37df5500614675be9acb6278cb6c9c80a349264798b2cfc7ec434f1ed472",
+      "size": 135585,
+      "sha1": "948a89b76a16aa324b046ae9308891216ffce5f9",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1.jar",
+      "sha256": "ee49fc0a8d9456452e54cd6f777823eda666e2c63fc14d65b2fd2cc2cfed5dbe",
+      "size": 36601,
+      "sha1": "a817bcf213db49f710603677457567c37d53e103",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1.pom",
+      "sha256": "f99486115555f113da1ce3acd5fecbc9693b5fda353ff7ab6bd2e3d7ffddb27e",
+      "size": 1452,
+      "sha1": "f8fcf5b5ba1dcdea8957748dafef6a8d7cb76e70",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-linux.jar",
+      "sha256": "0b7381f51edc610cb607245dc34a762d2b21b7447814044068a1a6003bb87838",
+      "size": 476825,
+      "sha1": "f906b6439f6daa66001182ea7727e3467a93681b",
+      "provenance": "Maven Central Linux native verified public SHA-1",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-windows-arm64.jar",
+      "sha256": "a62cf181751a439e9b9c4a346920b64cf96a567a9ee21e566764bcac20f0750c",
+      "size": 505234,
+      "sha1": "40d65f1a7368a2aa47336f9cb69f5a190cf9975a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-windows-x86.jar",
+      "sha256": "7d5b5b6fad5efbb2e8c24f347600c7cbc6efdd1361fd37b0b5a13319231e851e",
+      "size": 520313,
+      "sha1": "888349f7b1be6fbae58bf8edfb9ef12def04c4e3",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-windows.jar",
+      "sha256": "5f7e666aa24ca8b3fb758e72c03ffb9d809b30489c6a7b47ead67c6977ff654e",
+      "size": 576872,
+      "sha1": "30a474d0e57193d7bc128849a3ab66bc9316fdb1",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1.jar",
+      "sha256": "7325ee1b91a8a10c0626c69b557a88f2df6ac1bdca0e52e2a92d324249f2cad0",
+      "size": 88237,
+      "sha1": "2623a6b8ae1dfcd880738656a9f0243d2e6840bd",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1.pom",
+      "sha256": "f99ce8c1cb6a8725d26ddcb3345c403cdbbcc7ca8ee96608bbf3c2c4fd966a21",
+      "size": 1453,
+      "sha1": "443702a46464828daefed79116eed22714f1dd0e",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-linux.jar",
+      "sha256": "bcfcd9f8dfd229488ad9ec353d48c7b02de5ca21badd4092f1902239a1ed0690",
+      "size": 79125,
+      "sha1": "ab9ab6fde3743e3550fa5d46d785ecb45b047d99",
+      "provenance": "Maven Central Linux native verified public SHA-1",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-windows-arm64.jar",
+      "sha256": "ce0463d1557baf3a7c19fc1a7b4b633c5d4d6df30252a35aaa50294dde063562",
+      "size": 82445,
+      "sha1": "527d78f1e9056aff3ed02ce93019c73c5e8f1721",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-windows-x86.jar",
+      "sha256": "683d8ad3d0d0977a6ea18b88a4cbe7e8fd4f06c1ab21babedab88309740bcc60",
+      "size": 87463,
+      "sha1": "deef3eb9b178ff2ff3ce893cc72ae741c3a17974",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-windows.jar",
+      "sha256": "851b9b593cac21e3af51dd4c303e8df3fe6a344a3f81d6b9bcc186e7e540bfda",
+      "size": 100205,
+      "sha1": "c1807e9bd571402787d7e37e3029776ae2513bb8",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1.jar",
+      "sha256": "e436d2144f3a36fff772fd64233316809b795f390defd4d55660fc686e7c2834",
+      "size": 921563,
+      "sha1": "831a5533a21a5f4f81bbc51bb13e9899319b5411",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1.pom",
+      "sha256": "2cbf57c67a8d0466ad808e1a27fe3dd3c110e8ac02dc8ab2bac84a8519775541",
+      "size": 1474,
+      "sha1": "e15842cf7e02ff14444dac1907eb4dd85330e74a",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-linux.jar",
+      "sha256": "f81b998e8c5d623d571e2fcd46fcb87b7d30ed25df77de63aec8cfedb34c4a70",
+      "size": 227237,
+      "sha1": "3ee7aec8686e52867677110415566a5342a80230",
+      "provenance": "Maven Central Linux native verified public SHA-1",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-windows-arm64.jar",
+      "sha256": "a7f7d7cda44d627659e80c3cf4868b531d9d6ab81e9dfdd5edca6381a0d1f618",
+      "size": 216848,
+      "sha1": "fde63cdd2605c00636721a6c8b961e41d1f6b247",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-windows-x86.jar",
+      "sha256": "bf73e3b51bb430e588bd158e96cca298e98ca12f29dc5cf1445c1f0c5c39ba1b",
+      "size": 225147,
+      "sha1": "a8d41f419eecb430b7c91ea2ce2c5c451cae2091",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-windows.jar",
+      "sha256": "fd6ff7a26e8645af79a0d21ca73e8dc9e473f3402d1333e544a81d21ca5077e7",
+      "size": 256301,
+      "sha1": "86315914ac119efdb02dc9e8e978ade84f1702af",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar",
+      "sha256": "64e5ccce2fc7cbcf0c834a5be8642d9e2498ce3fe31c14ff1df741878a3f8121",
+      "size": 112380,
+      "sha1": "b119297cf8ed01f247abe8685857f8e7fcf5980f",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.pom",
+      "sha256": "74a82c6cfbea84d231024d9fd8580ed95ba63c201a7d47aab263ba8687c30959",
+      "size": 1410,
+      "sha1": "224694ed14b2bd30984af779dc9b1380760ec6e0",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-linux.jar",
+      "sha256": "7bd70b28233f46219da1989ac3e9f6eef72ebf211ce3752ff1e645cea418a4cf",
+      "size": 45389,
+      "sha1": "a35110b9471bea8cde826ab297550ee8c22f5035",
+      "provenance": "Maven Central Linux native verified public SHA-1",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-windows-arm64.jar",
+      "sha256": "50e5d0345dcbe004972de853aa54650c77b3f0d0d2056dd5bae0f66528ebe78f",
+      "size": 109139,
+      "sha1": "83a5e780df610829ff3a737822b4f931cffecd91",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-windows-x86.jar",
+      "sha256": "fb244153f2ff990716d263a859c2e170c7e5db2ea42993831083c79527212517",
+      "size": 110042,
+      "sha1": "842eedd876fae354abc308c98a263f6bbc9e8a4d",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-windows.jar",
+      "sha256": "ecc7152109680597569d9b322045f29c1a7ddeec7182cf69189dae154138b9c8",
+      "size": 127930,
+      "sha1": "a5d830475ec0958d9fdba1559efa99aef211e6ff",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1.jar",
+      "sha256": "488f51ed95f0fac48d1d87cb0e3bac08c012dcbf6ef3c1688685d708cdbccd56",
+      "size": 6767,
+      "sha1": "0ff1914111ef2e3e0110ef2dabc8d8cdaad82347",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1.pom",
+      "sha256": "efc46d562b5aeeb151cc99c1867e4a51e54bcf05acfb61303ad654878e4dcaaf",
+      "size": 1375,
+      "sha1": "72ff75dbdceafbb1ebfbec65b0e2f00f0c88b8cb",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+      "sha256": "22ef2afa31a1740a337ec9c6806c6b8d97e931a63e2c43270cbaf14fb3f6fc4e",
+      "size": 110704,
+      "sha1": "1de885aba434f934201b99f2f1afb142036ac189",
+      "provenance": "Maven Central Linux native verified public SHA-1",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-windows-arm64.jar",
+      "sha256": "ce3def195e9174f7df0039bbd555d83ae2a5e2358ee6fa02a27232f5d100f0de",
+      "size": 130064,
+      "sha1": "0f46cadcf95675908fd3a550d63d9d709cb68998",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-windows-x86.jar",
+      "sha256": "e90c1f9cf5701aeef2982ebf0905a2b991f4622b8a7f8250eaf0873b5a0a0223",
+      "size": 134695,
+      "sha1": "3b14f4beae9dd39791ec9e12190a9380cd8a3ce6",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-windows.jar",
+      "sha256": "093d13d62a6434bc656bf10a3b37e2530fd9af3b0bc20f8e9545be58659d1443",
+      "size": 159361,
+      "sha1": "0036c37f16ab611b3aa11f3bcf80b1d509b4ce6b",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar",
+      "sha256": "cf83f90e32fb973ff5edfca4ef35f55ca51bb70a579b6a1f290744f552e8e484",
+      "size": 724243,
+      "sha1": "ae58664f88e18a9bb2c77b063833ca7aaec484cb",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.pom",
+      "sha256": "c4c5c7afab8eb7825366a23086c3dfeddae8308c115c5d6217a826ec324b37e3",
+      "size": 1128,
+      "sha1": "8503376f2d2754a457b7997cc8bc6aec6c85314b",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/openjdk/nashorn/nashorn-core/15.4/nashorn-core-15.4.jar",
+      "sha256": "6f816e84dfd63a81d4eaa7829c08337bbaff3ec683ff3bf6bbd90d017a00dc6f",
+      "size": 2167292,
+      "sha1": "f67f5ffaa5f5130cf6fb9b133da00c7df3b532a5",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/openjdk/nashorn/nashorn-core/15.4/nashorn-core-15.4.pom",
+      "sha256": "69a9f7b9e47eccf47bbcee721ad4fb039ca7d9b650174e6d8602aadb77e5ac23",
+      "size": 2996,
+      "sha1": "263f46518057490dc10efd066c7ddf97a23058ca",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/slf4j/slf4j-api/2.0.1/slf4j-api-2.0.1.jar",
+      "sha256": "b36b99b8d99ea7857554d9b25dfdbd1fb25378c926f7b9e0249983c99335b2c4",
+      "size": 61388,
+      "sha1": "f48d81adce2abf5ad3cfe463df517952749e03bc",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/slf4j/slf4j-api/2.0.1/slf4j-api-2.0.1.pom",
+      "sha256": "4bebfb6de98e9e670bb880343df7e59cf03e37c2b809cabbed2987e6efe588f5",
+      "size": 1611,
+      "sha1": "71a3f2b8f04aab29410a96eab341117021c4fbc5",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "central"
+    },
+    {
+      "path": "org/spongepowered/mixin/0.8.5/mixin-0.8.5-processor.jar",
+      "sha256": "61fb74fc3f66315fae976d17192a532193ca613a5a04e0dc1b333f0fd4366226",
+      "size": 3969240,
+      "sha1": "06d1c8bf4c28e697f472a83bd6add76ec4951734",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar",
+      "sha256": "ca15a907e4d1f6b38cefed51d7df96a83347dcfb0bc8ced53111519e991d887d",
+      "size": 1089277,
+      "sha1": "9d1c0c3a304ae6697ecd477218fa61b850bf57fc",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    },
+    {
+      "path": "org/spongepowered/mixin/0.8.5/mixin-0.8.5.pom",
+      "sha256": "e025d1d85fe18ba8a9bdbf347e2a7cf033d579e2c9046cccab7a8e0deabfb6da",
+      "size": 1081,
+      "sha1": "c38e9382ead1ce46bca4bb6b34d9912cbacc4dba",
+      "provenance": "Gradle content-addressed local dependency cache used by passing build",
+      "source": "forge"
+    }
+  ]
+}
