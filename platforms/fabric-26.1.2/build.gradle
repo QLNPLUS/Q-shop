@@ -5,7 +5,7 @@ base { archivesName = 'qshop-fabric-26.1.2' }
 repositories {
     mavenCentral()
     maven { url = 'https://maven.ftb.dev/releases'; content { includeGroup 'dev.ftb.mods' } }
-    maven { url = 'https://maven.blamejared.com/'; content { includeGroup 'mezz.jei' } }
+    maven { url = uri(findProperty('qshopJeiLocalRepo') ?: 'https://maven.blamejared.com/'); content { includeGroup 'mezz.jei' } }
 }
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
