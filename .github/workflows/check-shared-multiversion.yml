@@ -5,6 +5,9 @@ on:
     paths:
       - common/**
       - platforms/**
+      - multiversion/src/main/java/**
+      - multiversion/dynamic-pricing-routing.properties
+      - gradle/stonecutter-pricing.gradle
       - .github/workflows/check-shared-multiversion.yml
       - .github/scripts/verify-qshop-shared.py
       - .github/scripts/verify-qshop-baseline.py

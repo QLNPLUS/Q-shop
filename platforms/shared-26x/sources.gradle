@@ -62,6 +62,12 @@ if (early) {
     if (fabric) sourceSets.main.java.srcDir '../../common/src/cobbleDollars/java'
 }
 append(projectDir)
+// Project the exact selected base flavor before the existing native legacy/26.x transforms.
+apply from: '../../gradle/stonecutter-pricing.gradle'
+def pricingName = 'trade/DynamicPricingService.java'
+if (selected.containsKey(pricingName))
+    throw new GradleException("Duplicate pricing source: " + selected[pricingName])
+selected[pricingName] = qshopPricingGeneratedFile
 if (minecraft_version.startsWith('26.') && minecraft_version != '26.2') {
     ext.inputs26x = selected
     apply from: '../shared-26x/adapt-sdl.gradle'
@@ -75,7 +81,9 @@ sourceSets.main.java {
     if (sourceVersion == '26.4') exclude 'com/qshop/cmd/RequesterVisibilityCommands.java'
 }
 if (minecraft_version.startsWith('1.21.')) {
+    ext.qshopPricingExpectedFile = layout.buildDirectory.file('generated/sources/mc121/com/qshop/' + pricingName).get().asFile
     tasks.register('generateLegacySources', Sync) {
+        dependsOn qshopPricingProjection
         into layout.buildDirectory.dir('generated/sources/mc121')
         inputs.file file('../shared-26x/sources.gradle')
         filteringCharset = 'UTF-8'

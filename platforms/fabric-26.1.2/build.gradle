@@ -89,3 +89,8 @@ generatedGui.configure {
 }
 
 apply from: '../../gradle/business-notice-check.gradle'
+
+// One authoritative pricing source; this wrapper retains its native JDK and Gradle.
+apply from: '../../gradle/stonecutter-pricing.gradle'
+sourceSets.main.java.srcDir layout.buildDirectory.dir('generated/sources/qshopPricing')
+tasks.matching { it.name == 'sourcesJar' }.configureEach { dependsOn qshopPricingProjection }

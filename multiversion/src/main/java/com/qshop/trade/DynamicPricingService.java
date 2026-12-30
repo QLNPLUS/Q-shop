@@ -19,7 +19,19 @@ import com.qshop.shop.ShopManager;
 import com.qshop.shop.ShopTab;
 import com.qshop.trade.core.TradeCurrencyMath;
 import com.qshop.wallet.IWallet;
-import com.qshop.wallet.WalletCapability;
+//? if capability {
+/*import com.qshop.wallet.WalletCapability;
+*///?}
+//? if neolegacy {
+/*import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.StringTagVisitor;
+*///?} else if neomodern {
+/*import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.NbtOps;
+*///?}
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -47,18 +59,54 @@ public final class DynamicPricingService {
         return e.uuid != null && !e.uuid.isBlank();
     }
 
+    //? if neosig {
+    /*private static String signature(MinecraftServer server, ShopEntry e, EntryPricingRule rule) {
+    *///?} else {
     private static String signature(ShopEntry e, EntryPricingRule rule) {
+    //?}
         // Delimit length-prefixed identifiers; quantities do not define direction or the traded asset.
         StringBuilder b = new StringBuilder().append(e.dynamicPricing.randomInterval).append(':')
                 .append(e.dynamicPricing.direction).append(':').append(rule.paySide()).append(':');
         java.util.function.Consumer<String> add = id -> b.append(id.length()).append(':').append(id);
         add.accept(rule.currencyId());
+        //? if neomodern {
+        /*var ops = server.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        *///?}
         // Include BOTH sides' non-quote assets for mixed entries, independent of ordering.
         for(boolean pay : new boolean[]{true,false}) {
             b.append(pay ? 'P' : 'R');
             java.util.ArrayList<String> assets=new java.util.ArrayList<>();
+            //? if legacy {
             for(var s : (pay ? e.effectivePayItems() : e.effectiveRewardItems()))
                 assets.add("item/" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()) + "/" + s.getTag());
+            //?} else if neolegacy {
+            /*for (var s : (pay ? e.effectivePayItems() : e.effectiveRewardItems())) {
+                // 1.21.1 stores per-stack changes as data components. Fingerprint persistent
+                // components with stable SNBT key ordering, independently of the stack count.
+                var patch = s.getComponentsPatch();
+                String components = patch.isEmpty() ? "" : DataComponentPatch.CODEC
+                        .encodeStart(server.registryAccess().createSerializationContext(NbtOps.INSTANCE), patch)
+                        .result().map(tag -> new StringTagVisitor().visit(tag))
+                        .orElseGet(patch::toString);
+                assets.add("item/" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()) + "/" + components);
+            }
+            *///?} else if neomodern {
+            /*for (var stack : (pay ? e.effectivePayItems() : e.effectiveRewardItems())) {
+                var custom = com.qshop.util.ItemStackData.getCustomTag(stack);
+                if (custom != null && custom.isEmpty()) {
+                    stack = stack.copy();
+                    stack.remove(DataComponents.CUSTOM_DATA);
+                }
+                var patch = stack.getComponentsPatch();
+                // NBT compounds emit their keys in sorted order, including nested components.
+                String components = DataComponentPatch.CODEC.encodeStart(ops, patch).result()
+                        .map(Object::toString).orElseGet(patch::toString);
+                assets.add("item/" + BuiltInRegistries.ITEM.getKey(stack.getItem()) + "/" + components);
+            }
+            *///?} else {
+            /*for(var s : (pay ? e.effectivePayItems() : e.effectiveRewardItems()))
+                assets.add("item/" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()) + "/" + s.getComponentsPatch());
+            *///?}
             for(var c : (pay ? e.effectivePayCurrencies() : e.effectiveRewardCurrencies()))
                 if (!rule.matches(pay,c.currencyId())) assets.add("coin/" + c.currencyId());
             java.util.Collections.sort(assets);
@@ -76,7 +124,11 @@ public final class DynamicPricingService {
         var dp=e.dynamicPricing;
         var data=QShopSavedData.get(server);
         String key=EntryMarkets.key(shop.id,e.uuid);
+        //? if neosig {
+        /*String sig=signature(server,e,rule);
+        *///?} else {
         String sig=signature(e,rule);
+        //?}
         var m=data.entryMarkets.get(key);
         var old=data.marketPrices.get(shop.id + "|" + e.uuid);
         boolean resume = com.qshop.market.LinkedMarketWorld.resumeStandalone(data, key);
@@ -168,7 +220,11 @@ public final class DynamicPricingService {
 
     /** 计算当前随机市场波动所属的周期桶编号。 */
     public static long currentRandomBucket(MinecraftServer server, DynamicPricing.RandomInterval interval) {
+        //? if clockmodern {
+        /*return MarketClockMath.randomBucket(interval, () -> server.overworld().getOverworldClockTime(),
+        *///?} else {
         return MarketClockMath.randomBucket(interval, () -> server.overworld().getDayTime(),
+        //?}
                 QShopCommonConfig::limitResetWorldTime, System::currentTimeMillis);
     }
 
@@ -480,7 +536,11 @@ public final class DynamicPricingService {
         if (stable(entry)) data.entryMarkets.remove(EntryMarkets.key(shop.id,entry.uuid));
         data.setDirty();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            IWallet wallet = WalletCapability.get(player);
+            //? if capability {
+            /*IWallet wallet = WalletCapability.get(player);
+            *///?} else {
+            IWallet wallet = CurrencyService.INSTANCE.getWallet(player);
+            //?}
             if (wallet != null) {
                 wallet.clearDynamicVolume(key);
             }
@@ -506,7 +566,11 @@ public final class DynamicPricingService {
             data.marketPrices.reset(key);
             if (stable(entries.get(i))) data.entryMarkets.remove(EntryMarkets.key(shop.id,entries.get(i).uuid));
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                IWallet wallet = WalletCapability.get(player);
+                //? if capability {
+                /*IWallet wallet = WalletCapability.get(player);
+                *///?} else {
+                IWallet wallet = CurrencyService.INSTANCE.getWallet(player);
+                //?}
                 if (wallet != null) {
                     wallet.clearDynamicVolume(key);
                 }
@@ -529,7 +593,11 @@ public final class DynamicPricingService {
         data.entryMarkets.removeShop(shop.id);
         data.setDirty();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            IWallet wallet = WalletCapability.get(player);
+            //? if capability {
+            /*IWallet wallet = WalletCapability.get(player);
+            *///?} else {
+            IWallet wallet = CurrencyService.INSTANCE.getWallet(player);
+            //?}
             if (wallet != null) {
                 wallet.clearDynamicVolumesWithPrefix(prefix);
             }

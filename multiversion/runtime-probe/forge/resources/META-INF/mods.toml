@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+[[mods]]
+modId="qshop_pricing_probe"
+version="1.0.0"
+displayName="QShop Pricing QA Observer"
+displayTest="IGNORE_ALL_VERSION"
