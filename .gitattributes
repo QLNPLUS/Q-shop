@@ -13,3 +13,9 @@ platforms/neoforge-26.[234]/src/main/resources/META-INF/neoforge.mods.toml text 
 
 # Preserve the exact user-authored default layout, including its original line endings.
 common/src/main/resources/assets/qshop/qshop_layout.json -text
+
+# Published 2.4.3 packages this legacy KubeJS descriptor with CRLF on every OS.
+platforms/fabric-1.20.1/src/main/resources/kubejs.plugins.txt text eol=crlf
+platforms/forge-1.20.1/src/main/resources/kubejs.plugins.txt text eol=crlf
+platforms/neoforge-1.21.1/src/main/resources/kubejs.plugins.txt text eol=crlf
+platforms/neoforge-26.1.2/src/main/resources/kubejs.plugins.txt text eol=crlf

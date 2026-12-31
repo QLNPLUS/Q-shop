@@ -1,5 +1,7 @@
 # QShop multiversion: authoritative dynamic pricing source
 
+> For current builds and CI, see [the checkout-root build controller](BUILD.md). The native commands below remain available as fallback.
+
 This development migration builds on the exact verified default `18f0ddef77251cd15655f37e46ff0b095d7cfd0c`. It does not change pricing, currency wallets, persistence schema, mod versions, dependency pins, target loaders, network protocol, publication workflows, or the two addon repositories.
 
 ## Source ownership
