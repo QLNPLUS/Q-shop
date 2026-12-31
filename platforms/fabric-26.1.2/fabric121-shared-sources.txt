@@ -1,5 +1,4 @@
 api/CurrencyPriceDisplay.java
-api/TradeResult.java
 currency/Currency.java
 currency/CurrencyDisplays.java
 jei/JeiPolicy.java
