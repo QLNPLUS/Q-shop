@@ -30,6 +30,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 9990,
+          "name": "1.20.1",
+          "gameVersionTypeID": 75125
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "bubble-anyway",
@@ -90,6 +112,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 11779,
+          "name": "1.21.1",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "bubble-anyway",
@@ -156,6 +200,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 13964,
+          "name": "1.21.10",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "fabric-api",
@@ -197,6 +263,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 14406,
+          "name": "1.21.11",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "fabric-api",
@@ -238,6 +326,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 12281,
+          "name": "1.21.4",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "fabric-api",
@@ -279,6 +389,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 12934,
+          "name": "1.21.5",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "fabric-api",
@@ -320,6 +452,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 13620,
+          "name": "1.21.8",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "fabric-api",
@@ -364,6 +518,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 16082,
+          "name": "26.1.2",
+          "gameVersionTypeID": 83806
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "fabric-api",
@@ -420,6 +596,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 16498,
+          "name": "26.2",
+          "gameVersionTypeID": 86297
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "fabric-api",
@@ -461,6 +659,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 17045,
+          "name": "26.3",
+          "gameVersionTypeID": 88556
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "fabric-api",
@@ -502,6 +722,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 17552,
+          "name": "26.4",
+          "gameVersionTypeID": 90730
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "fabric-api",
@@ -543,6 +785,28 @@
       },
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 17636,
+          "name": "26.4.1",
+          "gameVersionTypeID": 90730
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "fabric-api",
@@ -610,6 +874,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 9990,
+          "name": "1.20.1",
+          "gameVersionTypeID": 75125
+        },
+        {
+          "id": 7498,
+          "name": "Forge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "bubble-anyway",
@@ -687,6 +973,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 11779,
+          "name": "1.21.1",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "bubble-anyway",
@@ -743,6 +1051,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 13964,
+          "name": "1.21.10",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [],
       "gameTagNames": [
         "1.21.10",
@@ -778,6 +1108,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 14406,
+          "name": "1.21.11",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [],
       "gameTagNames": [
         "1.21.11",
@@ -813,6 +1165,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 12281,
+          "name": "1.21.4",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [],
       "gameTagNames": [
         "1.21.4",
@@ -848,6 +1222,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 12934,
+          "name": "1.21.5",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [],
       "gameTagNames": [
         "1.21.5",
@@ -883,6 +1279,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 13620,
+          "name": "1.21.8",
+          "gameVersionTypeID": 77784
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [],
       "gameTagNames": [
         "1.21.8",
@@ -932,6 +1350,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 16082,
+          "name": "26.1.2",
+          "gameVersionTypeID": 83806
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [
         {
           "slug": "bubble-anyway",
@@ -983,6 +1423,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 16498,
+          "name": "26.2",
+          "gameVersionTypeID": 86297
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [],
       "gameTagNames": [
         "26.2",
@@ -1018,6 +1480,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 17045,
+          "name": "26.3",
+          "gameVersionTypeID": 88556
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [],
       "gameTagNames": [
         "26.3",
@@ -1053,6 +1537,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 17552,
+          "name": "26.4",
+          "gameVersionTypeID": 90730
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [],
       "gameTagNames": [
         "26.4",
@@ -1088,6 +1594,28 @@
       ],
       "sourceCommit": "872030288e4087a578b6b89b2eef4f309b72015d",
       "curseForgeProjectId": 1654563,
+      "tags": [
+        {
+          "id": 17636,
+          "name": "26.4.1",
+          "gameVersionTypeID": 90730
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "gameVersionTypeID": 68441
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "gameVersionTypeID": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "gameVersionTypeID": 75208
+        }
+      ],
       "relations": [],
       "gameTagNames": [
         "26.4.1",
@@ -1099,5 +1627,13 @@
     }
   ],
   "qa_index_sha256": "2dfb0fe4a67c5f679d37db245f6a122cc0a005912c76526dcfe86ad8b4b0fe3e",
-  "attemptMarker": "cf-core-2.4.3-stable-attempt"
+  "attemptMarker": "cf-core-2.4.3-java-registry-attempt",
+  "previousNoWriteAbort": {
+    "run": 52889018894,
+    "commit": "c9979b6c801f439437610f0983dae4c883bb85b4",
+    "marker": "cf-core-2.4.3-stable-attempt",
+    "markerId": 18299130156,
+    "result": "registry prevalidation halted before write-ahead receipt or upload",
+    "logEvidence": "Missing or nonunique CF registry label 1.20.1"
+  }
 }

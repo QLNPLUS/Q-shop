@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "state": "ready",
-  "tested_manifest_sha256": "7daf607cb87c69b841dd132210e3ad496a4c41ef4934cf5018c2225b30b6316b",
+  "state": "staged",
+  "tested_manifest_sha256": "4020dd652c7064d171955d797e47db506a5457636caae480e794293dec270fe9",
   "verified_source": "872030288e4087a578b6b89b2eef4f309b72015d",
   "verified_assets": {
     "qshop-fabric-1.20.1-2.4.3.jar": "0673c6e2c6ac79f013fdb45367712e32b044bf0fbad80bfb50d267fa597cc9ca",
