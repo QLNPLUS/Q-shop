@@ -1,5 +1,7 @@
 # QShop
 
+> **开发构建 / Build from source:** [统一 Stonecutter 构建入口与回退说明](multiversion/BUILD.md) · `python build_mod.py list`
+
 > **[Downloads by Minecraft version & loader / 各平台正式版下载](RELEASES.md)** · CurseForge · SHA-256
 > Unreleased development changes may be documented below. For published files, use the release index above. / 下文含开发中的功能；已发布文件请以上方下载索引为准。
 
