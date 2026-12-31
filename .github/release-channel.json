@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "state": "staged",
+  "state": "ready",
   "tested_manifest_sha256": "7daf607cb87c69b841dd132210e3ad496a4c41ef4934cf5018c2225b30b6316b",
   "verified_source": "872030288e4087a578b6b89b2eef4f309b72015d",
   "verified_assets": {
