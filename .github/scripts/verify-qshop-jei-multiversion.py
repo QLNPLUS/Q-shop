@@ -38,7 +38,6 @@ JEI_CLASSES = {
 CONTRACT_SOURCES = (
     "src/main/java/com/qshop/jei/JeiPolicy.java",
     "src/main/java/com/qshop/net/jei/JeiCatalogText.java",
-    "src/main/java/com/qshop/net/jei/StableEntryRef.java",
     "src/test/java/com/qshop/jei/JeiPolicyChecks.java",
 )
 
@@ -85,6 +84,11 @@ def check_sources(root):
     fabric = assets(root, JEI_LOCAL_RESOURCES)
     require(all(normalized_asset(k, shared[k]) == normalized_asset(k, fabric[k]) for k in ASSETS),
             "Shared Forge-family JEI resources differ from Fabric")
+    # Loader-independent identities come directly from the shared Java source root.
+    # A private copy in any adapter would shadow the single contract.
+    relative = "src/main/java/com/qshop/net/jei/StableEntryRef.java"
+    require(inside(root, "common/" + relative).is_file(), "Missing shared stable entry identity")
+    require(not any((root / "platforms").glob("*/" + relative)), "Stable entry identity shadowed")
     for relative in CONTRACT_SOURCES:
         expected = lf(inside(root, FABRIC + relative).read_bytes())
         for target, _meta, _server, _json in PLATFORMS.values():

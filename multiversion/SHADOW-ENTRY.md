@@ -30,3 +30,7 @@ Use the native project's normal external dependencies. Optional `--jade`, `--mav
 Route plans report literal reachable native Gradle scripts; conditional includes are possible inputs, not a trace of what executed. Source selection/transform behavior remains entirely native. The identical small adapter is vendored in the three independent repositories so offline builds never fetch code from another repository. No publication or release workflow, default branch, game feature or dependency declaration is changed by stage 1.
 
 To see the *effective* source roots and compile task graph rather than potential includes, run `python3 native_entry.py inspect <node> --jdk <jdk> [--core <jar>]`. The selected native Gradle evaluates its own build and emits `STONECUTTER_NATIVE_ROUTE=<json>`. The same read-only check after `build` verifies that the resolved compiler really matches the shipped bytecode level.
+
+## Shared entry identity and layout mode
+
+`StableEntryRef` and `EntryLayoutMode` live in `common/src/main/java`. All native targets compile those exact sources; Fabric 26.x does not copy them through the legacy allowlist. Their fully qualified names, record fields, enum order and saved names are unchanged. Loader adapters and transaction behavior stay native.
