@@ -34,3 +34,5 @@ To see the *effective* source roots and compile task graph rather than potential
 ## Shared entry identity and layout mode
 
 `StableEntryRef` and `EntryLayoutMode` live in `common/src/main/java`. All native targets compile those exact sources; Fabric 26.x does not copy them through the legacy allowlist. Their fully qualified names, record fields, enum order and saved names are unchanged. Loader adapters and transaction behavior stay native.
+
+The public addon result type, `com.qshop.api.TradeResult`, is likewise a single Java source. Its nested status enum and factories remain at their existing binary names; the Java 17 contract exercises success, partial fills, and failure outcomes without depending on a loader.

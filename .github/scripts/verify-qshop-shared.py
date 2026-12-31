@@ -215,6 +215,8 @@ def check_common(root, config, evidence, source_sha):
         tests.append(inside(root, common["pureRequesterVisibilityTest"]))
     if "pureEntryGridLayoutTest" in common:
         tests.append(inside(root, common["pureEntryGridLayoutTest"]))
+    if "pureTradeResultTest" in common:
+        tests.append(inside(root, common["pureTradeResultTest"]))
     evidence.mkdir(parents=True, exist_ok=True)
     classes = Path(tempfile.mkdtemp(prefix="pure-classes-", dir=evidence))
     javac, java = (BASELINE["jdk_command"](tool) for tool in ("javac", "java"))
@@ -289,6 +291,11 @@ def check_common(root, config, evidence, source_sha):
             require(marker and int(marker.group(1)) >= 35, "Trade grid layout checks did not pass")
             proof["entryGridLayoutChecks"] = int(marker.group(1))
             print(grid, end="")
+        if "pureTradeResultTest" in common:
+            result = run(root, java, "-cp", classpath, "com.qshop.api.TradeResultChecks")
+            require("TradeResultChecks: public contract passed" in result, "TradeResult addon contract failed")
+            proof["tradeResultContract"] = "passed"
+            print(result, end="")
         (evidence / "verification.json").write_text(json.dumps(proof, indent=2) + "\n", encoding="utf-8")
         print(planner, end="")
 
